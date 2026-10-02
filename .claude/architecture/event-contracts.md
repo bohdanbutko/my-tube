@@ -1,0 +1,36 @@
+# Event contracts
+
+A contract is a formal description of an integration event's shape plus the rules for changing it. For HTTP the contract is OpenAPI; for Kafka events it is a schema in Schema Registry.
+
+## Decisions
+
+- **Schema Registry** (Confluent) is the single registry of integration event schemas. Schemas are written in **Avro**.
+- **The publisher owns its schemas.** Schema files live in the service that publishes the event (for example, `backend/video_processing/schemas/`) and are registered by it. There is no shared contracts folder — this matches the "services as separate repositories" model.
+- **Messages carry a schema id**, not the schema itself. Consumers fetch the schema from the registry by id.
+- **Subject naming strategy — TopicRecordNameStrategy:** `<topic>-<fully qualified Avro record name>`, for example `video-processing-ytclone.video_processing.VideoReady`, where `ytclone.video_processing` is the schema namespace. This allows several event types in one topic, with compatibility checked per type.
+- **Consumers** use only the fields they need (tolerant reader) and never import publisher code.
+
+## Compatibility: `FULL_TRANSITIVE`
+
+The registry default is `BACKWARD`; it must be changed.
+
+- The publisher changes a schema before consumers are updated, independently, so old consumers must read new messages (forward).
+- Through replay, new consumers read old messages (backward).
+- `FULL_TRANSITIVE` requires both directions against all previous versions.
+
+In practice:
+
+| Change                                 | Allowed |
+| -------------------------------------- | ------- |
+| Add a field with a default value       | yes     |
+| Remove a field with a default value    | yes     |
+| Add a field without a default value    | no      |
+| Remove a field without a default value | no      |
+| Rename a field                         | no      |
+| Change a field's type                  | no      |
+
+A breaking change means a new event type, not a new version of the old one.
+
+## Verification
+
+Every new schema version is checked for compatibility through the registry API in CI before deployment. A breaking change fails the build.

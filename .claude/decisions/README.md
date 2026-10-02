@@ -1,0 +1,44 @@
+# Architecture decisions
+
+Short records of significant decisions: context, options, decision, consequences. They exist to remember _why_ things are the way they are and to avoid revisiting rejected options.
+
+## How to maintain
+
+- One decision per file: `NNNN-short-title.md`.
+- Decisions are never rewritten. When a decision changes, a new record is created and the old one's status becomes "superseded by NNNN".
+- After a new record, the affected files in `architecture/` are updated.
+
+## Template
+
+```
+# NNNN. Title
+
+**Status:** proposed | accepted | superseded by NNNN · **Date:** YYYY-MM-DD
+
+## Context
+## Options
+## Decision
+## Consequences
+```
+
+## Index
+
+| #                                                | Decision                                                                   | Status   |
+| ------------------------------------------------ | -------------------------------------------------------------------------- | -------- |
+| [0001](0001-monorepo-independent-services.md)    | Monorepo with services behaving as separate repositories                   | accepted |
+| [0002](0002-hybrid-event-driven-choreography.md) | Hybrid event-driven architecture with choreography                         | accepted |
+| [0003](0003-two-brokers.md)                      | Two brokers: Kafka for events, RabbitMQ for jobs                           | accepted |
+| [0004](0004-transactional-outbox.md)             | Transactional outbox and at-least-once delivery                            | accepted |
+| [0005](0005-schema-registry-avro.md)             | Event contracts: Schema Registry, Avro, FULL_TRANSITIVE                    | accepted |
+| [0006](0006-topic-layout.md)                     | Kafka topic layout                                                         | accepted |
+| [0007](0007-hexagonal-architecture.md)           | Hexagonal architecture in every Python service                             | accepted |
+| [0008](0008-shared-library.md)                   | A shared library for infrastructure code only                              | accepted |
+| [0009](0009-event-sourcing-video-only.md)        | Event sourcing only for the Video aggregate                                | accepted |
+| [0010](0010-separate-auth-and-user.md)           | Separate auth and user services                                            | accepted |
+| [0011](0011-rust-for-streaming.md)               | Rust for the streaming service                                             | accepted |
+| [0012](0012-auth-and-access.md)                  | Asymmetric JWT and the video access model                                  | accepted |
+| [0013](0013-notification-email-directory.md)     | An event-fed email directory in notification                               | accepted |
+| [0014](0014-observability-opentelemetry.md)      | Observability with OpenTelemetry                                           | accepted |
+| [0015](0015-cloud-ready-kubernetes-gcp.md)       | Cloud-ready now, Kubernetes later, GCP as the target cloud                 | accepted |
+| [0016](0016-mise-and-uv.md)                      | mise for tools, uv for Python                                              | accepted |
+| [0017](0017-repository-layout.md)                | Repository layout: backend, frontend, libs, with src and tests per project | accepted |

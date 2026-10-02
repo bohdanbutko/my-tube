@@ -1,0 +1,28 @@
+# Ubiquitous language
+
+Names in code, events, and documentation must match this glossary. A new term is added here first.
+
+| Term            | Meaning                                                         |
+| --------------- | --------------------------------------------------------------- |
+| Video           | A video as a catalog entity: metadata, author, status           |
+| Author          | The user who uploaded a video                                   |
+| Upload          | The fact that a source file has been uploaded to storage        |
+| Raw file        | The uploaded source file before processing                      |
+| Processing      | Turning a raw file into a set of renditions and a preview       |
+| Transcoding job | A job to transcode one video in the RabbitMQ queue              |
+| Rendition       | A version of a video at a specific resolution after transcoding |
+| Preview         | A video's preview image                                         |
+| Manifest        | An HLS playlist the player uses to request segments             |
+| Segment         | A short chunk of video in HLS                                   |
+| Ready           | The video is processed and available for watching               |
+| Failed          | Video processing failed after all retries                       |
+| Feed            | The list of ready videos                                        |
+| Profile         | A user's public data in the `user` context                      |
+| Account         | A user's credentials in the `auth` context                      |
+
+## Video statuses
+
+`uploaded` → `ready` or `failed`.
+
+- There is no separate "processing" status: there is no integration event for the start of processing, so `uploaded` also means "being processed", and the client displays it that way.
+- After `failed`, reprocessing is possible (for example, retrying the job from the DLQ). A `VideoReady` then arrives and the video becomes `ready`.

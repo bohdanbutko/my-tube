@@ -1,0 +1,32 @@
+# Cloud-ready
+
+The project does not use a cloud: everything runs locally in Docker Compose. But services are designed from the start so that moving to Kubernetes (and, if desired, a cloud) requires no code rewrites.
+
+## Principles
+
+- **Configuration only through environment variables.** No hard-coded addresses, keys, or paths.
+- **One service — one container** with its own Dockerfile. Workers and consumers can run as separate processes from the same image.
+- **Stateless services.** All state lives in Postgres, MinIO, and the brokers, so any instance can be restarted or scaled.
+- **Storage through an S3-compatible outbound adapter.** Moving from MinIO to S3-compatible storage is a configuration change.
+- **Health and readiness endpoints** on every HTTP service; workers have an equivalent liveness check.
+- **Logs to stdout**, structured, never to files.
+- **Graceful shutdown:** on SIGTERM a service stops taking new work, finishes the current work, and exits. Especially important for Kafka consumers and transcoding workers.
+
+## Kubernetes
+
+Phase P6: moving the finished application into a local cluster (kind, k3d, or minikube) — manifests or Helm charts, ConfigMaps and Secrets, probes based on health endpoints, worker scaling, Kafka ACLs. Details are in `backlog.md`, epic E12.
+
+## Target cloud — GCP
+
+The stack moves over without changing technologies:
+
+| Local                          | GCP                                                                   |
+| ------------------------------ | --------------------------------------------------------------------- |
+| Kubernetes (kind/k3d/minikube) | GKE                                                                   |
+| Postgres                       | Cloud SQL                                                             |
+| Kafka + Schema Registry        | Managed Service for Apache Kafka (supports the Schema Registry API)   |
+| MinIO                          | Cloud Storage                                                         |
+| Grafana stack                  | Google Cloud Observability (OTel Collector → Telemetry API over OTLP) |
+| RabbitMQ                       | inside the GKE cluster — GCP has no managed equivalent                |
+
+**Cloud Storage and S3:** Cloud Storage supports an S3-compatible XML API with HMAC keys, but compatibility is not complete. When moving to GCP, verify presigned URLs and every other operation in use, and write a dedicated adapter if needed.

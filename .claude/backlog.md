@@ -1,0 +1,282 @@
+# Backlog: YouTube clone learning project
+
+Epics, stories, and the phase plan. Architecture and decisions live in `architecture/` and `decisions/`; scenarios live in `flows/`.
+
+- Epics are grouped by service and by cross-cutting concern.
+- Each story is tagged with its phase: **[P1]**…**[P6]**.
+- Story format: what to build and the acceptance criterion.
+- Domain logic is written with TDD; every story has tests at its level of the pyramid.
+
+## Phase plan
+
+1. **P1. Foundation:** Docker Compose, mise, the `common` library, Kafka + Schema Registry, the observability stack, `auth` built with TDD and the hexagonal structure.
+2. **P2. Core:** upload → processing (Kafka + RabbitMQ) → streaming + a simple feed on regular tables. After this phase — a working mini-YouTube.
+3. **P3. Event sourcing:** moving the `Video` aggregate in `video_catalog` to an event store and projections, compared with the P2 version.
+4. **P4. Events and reliability:** notifications, processing status in the client, DLQs, end-to-end tracing, metrics.
+5. **P5. Polish:** profiles, avatars, email and password change, password reset.
+6. **P6. Kubernetes:** moving the finished application into a local cluster.
+
+## Stories by phase
+
+| Phase                      | Epics and stories                                       |
+| -------------------------- | ------------------------------------------------------- |
+| P1. Foundation             | E1, E2-S1…S5, E3-S1…S5, E10-S1…S2                       |
+| P2. Core                   | E2-S6…S7, E4, E5-S1…S4, E6-S1…S3, E7-S1…S3, E10-S3…S5   |
+| P3. Event sourcing         | E6-S6…S9                                                |
+| P4. Events and reliability | E2-S8…S9, E5-S5, E6-S4, E7-S4, E8-S1…S4, E10-S6…S7, E11 |
+| P5. Polish                 | E3-S6…S8, E6-S5, E8-S5…S6, E9, E10-S8…S9                |
+| P6. Kubernetes             | E12                                                     |
+
+---
+
+## E1. Development platform
+
+**E1-S1 [P1] Monorepo skeleton.** Folder structure from `architecture/overview.md`, a root `mise.toml` with Python, uv, Node, and Rust, a README with setup instructions.
+Done when: on a clean machine, `mise install` installs every tool at the right version.
+
+**E1-S2 [P1] Infrastructure in Docker Compose.** Postgres, MinIO, Kafka (KRaft), Schema Registry, RabbitMQ, Mailpit.
+Done when: one command brings everything up and every container passes its health check.
+
+**E1-S3 [P1] Observability stack.** OTel Collector and the Grafana stack (all-in-one) in Docker Compose.
+Done when: a test trace and log from a test application are visible in Grafana.
+
+**E1-S4 [P1] Schema Registry configuration.** `FULL_TRANSITIVE` as the default compatibility mode.
+Done when: registering an incompatible schema version is rejected by the registry.
+
+**E1-S5 [P1] Kafka topics.** Creating the topics from `architecture/event-driven.md` with the right partition and retention settings (long for `identity-events`, short for `password-resets`) as a mise task.
+Done when: the task is idempotent and rerunning it breaks nothing.
+
+**E1-S6 [P1] Python service template.** src layout with the hexagonal structure (`src/<package>/domain`, `application`, `adapters/inbound`, `adapters/outbound`), `tests/unit` and `tests/integration`, its own `pyproject.toml` and `uv.lock`, a Dockerfile, env configuration, health and readiness endpoints, graceful shutdown, a dependency-rule linter, automatic venv activation through mise, and a service `CLAUDE.md` template (purpose, how to run and test, topics, local specifics).
+Done when: an import from `adapters` into `domain` fails the linter check.
+
+**E1-S7 [P1] Root mise tasks.** Start and stop the infrastructure, run all services' tests, run one service's tests.
+Done when: the main developer actions run through `mise run`.
+
+**E1-S8 [P1] CI on GitHub Actions.** A separate workflow for each service and for `common`, with path filters: tests, linters, dependency-rule check. Tools are installed with mise, as locally.
+Done when: a PR with a failing test cannot be merged, and a change in one service does not trigger the others' CI.
+
+## E2. The `common` library
+
+**E2-S1 [P1] Package and versioning.** A Python package in `libs/common`, releases via `common-vX.Y.Z` git tags, consumed by services as a uv git dependency pinned to a tag and subdirectory.
+Done when: a service built from the template installs a specific version of `common`, and a new tag does not affect it until it is explicitly upgraded.
+
+**E2-S2 [P1] Event envelope.** Id, type, creation time, and payload.
+Done when: the envelope is built and parsed the same way in every service.
+
+**E2-S3 [P1] Transactional outbox.** An outbox table, the event written in the same transaction as the data, a separate process publishing to Kafka.
+Done when: an integration test shows the event is delivered after the service crashes between commit and publish.
+
+**E2-S4 [P1] Publishing and consuming via Schema Registry.** A producer and consumer with Avro serialization and `TopicRecordNameStrategy`, skipping unneeded event types.
+Done when: several event types in one topic are published and consumed correctly.
+
+**E2-S5 [P1] Basic observability.** OpenTelemetry setup, HTTP traces, structured logs to stdout with `trace_id` and `span_id`.
+Done when: a request to a service appears in Grafana as a trace, and its logs can be found by `trace_id`.
+
+**E2-S6 [P2] JWT verification.** Fetching public keys from `auth`'s JWKS endpoint with caching, checking the signature and expiry.
+Done when: a Python service accepts a valid token and rejects expired and forged ones without calling `auth` on every request.
+
+**E2-S7 [P2] Idempotent handling.** A consumer helper that tracks already-processed event ids.
+Done when: redelivering the same event does not change state.
+
+**E2-S8 [P4] Retries and DLQ for Kafka consumers.** A few retries inside the handler, then sending to a DLQ topic with error details.
+Done when: a poison message ends up in the DLQ and the consumer keeps processing the next ones.
+
+**E2-S9 [P4] Trace context propagation through brokers.** Passing the context in Kafka and RabbitMQ message headers.
+Done when: publishing and handling an event appear in a single trace.
+
+## E3. Identity: `auth`
+
+**E3-S1 [P1] Sign-up.** Email and password, uniqueness check, hashing (argon2 or bcrypt), `UserRegistered` event through the outbox.
+Done when: after sign-up the event appears in `identity-events`.
+
+**E3-S2 [P1] Login.** Password check, issuing a short-lived access JWT with an asymmetric signature and a long-lived refresh token.
+Done when: a wrong password and an unknown email return the same response.
+
+**E3-S3 [P1] Access token refresh.** Exchanging the refresh token for a new access token.
+Done when: a revoked or expired refresh token is rejected.
+
+**E3-S4 [P1] Logout.** Revoking the refresh token.
+Done when: after logout the refresh token no longer works.
+
+**E3-S5 [P1] JWKS endpoint.** Publishing public keys so other services can verify JWTs.
+Done when: a token issued by `auth` is verified by a third-party library using the JWKS keys.
+
+**E3-S6 [P5] Email and password change.** An email change publishes `UserEmailChanged` to `identity-events` through the outbox.
+Done when: after a password change all refresh tokens are revoked, and after an email change the event appears in the topic.
+
+**E3-S7 [P5] Password reset request.** A single-use, short-lived token, only its hash is stored, `PasswordResetRequested` event in `password-resets`.
+Done when: the response is the same for existing and unknown emails.
+
+**E3-S8 [P5] Setting a new password with the token.**
+Done when: the token cannot be reused or used after expiry, and all of the user's refresh tokens are revoked.
+
+## E4. Video upload: `video_uploading`
+
+**E4-S1 [P2] Starting an upload.** Accepting the title and description, creating a `video_id`, issuing a presigned URL for MinIO. Requires a valid JWT.
+Done when: the client uploads the file directly to MinIO with the issued URL.
+
+**E4-S2 [P2] Upload confirmation.** Checking that the file exists in storage, `VideoUploaded` event through the outbox.
+Done when: a confirmation without an uploaded file is rejected, and a repeated confirmation does not produce a second event.
+
+## E5. Video processing: `video_processing`
+
+**E5-S1 [P2] Consuming uploaded videos.** A `VideoUploaded` consumer enqueues a transcoding job in RabbitMQ.
+Done when: redelivering `VideoUploaded` does not create a second job.
+
+**E5-S2 [P2] Transcoding worker.** ffmpeg → HLS at several resolutions, results to MinIO, ack after success, prefetch, graceful shutdown.
+Done when: when a worker stops, the current job is either finished or returned to the queue, never lost.
+
+**E5-S3 [P2] Preview.** Generating a preview during transcoding.
+Done when: a ready video has a preview in storage.
+
+**E5-S4 [P2] Processing result.** Publishing `VideoReady` or `VideoFailed` to `video-processing` through the outbox.
+Done when: a corrupt file results in `VideoFailed`, not a hang.
+
+**E5-S5 [P4] Job retries and DLQ.** Delayed retries and a DLQ through a RabbitMQ dead letter exchange.
+Done when: a job that fails the configured number of times ends up in the DLQ, and the video gets `VideoFailed`.
+
+## E6. Catalog: `video_catalog`
+
+**E6-S1 [P2] Videos on regular tables.** Creating a record on `VideoUploaded`, updating the status on `VideoReady` and `VideoFailed`.
+Done when: the video status matches the latest processing event.
+
+**E6-S2 [P2] Feed.** A list of ready videos, newest first, paginated.
+Done when: unprocessed and failed videos do not appear in the feed.
+
+**E6-S3 [P2] Video page.** Metadata and player data.
+Done when: given a `video_id`, the client gets everything needed to display and play the video.
+
+**E6-S4 [P4] My videos.** The author's videos with processing status.
+Done when: authors see their own videos in any status.
+
+**E6-S5 [P5] Metadata editing.** The author changes the title and description.
+Done when: only the author can edit.
+
+**E6-S6 [P3] Event-sourced `Video` aggregate.** Domain events, an append-only event store in Postgres, state rebuilt from the store, transition invariants. Tests in the given / when / then form.
+Done when: invalid transitions (for example, a ready video becoming "uploaded" again) are rejected by the aggregate.
+
+**E6-S7 [P3] Projections.** The feed and video page are built from the event store, and projections can be rebuilt from scratch.
+Done when: after the projection tables are dropped, a rebuild restores the same data.
+
+**E6-S8 [P3] Switch-over and comparison.** The catalog API runs on top of the event-sourced version. Conclusions from comparing it with the P2 version are written down.
+Done when: the catalog's external behavior has not changed.
+
+**E6-S9 [P3] Domain event evolution.** Exercise: change a domain event's structure and add upcasting for old stored records. Snapshots are optional.
+Done when: the aggregate is rebuilt from a store containing a mix of old and new event versions.
+
+## E7. Streaming: `video_streaming` (Rust)
+
+**E7-S1 [P2] Rust service skeleton.** HTTP server, env configuration, health and readiness, graceful shutdown, Dockerfile, Rust in the service's `mise.toml`.
+Done when: the service runs in Docker Compose alongside the others.
+
+**E7-S2 [P2] JWT verification.** Keys from `auth`'s JWKS endpoint with caching, signature and expiry checks.
+Done when: a request without a token or with an invalid token gets 401.
+
+**E7-S3 [P2] Serving HLS.** Manifests and segments from MinIO.
+Done when: the video plays in hls.js with resolution switching.
+
+**E7-S4 [P4] Observability.** Traces and logs through `tracing` with an OpenTelemetry exporter.
+Done when: streaming requests appear in Grafana alongside traces from the Python services.
+
+## E8. Notifications: `notification`
+
+**E8-S1 [P4] Email directory.** A `UserRegistered` consumer fills a local `user_id → email` table. On first start the service replays `identity-events` from the beginning.
+Done when: the directory contains the emails of all users who registered before the service existed.
+
+**E8-S2 [P4] Video-ready email.** On `VideoReady`, an email to the author (to Mailpit), using the directory.
+Done when: redelivering `VideoReady` does not send a second email, and `auth` being down does not prevent sending.
+
+**E8-S3 [P4] Processing failure notification.** On `VideoFailed`.
+Done when: the author receives an email with a clear explanation.
+
+**E8-S4 [P4] Real-time notifications.** Delivery to the browser over WebSocket or SSE (choose during implementation), with JWT verification.
+Done when: an open client tab receives the video-ready notification without a reload.
+
+**E8-S5 [P5] Directory updates.** A `UserEmailChanged` consumer.
+Done when: after an email change, the next notification goes to the new address.
+
+**E8-S6 [P5] Password reset email.** On `PasswordResetRequested`.
+Done when: the link in the Mailpit email leads to setting a new password.
+
+## E9. Profiles: `user`
+
+**E9-S1 [P5] Creating profiles.** A `UserRegistered` consumer. The service is built after `auth`, so on first start it replays `identity-events` from the beginning.
+Done when: profiles exist for all users who registered before the service existed.
+
+**E9-S2 [P5] Viewing and editing the profile.**
+Done when: users can edit only their own profile.
+
+**E9-S3 [P5] Avatar.** Upload via a presigned URL, using the same pattern as video upload.
+Done when: the avatar is shown in the client.
+
+## E10. Client: `frontend`
+
+**E10-S1 [P1] Client skeleton.** React + TypeScript with `src/` and `tests/`, Node in `mise.toml`, a typed API client generated from the services' OpenAPI specs.
+Done when: after regeneration, a change in a service API is caught by the TypeScript compiler.
+
+**E10-S2 [P1] Sign-up, login, logout.** Token storage and automatic access token refresh.
+Done when: access token expiry is invisible to the user.
+
+**E10-S3 [P2] Video upload.** A form with title and description, upload via the presigned URL with progress.
+Done when: after upload, the video goes into processing.
+
+**E10-S4 [P2] Feed and video page.**
+Done when: ready videos are shown with previews.
+
+**E10-S5 [P2] Player.** hls.js sending the JWT with every request via `xhrSetup`.
+Done when: the video plays and the resolution switches when network speed changes.
+
+**E10-S6 [P4] My videos and processing status.**
+Done when: the status updates without a page reload.
+
+**E10-S7 [P4] Real-time notifications.**
+Done when: the video-ready notification appears in the UI.
+
+**E10-S8 [P5] Profile and avatar.**
+
+**E10-S9 [P5] Password reset.** Requesting a reset and setting a new password from the link.
+
+## E11. Reliability and observability
+
+**E11-S1 [P4] End-to-end tracing.** A video's path from upload to notification in a single trace.
+Done when: Grafana shows the trace upload → `VideoUploaded` → transcoding job → `VideoReady` → catalog → notification.
+
+**E11-S2 [P4] Metrics.** HTTP RED metrics, Kafka consumer lag, RabbitMQ queue depth, DLQ sizes, transcoding duration, unpublished outbox size.
+Done when: all metrics are available in Prometheus.
+
+**E11-S3 [P4] Grafana dashboard.** An overview of system health on one screen.
+Done when: the dashboard shows where a video is stuck.
+
+**E11-S4 [P4] Resilience checks.** Scenarios: a service stopping mid-processing, Kafka unavailable, event redelivery.
+Done when: after recovery, every video reaches a final status with no losses and no duplicates.
+
+**E11-S5 [P4] Contract tests.** Schema compatibility checks through the Schema Registry API in CI.
+Done when: a breaking schema change fails the build.
+
+**E11-S6 [P4] E2E test.** Sign-up → upload → processing → watching, as a separate project in `e2e/`.
+Done when: the test passes against a running Docker Compose stack.
+
+## E12. Kubernetes
+
+**E12-S1 [P6] Local cluster.** Choosing between kind, k3d, and minikube, a mise task to create the cluster.
+
+**E12-S2 [P6] Service manifests or Helm charts.**
+Done when: every service deploys to the cluster with one command.
+
+**E12-S3 [P6] Infrastructure in the cluster.** Postgres, MinIO, Kafka, Schema Registry, RabbitMQ, the observability stack.
+
+**E12-S4 [P6] Configuration and secrets.** ConfigMaps and Secrets instead of `.env` files.
+
+**E12-S5 [P6] Probes.** Liveness and readiness based on health endpoints.
+Done when: a pod with an unready service receives no traffic.
+
+**E12-S6 [P6] Scaling transcoding workers.**
+Done when: several workers process the queue in parallel, and stopping a pod does not lose a job.
+
+**E12-S7 [P6] ACL for `password-resets`.** Topic access only for `auth` (write) and `notification` (read).
+
+## E13. Experiments (optional)
+
+**E13-S1 Kafka share groups instead of RabbitMQ.** Replacing the job queue outbound adapter in `video_processing`, once the Python client leaves Preview.
+
+**E13-S2 Anonymous viewing.** Streaming and the feed without login.
