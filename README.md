@@ -1,5 +1,8 @@
 # my-tube
 
+[![auth](https://github.com/bohdanbutko/my-tube/actions/workflows/auth.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/auth.yml)
+[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 A simplified YouTube clone built as microservices.
 A learning project: the product is deliberately simple, the practices mirror real-world projects
 (event-driven architecture, hexagonal architecture, observability, TDD, Kubernetes later).
@@ -31,7 +34,3 @@ All tools (Python, uv, Node, Rust) are installed and pinned by [mise](https://mi
    ```
 
 Tool versions are defined in [`mise.toml`](mise.toml).
-
-## License
-
-[MIT](LICENSE)

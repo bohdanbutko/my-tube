@@ -38,4 +38,4 @@ Publishes (planned, through the outbox): `identity-events` (`UserRegistered`, `U
 - `bootstrap.py` is the composition root: it creates `Settings` and wires adapters. `domain` and `application` never read the environment.
 - HTTP routers live in `adapters/inbound/http/`; tests of adapters, settings, and CORS are in `tests/integration/` and pass an explicit `Settings`.
 - The Python version is pinned in three places: `mise.toml`, `Dockerfile`, and `requires-python` in `pyproject.toml`. Change them together.
-- Copying this service as a template: rename the package, `env_prefix`, `root_package` and layers in the import-linter contracts, then run `uv lock`.
+- Copying this service as a template: rename the package, `env_prefix`, `root_package` and layers in the import-linter contracts, then run `uv lock`. Also copy `.github/workflows/auth.yml` for the new service (paths, folder, image name) and add its CI badge to the root `README.md`.
