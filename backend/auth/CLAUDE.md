@@ -1,0 +1,41 @@
+# auth
+
+Identity service: sign-up, login, refresh/logout, JWT issuing, JWKS, and later email/password change and password reset (epic E3). Principles are in `.claude/`; this file holds only what is specific to `auth`.
+
+## Status
+
+Skeleton only: `/health`, `/ready`, `Settings`, CORS. No domain, no database, no events yet.
+
+## Run and test
+
+From `backend/auth` (mise activates the `.venv`):
+
+```sh
+uv sync
+uv run uvicorn --factory auth.bootstrap:create_app --reload
+uv run pytest
+uv run ruff check && uv run ruff format --check
+uv run ty check
+uv run lint-imports
+```
+
+Docker: `docker build -t auth:dev .` then `docker run --rm -p 8000:8000 --env-file .env auth:dev`.
+
+## Configuration
+
+Environment variables with the `AUTH_` prefix, read once into `Settings` (`src/auth/settings.py`). Locally mise loads `.env` (git-ignored); `.env.example` lists every variable.
+
+| Variable            | Meaning                            | Default |
+| ------------------- | ---------------------------------- | ------- |
+| `AUTH_CORS_ORIGINS` | Allowed browser origins, JSON list | `[]`    |
+
+## Topics
+
+Publishes (planned, through the outbox): `identity-events` (`UserRegistered`, `UserEmailChanged`), `password-resets` (`PasswordResetRequested`). Consumes nothing.
+
+## Local specifics
+
+- `bootstrap.py` is the composition root: it creates `Settings` and wires adapters. `domain` and `application` never read the environment.
+- HTTP routers live in `adapters/inbound/http/`; tests of adapters, settings, and CORS are in `tests/integration/` and pass an explicit `Settings`.
+- The Python version is pinned in three places: `mise.toml`, `Dockerfile`, and `requires-python` in `pyproject.toml`. Change them together.
+- Copying this service as a template: rename the package, `env_prefix`, `root_package` and layers in the import-linter contracts, then run `uv lock`.

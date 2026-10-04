@@ -42,3 +42,7 @@ Short records of significant decisions: context, options, decision, consequences
 | [0015](0015-cloud-ready-kubernetes-gcp.md)       | Cloud-ready now, Kubernetes later, GCP as the target cloud                 | accepted |
 | [0016](0016-mise-and-uv.md)                      | mise for tools, uv for Python                                              | accepted |
 | [0017](0017-repository-layout.md)                | Repository layout: backend, frontend, libs, with src and tests per project | accepted |
+| [0018](0018-ruff-and-ty-per-service.md)          | ruff and ty as per-service dev dependencies                                | accepted |
+| [0019](0019-client-state-and-service-frameworks.md) | TanStack Query and Zustand on the client; FastAPI for all HTTP services | accepted |
+| [0020](0020-per-service-compose-and-postgres.md) | Per-service Compose files and a Postgres per service | accepted |
+| [0021](0021-conventional-commit-prefixes.md) | Conventional commit prefixes | accepted |

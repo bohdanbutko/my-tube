@@ -1,0 +1,2 @@
+include:
+  - backend/auth/compose.yml
