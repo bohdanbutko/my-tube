@@ -46,7 +46,7 @@ Done when: registering an incompatible schema version is rejected by the registr
 **E1-S5 [P1] Kafka topics.** Creating the topics from `architecture/event-driven.md` with the right partition and retention settings (long for `identity-events`, short for `password-resets`) as a mise task.
 Done when: the task is idempotent and rerunning it breaks nothing.
 
-**E1-S6 [P1] Python service template.** src layout with the hexagonal structure (`src/<package>/domain`, `application`, `adapters/inbound`, `adapters/outbound`), `tests/unit` and `tests/integration`, its own `pyproject.toml` and `uv.lock`, a Dockerfile, env configuration, health and readiness endpoints, graceful shutdown, a dependency-rule linter, automatic venv activation through mise, and a service `CLAUDE.md` template (purpose, how to run and test, topics, local specifics).
+**E1-S6 [P1] Python service template.** src layout with the hexagonal structure (`src/<package>/domain`, `application`, `adapters/inbound`, `adapters/outbound`), `tests/unit` and `tests/integration`, its own `pyproject.toml` and `uv.lock`, ruff and ty as dev dependencies configured in `pyproject.toml`, a Dockerfile, env configuration, health and readiness endpoints, graceful shutdown, a dependency-rule linter, automatic venv activation through mise, and a service `CLAUDE.md` template (purpose, how to run and test, topics, local specifics).
 Done when: an import from `adapters` into `domain` fails the linter check.
 
 **E1-S7 [P1] Root mise tasks.** Start and stop the infrastructure, run all services' tests, run one service's tests.
@@ -211,7 +211,7 @@ Done when: the avatar is shown in the client.
 
 ## E10. Client: `frontend`
 
-**E10-S1 [P1] Client skeleton.** React + TypeScript with `src/` and `tests/`, Node in `mise.toml`, a typed API client generated from the services' OpenAPI specs.
+**E10-S1 [P1] Client skeleton.** React + TypeScript with `src/` and `tests/`, Node in `mise.toml`, a typed API client generated from the services' OpenAPI specs, TanStack Query for server state, Zustand for client state (added when there is real client state). Each service's base URL comes from the client's environment variables.
 Done when: after regeneration, a change in a service API is caught by the TypeScript compiler.
 
 **E10-S2 [P1] Sign-up, login, logout.** Token storage and automatic access token refresh.

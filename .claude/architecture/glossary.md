@@ -19,6 +19,7 @@ Names in code, events, and documentation must match this glossary. A new term is
 | Feed            | The list of ready videos                                        |
 | Profile         | A user's public data in the `user` context                      |
 | Account         | A user's credentials in the `auth` context                      |
+| Settings        | A service's typed configuration read from environment variables |
 
 ## Video statuses
 
