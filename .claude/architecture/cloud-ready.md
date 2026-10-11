@@ -6,8 +6,8 @@ The project does not use a cloud: everything runs locally in Docker Compose. But
 
 - **Configuration only through environment variables.** No hard-coded addresses, keys, or paths.
 - **One service — one container** with its own Dockerfile. Workers and consumers can run as separate processes from the same image.
-- **Stateless services.** All state lives in Postgres, MinIO, and the brokers, so any instance can be restarted or scaled.
-- **Storage through an S3-compatible outbound adapter.** Moving from MinIO to S3-compatible storage is a configuration change.
+- **Stateless services.** All state lives in Postgres, the object storage, and the brokers, so any instance can be restarted or scaled.
+- **Storage through an S3-compatible outbound adapter.** Moving from RustFS to cloud S3-compatible storage is a configuration change.
 - **Health and readiness endpoints** on every HTTP service; workers have an equivalent liveness check.
 - **Logs to stdout**, structured, never to files.
 - **Graceful shutdown:** on SIGTERM a service stops taking new work, finishes the current work, and exits. Especially important for Kafka consumers and transcoding workers.
@@ -25,7 +25,7 @@ The stack moves over without changing technologies:
 | Kubernetes (kind/k3d/minikube) | GKE                                                                   |
 | Postgres                       | Cloud SQL                                                             |
 | Kafka + Schema Registry        | Managed Service for Apache Kafka (supports the Schema Registry API)   |
-| MinIO                          | Cloud Storage                                                         |
+| RustFS                         | Cloud Storage                                                         |
 | Grafana stack                  | Google Cloud Observability (OTel Collector → Telemetry API over OTLP) |
 | RabbitMQ                       | inside the GKE cluster — GCP has no managed equivalent                |
 

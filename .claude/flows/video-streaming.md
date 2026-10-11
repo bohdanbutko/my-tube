@@ -6,7 +6,7 @@
 
 1. The client gets the video data from the catalog video page (`video-catalog.md`).
 2. The hls.js player requests the manifest from `video_streaming`.
-3. `video_streaming` verifies the JWT signature and serves the manifest from MinIO.
+3. `video_streaming` verifies the JWT signature and serves the manifest from object storage.
 4. The player requests segments, each with the JWT. Resolution switches automatically based on network speed.
 
 ## Notes

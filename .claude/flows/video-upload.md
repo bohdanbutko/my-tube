@@ -6,7 +6,7 @@
 
 1. The client sends the video title and description to `video_uploading` (with a JWT).
 2. `video_uploading` creates a `video_id` and issues a presigned URL.
-3. The client uploads the file directly to MinIO, showing progress.
+3. The client uploads the file directly to object storage, showing progress.
 4. The client confirms that the upload is complete.
 5. `video_uploading` checks that the file exists in storage and publishes `VideoUploaded` (id, author, title, description, raw file path) to `video-uploads` through the outbox.
 

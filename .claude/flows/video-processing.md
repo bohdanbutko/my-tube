@@ -6,7 +6,7 @@
 
 1. `video_processing` consumes `VideoUploaded` from `video-uploads`.
 2. It enqueues a transcoding job in its own RabbitMQ queue (idempotently: a repeated event does not create a second job).
-3. A worker takes the job: ffmpeg → HLS at several resolutions + preview → results to MinIO.
+3. A worker takes the job: ffmpeg → HLS at several resolutions + preview → results to object storage.
 4. The worker publishes `VideoReady` or `VideoFailed` to `video-processing` through the outbox and acks the job.
 
 ## Errors
