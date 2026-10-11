@@ -11,7 +11,7 @@ backend/<service>/
 │   ├── application/     # use cases (commands and queries) and ports — interfaces declared by the core
 │   └── adapters/
 │       ├── inbound/     # driving: HTTP (FastAPI), Kafka/RabbitMQ consumers, CLI — call use cases
-│       └── outbound/    # driven: Postgres repositories, Kafka publishing, MinIO, RabbitMQ — implement ports
+│       └── outbound/    # driven: Postgres repositories, Kafka publishing, S3 storage, RabbitMQ — implement ports
 └── tests/
     ├── unit/            # domain and application, with in-memory port implementations
     └── integration/     # adapters against real dependencies in containers

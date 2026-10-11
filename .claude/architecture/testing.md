@@ -5,7 +5,7 @@
 - **Domain logic — TDD.** Test first, then implementation, then refactoring. Tests are fast, with no database and no mocks.
 - **Event-sourced aggregates** are tested in a given / when / then form: given past events, when a command runs, then expect new events.
 - **Application use cases** are tested with in-memory port implementations.
-- **Adapters — integration tests** against real Postgres, MinIO, Kafka, and RabbitMQ in containers. No database or broker mocks.
+- **Adapters — integration tests** against real Postgres, RustFS, Kafka, and RabbitMQ in containers. No database or broker mocks.
 - **Contract tests** for integration events: schema compatibility checks through Schema Registry in CI, plus tests that the publisher produces and consumers read messages using the registered schemas.
 - **A few e2e tests:** key scenarios end to end (sign-up → upload → processing → watching) on a running Docker Compose stack.
 - **The Rust service** is tested with the built-in `cargo test`.

@@ -6,7 +6,7 @@ paths:
 
 # Service core: domain and application
 
-- `domain` does not import `application`, `adapters`, or frameworks (FastAPI, SQLAlchemy, Kafka, RabbitMQ, or MinIO clients).
+- `domain` does not import `application`, `adapters`, or frameworks (FastAPI, SQLAlchemy, Kafka, RabbitMQ, or S3 clients).
 - `application` does not import `adapters`. External dependencies are reached only through ports declared here.
 - Domain logic is written with TDD: test first, then implementation, then refactoring. Core tests use no database and no mocks — only in-memory port implementations.
 - Invariants are enforced inside the aggregate, not in a use case or an adapter.

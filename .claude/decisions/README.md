@@ -23,26 +23,27 @@ Short records of significant decisions: context, options, decision, consequences
 
 ## Index
 
-| #                                                | Decision                                                                   | Status   |
-| ------------------------------------------------ | -------------------------------------------------------------------------- | -------- |
-| [0001](0001-monorepo-independent-services.md)    | Monorepo with services behaving as separate repositories                   | accepted |
-| [0002](0002-hybrid-event-driven-choreography.md) | Hybrid event-driven architecture with choreography                         | accepted |
-| [0003](0003-two-brokers.md)                      | Two brokers: Kafka for events, RabbitMQ for jobs                           | accepted |
-| [0004](0004-transactional-outbox.md)             | Transactional outbox and at-least-once delivery                            | accepted |
-| [0005](0005-schema-registry-avro.md)             | Event contracts: Schema Registry, Avro, FULL_TRANSITIVE                    | accepted |
-| [0006](0006-topic-layout.md)                     | Kafka topic layout                                                         | accepted |
-| [0007](0007-hexagonal-architecture.md)           | Hexagonal architecture in every Python service                             | accepted |
-| [0008](0008-shared-library.md)                   | A shared library for infrastructure code only                              | accepted |
-| [0009](0009-event-sourcing-video-only.md)        | Event sourcing only for the Video aggregate                                | accepted |
-| [0010](0010-separate-auth-and-user.md)           | Separate auth and user services                                            | accepted |
-| [0011](0011-rust-for-streaming.md)               | Rust for the streaming service                                             | accepted |
-| [0012](0012-auth-and-access.md)                  | Asymmetric JWT and the video access model                                  | accepted |
-| [0013](0013-notification-email-directory.md)     | An event-fed email directory in notification                               | accepted |
-| [0014](0014-observability-opentelemetry.md)      | Observability with OpenTelemetry                                           | accepted |
-| [0015](0015-cloud-ready-kubernetes-gcp.md)       | Cloud-ready now, Kubernetes later, GCP as the target cloud                 | accepted |
-| [0016](0016-mise-and-uv.md)                      | mise for tools, uv for Python                                              | accepted |
-| [0017](0017-repository-layout.md)                | Repository layout: backend, frontend, libs, with src and tests per project | accepted |
-| [0018](0018-ruff-and-ty-per-service.md)          | ruff and ty as per-service dev dependencies                                | accepted |
-| [0019](0019-client-state-and-service-frameworks.md) | TanStack Query and Zustand on the client; FastAPI for all HTTP services | accepted |
-| [0020](0020-per-service-compose-and-postgres.md) | Per-service Compose files and a Postgres per service | accepted |
-| [0021](0021-conventional-commit-prefixes.md) | Conventional commit prefixes | accepted |
+| #                                                   | Decision                                                                   | Status   |
+| --------------------------------------------------- | -------------------------------------------------------------------------- | -------- |
+| [0001](0001-monorepo-independent-services.md)       | Monorepo with services behaving as separate repositories                   | accepted |
+| [0002](0002-hybrid-event-driven-choreography.md)    | Hybrid event-driven architecture with choreography                         | accepted |
+| [0003](0003-two-brokers.md)                         | Two brokers: Kafka for events, RabbitMQ for jobs                           | accepted |
+| [0004](0004-transactional-outbox.md)                | Transactional outbox and at-least-once delivery                            | accepted |
+| [0005](0005-schema-registry-avro.md)                | Event contracts: Schema Registry, Avro, FULL_TRANSITIVE                    | accepted |
+| [0006](0006-topic-layout.md)                        | Kafka topic layout                                                         | accepted |
+| [0007](0007-hexagonal-architecture.md)              | Hexagonal architecture in every Python service                             | accepted |
+| [0008](0008-shared-library.md)                      | A shared library for infrastructure code only                              | accepted |
+| [0009](0009-event-sourcing-video-only.md)           | Event sourcing only for the Video aggregate                                | accepted |
+| [0010](0010-separate-auth-and-user.md)              | Separate auth and user services                                            | accepted |
+| [0011](0011-rust-for-streaming.md)                  | Rust for the streaming service                                             | accepted |
+| [0012](0012-auth-and-access.md)                     | Asymmetric JWT and the video access model                                  | accepted |
+| [0013](0013-notification-email-directory.md)        | An event-fed email directory in notification                               | accepted |
+| [0014](0014-observability-opentelemetry.md)         | Observability with OpenTelemetry                                           | accepted |
+| [0015](0015-cloud-ready-kubernetes-gcp.md)          | Cloud-ready now, Kubernetes later, GCP as the target cloud                 | accepted |
+| [0016](0016-mise-and-uv.md)                         | mise for tools, uv for Python                                              | accepted |
+| [0017](0017-repository-layout.md)                   | Repository layout: backend, frontend, libs, with src and tests per project | accepted |
+| [0018](0018-ruff-and-ty-per-service.md)             | ruff and ty as per-service dev dependencies                                | accepted |
+| [0019](0019-client-state-and-service-frameworks.md) | TanStack Query and Zustand on the client; FastAPI for all HTTP services    | accepted |
+| [0020](0020-per-service-compose-and-postgres.md)    | Per-service Compose files and a Postgres per service                       | accepted |
+| [0021](0021-conventional-commit-prefixes.md)        | Conventional commit prefixes                                               | accepted |
+| [0022](0022-rustfs-instead-of-minio.md)             | RustFS instead of MinIO for local object storage                           | accepted |

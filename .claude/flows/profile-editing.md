@@ -5,7 +5,7 @@
 ## Steps
 
 - **Profile:** the client updates profile data in `user`. Users can edit only their own profile.
-- **Avatar:** `user` issues a presigned URL → the client uploads the file directly to MinIO → confirms with `user`. Same pattern as video upload.
+- **Avatar:** `user` issues a presigned URL → the client uploads the file directly to object storage → confirms with `user`. Same pattern as video upload.
 - **Password change:** in `auth`. All refresh tokens are revoked afterwards.
 - **Email change:** in `auth`; publishes `UserEmailChanged` to `identity-events` through the outbox → `notification` updates its directory.
 

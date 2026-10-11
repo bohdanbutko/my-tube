@@ -28,4 +28,4 @@
 
 ## Storage
 
-Clients upload files directly to MinIO using time-limited presigned URLs. Services issue these URLs only after verifying the JWT.
+Clients upload files directly to object storage using time-limited presigned URLs. Services issue these URLs only after verifying the JWT.

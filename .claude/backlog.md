@@ -34,7 +34,7 @@ Epics, stories, and the phase plan. Architecture and decisions live in `architec
 **E1-S1 [P1] Monorepo skeleton.** Folder structure from `architecture/overview.md`, a root `mise.toml` with Python, uv, Node, and Rust, a README with setup instructions.
 Done when: on a clean machine, `mise install` installs every tool at the right version.
 
-**E1-S2 [P1] Infrastructure in Docker Compose.** Postgres, MinIO, Kafka (KRaft), Schema Registry, RabbitMQ, Mailpit.
+**E1-S2 [P1] Infrastructure in Docker Compose.** Postgres, RustFS (S3), Kafka (KRaft), Schema Registry, RabbitMQ, Mailpit.
 Done when: one command brings everything up and every container passes its health check.
 
 **E1-S3 [P1] Observability stack.** OTel Collector and the Grafana stack (all-in-one) in Docker Compose.
@@ -112,8 +112,8 @@ Done when: the token cannot be reused or used after expiry, and all of the user'
 
 ## E4. Video upload: `video_uploading`
 
-**E4-S1 [P2] Starting an upload.** Accepting the title and description, creating a `video_id`, issuing a presigned URL for MinIO. Requires a valid JWT.
-Done when: the client uploads the file directly to MinIO with the issued URL.
+**E4-S1 [P2] Starting an upload.** Accepting the title and description, creating a `video_id`, issuing a presigned URL for object storage. Requires a valid JWT.
+Done when: the client uploads the file directly to object storage with the issued URL.
 
 **E4-S2 [P2] Upload confirmation.** Checking that the file exists in storage, `VideoUploaded` event through the outbox.
 Done when: a confirmation without an uploaded file is rejected, and a repeated confirmation does not produce a second event.
@@ -123,7 +123,7 @@ Done when: a confirmation without an uploaded file is rejected, and a repeated c
 **E5-S1 [P2] Consuming uploaded videos.** A `VideoUploaded` consumer enqueues a transcoding job in RabbitMQ.
 Done when: redelivering `VideoUploaded` does not create a second job.
 
-**E5-S2 [P2] Transcoding worker.** ffmpeg → HLS at several resolutions, results to MinIO, ack after success, prefetch, graceful shutdown.
+**E5-S2 [P2] Transcoding worker.** ffmpeg → HLS at several resolutions, results to object storage, ack after success, prefetch, graceful shutdown.
 Done when: when a worker stops, the current job is either finished or returned to the queue, never lost.
 
 **E5-S3 [P2] Preview.** Generating a preview during transcoding.
@@ -172,7 +172,7 @@ Done when: the service runs in Docker Compose alongside the others.
 **E7-S2 [P2] JWT verification.** Keys from `auth`'s JWKS endpoint with caching, signature and expiry checks.
 Done when: a request without a token or with an invalid token gets 401.
 
-**E7-S3 [P2] Serving HLS.** Manifests and segments from MinIO.
+**E7-S3 [P2] Serving HLS.** Manifests and segments from object storage.
 Done when: the video plays in hls.js with resolution switching.
 
 **E7-S4 [P4] Observability.** Traces and logs through `tracing` with an OpenTelemetry exporter.
@@ -263,7 +263,7 @@ Done when: the test passes against a running Docker Compose stack.
 **E12-S2 [P6] Service manifests or Helm charts.**
 Done when: every service deploys to the cluster with one command.
 
-**E12-S3 [P6] Infrastructure in the cluster.** Postgres, MinIO, Kafka, Schema Registry, RabbitMQ, the observability stack.
+**E12-S3 [P6] Infrastructure in the cluster.** Postgres, RustFS, Kafka, Schema Registry, RabbitMQ, the observability stack.
 
 **E12-S4 [P6] Configuration and secrets.** ConfigMaps and Secrets instead of `.env` files.
 
