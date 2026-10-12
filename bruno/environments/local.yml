@@ -21,3 +21,6 @@ variables:
   - name: schema_registry_url
     value: http://localhost:8081
     description: ""
+  - name: broker_rest_url
+    value: http://localhost:8082
+    description: ""
