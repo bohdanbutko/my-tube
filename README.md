@@ -58,6 +58,12 @@ Tool versions are defined in [`mise.toml`](mise.toml).
    docker compose up -d
    ```
 
+3. Create the Kafka topics:
+
+   ```sh
+   mise run kafka-topics
+   ```
+
 ## API testing
 
 Manual API requests live in a [Bruno](https://www.usebruno.com/) collection in [`bruno/`](bruno/), stored as plain YAML files with one folder per service.

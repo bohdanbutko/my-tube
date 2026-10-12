@@ -1,0 +1,16 @@
+info:
+  name: topics
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{broker_rest_url}}/topics"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 30
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -1,0 +1,29 @@
+# Kafka topics: the single map of topic settings (decisions in .claude/architecture/event-driven.md).
+# Applied by `mise run kafka-topics`; rerunning converges existing topics to these values.
+# `config` takes any Kafka topic setting; a topic without it keeps the broker defaults.
+topics:
+  # Unlimited, so `user` and `notification` can replay the full history.
+  - name: identity-events
+    partitions: 3
+    config:
+      retention.ms: -1
+
+  # Carries a raw reset token, so it lives only slightly longer than the token itself (1 hour).
+  # Kafka deletes whole segments and the active one is not deleted until it rolls,
+  # hence the small segment.ms (10 minutes).
+  - name: password-resets
+    partitions: 3
+    config:
+      retention.ms: 3600000
+      segment.ms: 600000
+
+  # Consumed right away; 7 days cover a consumer outage.
+  - name: video-uploads
+    partitions: 3
+    config:
+      retention.ms: 604800000
+
+  - name: video-processing
+    partitions: 3
+    config:
+      retention.ms: 604800000

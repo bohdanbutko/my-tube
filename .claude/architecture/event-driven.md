@@ -28,15 +28,16 @@ Rule: **a topic holds events that must stay ordered relative to each other, and 
 
 | Topic              | Owner            | Events                               | Key        | Consumers                                    | Retention |
 | ------------------ | ---------------- | ------------------------------------ | ---------- | -------------------------------------------- | --------- |
-| `identity-events`  | auth             | `UserRegistered`, `UserEmailChanged` | `user_id`  | user (`UserRegistered`), notification (both) | long      |
-| `password-resets`  | auth             | `PasswordResetRequested`             | `user_id`  | notification                                 | short     |
-| `video-uploads`    | video_uploading  | `VideoUploaded`                      | `video_id` | video_processing, video_catalog              | default   |
-| `video-processing` | video_processing | `VideoReady`, `VideoFailed`          | `video_id` | video_catalog, notification                  | default   |
+| `identity-events`  | auth             | `UserRegistered`, `UserEmailChanged` | `user_id`  | user (`UserRegistered`), notification (both) | unlimited |
+| `password-resets`  | auth             | `PasswordResetRequested`             | `user_id`  | notification                                 | 1 hour    |
+| `video-uploads`    | video_uploading  | `VideoUploaded`                      | `video_id` | video_processing, video_catalog              | 7 days    |
+| `video-processing` | video_processing | `VideoReady`, `VideoFailed`          | `video_id` | video_catalog, notification                  | 7 days    |
 
 - `VideoReady` and `VideoFailed` share a topic, so the "failed → reprocessed → ready" order for one video is guaranteed.
 - Ordering between `VideoUploaded` and processing events is not needed: processing can only start after `VideoUploaded` has been consumed.
 - `identity-events` is kept long so `user` and `notification` can replay the full history. `PasswordResetRequested` has its own topic because it carries a secret token (see `security.md`).
 - Consumers skip event types they do not need.
+- Topic settings (partitions, retention, segment size) live in `infra/kafka/topics.yml` and are applied by `mise run kafka-topics`. `password-resets` also gets a small `segment.ms`: Kafka deletes whole segments, so without it a message could outlive its retention by days.
 
 ## Reliability
 

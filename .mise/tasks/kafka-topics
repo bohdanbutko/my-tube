@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+#MISE description="Create the Kafka topics from infra/kafka/topics.yml and apply their settings (idempotent)"
+set -euo pipefail
+
+# Replication factor: 1 locally (a single broker); set KAFKA_REPLICATION_FACTOR=3 against a real cluster.
+replication_factor="${KAFKA_REPLICATION_FACTOR:-1}"
+bootstrap="broker:19092"
+bin="/opt/kafka/bin"
+
+# The Kafka tools live in the broker container; -T because there is no terminal.
+# </dev/null: docker reads stdin, which inside the loop below is the topic list, and would swallow it.
+kafka() { docker compose exec -T broker "$bin/$1" --bootstrap-server "$bootstrap" "${@:2}" </dev/null; }
+
+docker compose up -d --wait broker
+
+# One line per topic: name <tab> partitions <tab> key=value,key=value (yq comes from mise.toml).
+topics=$(yq '.topics[] | .name + "\t" + (.partitions | tostring) + "\t" + ((.config // {}) | to_entries | map(.key + "=" + (.value | tostring)) | join(","))' infra/kafka/topics.yml)
+
+while IFS=$'\t' read -r name partitions config; do
+  # Never recreates a topic: --if-not-exists keeps its data.
+  kafka kafka-topics.sh --create --if-not-exists --topic "$name" \
+    --partitions "$partitions" --replication-factor "$replication_factor"
+
+  # --if-not-exists does not touch settings of an existing topic, so they are always applied here.
+  if [ -n "$config" ]; then
+    kafka kafka-configs.sh --alter --entity-type topics --entity-name "$name" --add-config "$config"
+  fi
+
+  # Partitions can only grow and growing changes key placement: warn, never change them automatically.
+  actual=$(kafka kafka-topics.sh --describe --topic "$name" | grep -o 'PartitionCount: [0-9]*' | grep -o '[0-9]*')
+  if [ "$actual" != "$partitions" ]; then
+    echo "WARNING: $name has $actual partitions, the file says $partitions (not changed)" >&2
+  fi
+done <<< "$topics"
