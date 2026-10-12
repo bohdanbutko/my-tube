@@ -63,8 +63,8 @@ Tool versions are defined in [`mise.toml`](mise.toml).
 Manual API requests live in a [Bruno](https://www.usebruno.com/) collection in [`bruno/`](bruno/), stored as plain YAML files with one folder per service.
 
 1. In Bruno, open the `bruno/` folder as a collection.
-2. Select the `local` environment: it holds the service URLs (`auth_url`, `storage_url`, ...).
+2. Select the `local` environment: it holds the service URLs (`auth_url`, `storage_url`, `schema_registry_url`, ...).
 3. Secret variables (`storage_access_key`, `storage_secret_key`) are not stored in the repository: enter the same values as in `.env`.
 4. Start the project first (see Running locally), then send the requests.
 
-Requests to the storage are signed with AWS Signature V4; the settings are in the `storage` folder.
+Requests to the storage are signed with AWS Signature V4; the settings are in the `storage` folder. The `schema-registry` folder lists the registered subjects and shows the compatibility mode.
