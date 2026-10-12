@@ -1,3 +1,20 @@
+name: local
 variables:
   - name: auth_url
     value: http://localhost:8000
+    description: ""
+  - name: storage_url
+    value: http://localhost:9000
+    description: ""
+  - name: storage_console_url
+    value: http://localhost:9001
+    description: ""
+  - name: storage_bucket
+    value: videos-raw
+    description: ""
+  - secret: true
+    name: storage_access_key
+    description: ""
+  - secret: true
+    name: storage_secret_key
+    description: ""
