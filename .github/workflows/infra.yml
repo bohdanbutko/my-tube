@@ -1,0 +1,89 @@
+name: infra
+
+on:
+  pull_request:
+    paths:
+      - docker-compose.yml
+      - backend/*/compose.yml
+      - infra/**
+      - .mise/tasks/**
+      - mise.toml
+      - .github/workflows/infra.yml
+  push:
+    branches: [main]
+    paths:
+      - docker-compose.yml
+      - backend/*/compose.yml
+      - infra/**
+      - .mise/tasks/**
+      - mise.toml
+      - .github/workflows/infra.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Throwaway values: the keys only have to be non-empty for the stack to start.
+  RUSTFS_ACCESS_KEY: ci-access-key
+  RUSTFS_SECRET_KEY: ci-secret-key
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
+      - name: Lint the mise tasks
+        run: shellcheck .mise/tasks/*
+
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      # Only yq is installed below, so mise must not try to install node, rust, and the rest.
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install tools with mise
+        uses: jdx/mise-action@v5
+        with:
+          install_args: yq
+
+      - name: Start the stack
+        run: docker compose up -d --wait
+
+      - name: Create the Kafka topics
+        run: mise run kafka-topics
+
+      - name: Create the Kafka topics again (must be idempotent)
+        run: mise run kafka-topics
+
+      - name: Check that every topic from the file exists
+        run: |
+          existing=$(docker compose exec -T broker /opt/kafka/bin/kafka-topics.sh \
+            --bootstrap-server broker:19092 --list)
+          echo "$existing"
+          yq '.topics[].name' infra/kafka/topics.yml | while read -r topic; do
+            echo "$existing" | grep -qx "$topic" || { echo "missing topic: $topic"; exit 1; }
+          done
+
+      - name: Check Schema Registry compatibility mode
+        run: curl -fsS http://localhost:8081/config | grep -q FULL_TRANSITIVE
+
+      - name: Check the Kafka REST Proxy lists the topics
+        run: curl -fsS http://localhost:8082/topics | grep -q identity-events
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs --tail=100
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
