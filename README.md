@@ -1,6 +1,7 @@
 # my-tube
 
 [![auth](https://github.com/bohdanbutko/my-tube/actions/workflows/auth.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/auth.yml)
+[![infra](https://github.com/bohdanbutko/my-tube/actions/workflows/infra.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/infra.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 A simplified YouTube clone built as microservices.
