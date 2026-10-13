@@ -1,0 +1,57 @@
+# The only address the services know. They send OTLP here; the collector decides where the data goes next.
+# Moving to another backend (for example Google Cloud) changes only the exporters and the pipelines below.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  # Protects the collector itself: starts refusing data before it runs out of memory.
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+  # Attributes added to everything that passes through (insert keeps a value the service already set).
+  resource:
+    attributes:
+      - key: deployment.environment
+        value: local
+        action: insert
+  # Groups data into batches before sending: fewer, larger requests.
+  batch: {}
+
+exporters:
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+  otlp_grpc/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+  # Not a push: Prometheus scrapes this endpoint. Resource attributes (service.name, ...) become labels.
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    resource_constant_labels:
+      included: ["*"]
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [otlp_grpc/tempo]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [otlp_http/loki]

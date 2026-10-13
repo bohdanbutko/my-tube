@@ -228,6 +228,34 @@ services:
       start_period: 20s
       start_interval: 2s
 
+  otel-collector:
+    build:
+      dockerfile_inline: |
+        FROM otel/opentelemetry-collector-contrib:0.162.0
+        COPY --from=busybox:1.37-musl /bin/busybox /busybox
+    ports:
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+    command: ["--config=/etc/otelcol/collector.yml"]
+    volumes:
+      - ./infra/otel/collector.yml:/etc/otelcol/collector.yml:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/busybox",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:13133/",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+      start_interval: 2s
+
 volumes:
   storage_data:
   broker_data:

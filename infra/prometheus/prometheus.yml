@@ -3,7 +3,6 @@ global:
 
 scrape_configs:
   # Prometheus watches itself and the other parts of the observability stack.
-  # The OTel Collector target is added together with the collector.
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]
@@ -15,3 +14,8 @@ scrape_configs:
   - job_name: tempo
     static_configs:
       - targets: ["tempo:3200"]
+
+  # Metrics that the services send over OTLP; the collector exposes them here.
+  - job_name: otel-collector
+    static_configs:
+      - targets: ["otel-collector:8889"]
