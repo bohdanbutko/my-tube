@@ -53,13 +53,20 @@ Tool versions are defined in [`mise.toml`](mise.toml).
    cp .env.example .env
    ```
 
-2. Start the project:
+2. Start the storage and create its buckets (the services that keep data in it do not start without them):
 
    ```sh
-   docker compose up -d
+   docker compose up -d --wait storage
+   mise run storage-buckets
    ```
 
-3. Create the Kafka topics:
+3. Start the rest of the project:
+
+   ```sh
+   docker compose up -d --wait
+   ```
+
+4. Create the Kafka topics:
 
    ```sh
    mise run kafka-topics

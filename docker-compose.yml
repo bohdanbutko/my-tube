@@ -112,6 +112,41 @@ services:
       start_period: 15s
       start_interval: 2s
 
+  loki:
+    build:
+      dockerfile_inline: |
+        FROM grafana/loki:3.7.8
+        COPY --from=busybox:1.37-musl /bin/busybox /busybox
+    ports:
+      - "127.0.0.1:3100:3100"
+    depends_on:
+      storage:
+        condition: service_healthy
+    environment:
+      LOKI_S3_ACCESS_KEY: ${LOKI_S3_ACCESS_KEY:?set LOKI_S3_ACCESS_KEY in .env}
+      LOKI_S3_SECRET_KEY: ${LOKI_S3_SECRET_KEY:?set LOKI_S3_SECRET_KEY in .env}
+    command: ["-config.file=/etc/loki/loki.yml", "-config.expand-env=true"]
+    volumes:
+      - ./infra/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki_data:/loki
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/busybox",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:3100/ready",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 15s
+      start_interval: 2s
+
 volumes:
   storage_data:
   broker_data:
+  loki_data:
