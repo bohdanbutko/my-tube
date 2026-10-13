@@ -146,7 +146,42 @@ services:
       start_period: 15s
       start_interval: 2s
 
+  tempo:
+    build:
+      dockerfile_inline: |
+        FROM grafana/tempo:3.1.0
+        COPY --from=busybox:1.37-musl /bin/busybox /busybox
+    ports:
+      - "127.0.0.1:3200:3200"
+    depends_on:
+      storage:
+        condition: service_healthy
+    environment:
+      TEMPO_S3_ACCESS_KEY: ${TEMPO_S3_ACCESS_KEY:?set TEMPO_S3_ACCESS_KEY in .env}
+      TEMPO_S3_SECRET_KEY: ${TEMPO_S3_SECRET_KEY:?set TEMPO_S3_SECRET_KEY in .env}
+    command: ["-config.file=/etc/tempo/tempo.yml", "-config.expand-env=true"]
+    volumes:
+      - ./infra/tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+      - tempo_data:/var/tempo
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/busybox",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:3200/ready",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 15s
+      start_interval: 2s
+
 volumes:
   storage_data:
   broker_data:
   loki_data:
+  tempo_data:
