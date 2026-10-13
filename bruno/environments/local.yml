@@ -24,3 +24,9 @@ variables:
   - name: broker_rest_url
     value: http://localhost:8082
     description: ""
+  - name: loki_url
+    value: http://localhost:3100
+    description: ""
+  - name: tempo_url
+    value: http://localhost:3200
+    description: ""

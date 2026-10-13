@@ -48,3 +48,4 @@ Short records of significant decisions: context, options, decision, consequences
 | [0021](0021-conventional-commit-prefixes.md)        | Conventional commit prefixes                                               | accepted |
 | [0022](0022-rustfs-instead-of-minio.md)             | RustFS instead of MinIO for local object storage                           | accepted |
 | [0023](0023-scripts-as-mise-tasks.md) | Scripts are mise tasks | accepted |
+| [0024](0024-observability-stack-local.md) | Local observability stack: separate Grafana components with data in RustFS | accepted |

@@ -2,7 +2,7 @@
 
 The standard is **OpenTelemetry**. Services are instrumented with the OTel SDK and send telemetry over OTLP to an **OTel Collector**, which forwards it to a backend. Service code does not know where the data goes: moving between local and cloud only changes the collector configuration.
 
-- **Locally:** the Grafana stack — Loki (logs), Tempo (traces), Prometheus (metrics), Grafana (UI). An all-in-one container is enough for development.
+- **Locally:** the Grafana stack as separate containers — Loki (logs), Tempo (traces), Prometheus (metrics), Grafana (UI) — behind our own OTel Collector (decision 0024). Loki and Tempo keep their data in RustFS buckets. Retention: logs 7 days, traces 3 days, metrics 15 days.
 - **In GCP (later):** the collector exports to Google Cloud Observability through the Telemetry API.
 
 ## Three signals

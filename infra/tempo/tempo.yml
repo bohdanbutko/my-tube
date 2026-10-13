@@ -1,0 +1,44 @@
+stream_over_http_enabled: true
+
+server:
+  http_listen_port: 3200
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: "0.0.0.0:4317"
+        http:
+          endpoint: "0.0.0.0:4318"
+
+# How often the received spans are cut into a block and written to the object storage.
+block_builder:
+  consume_cycle_duration: 30s
+
+storage:
+  trace:
+    backend: s3
+    wal:
+      path: /var/tempo/wal
+    s3:
+      bucket: tempo
+      endpoint: storage:9000
+      access_key: ${TEMPO_S3_ACCESS_KEY}
+      secret_key: ${TEMPO_S3_SECRET_KEY}
+      insecure: true
+      forcepathstyle: true
+
+usage_report:
+  reporting_enabled: false
+
+# Traces are kept for 3 days (the default is 14). Both keys are needed: the scheduler plans the deletion, the worker does it.
+backend_scheduler:
+  provider:
+    compaction:
+      compaction:
+        block_retention: 72h
+
+backend_worker:
+  compaction:
+    block_retention: 72h

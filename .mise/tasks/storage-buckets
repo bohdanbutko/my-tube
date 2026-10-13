@@ -1,0 +1,49 @@
+#!/usr/bin/env -S uv run --script
+# MISE description="Create the object storage buckets from infra/storage/buckets.yml (idempotent)"
+
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["boto3", "pyyaml"]
+# ///
+import os
+import sys
+
+import boto3
+import yaml
+from botocore.config import Config
+from botocore.exceptions import ClientError, EndpointConnectionError
+
+# The storage as the host sees it (the published port). The keys come from the root .env through mise.
+s3 = boto3.client(
+    "s3",
+    endpoint_url=os.environ.get("STORAGE_ENDPOINT", "http://localhost:9000"),
+    aws_access_key_id=os.environ["RUSTFS_ACCESS_KEY"],
+    aws_secret_access_key=os.environ["RUSTFS_SECRET_KEY"],
+    region_name="us-east-1",  # RustFS accepts any region, SigV4 only needs one
+    config=Config(
+        signature_version="s3v4", s3={"addressing_style": "path"}
+    ),  # no bucket subdomains on localhost
+)
+
+with open("infra/storage/buckets.yml") as file:
+    buckets = [bucket["name"] for bucket in yaml.safe_load(file)["buckets"]]
+
+try:
+    for name in buckets:
+        try:
+            s3.head_bucket(Bucket=name)
+            print(f"exists:  {name}")
+        except ClientError as error:
+            # Only "not found" means the bucket must be created. Anything else (403, ...) must not be hidden.
+            if error.response["Error"]["Code"] not in (
+                "404",
+                "NoSuchBucket",
+                "NotFound",
+            ):
+                raise
+            s3.create_bucket(Bucket=name)
+            print(f"created: {name}")
+except EndpointConnectionError:
+    sys.exit(
+        "the storage is not reachable: run `docker compose up -d --wait storage` first"
+    )

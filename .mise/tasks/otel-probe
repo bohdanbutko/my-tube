@@ -1,0 +1,66 @@
+#!/usr/bin/env -S uv run --script
+# MISE description="Send one trace, one log, and one metric to the OTel Collector to check the observability stack"
+
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["opentelemetry-sdk", "opentelemetry-exporter-otlp-proto-http"]
+# ///
+import logging
+import os
+
+from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
+from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
+from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
+# The standard OTLP variable, the same one the services will use. The exporters add /v1/traces, /v1/logs, /v1/metrics.
+endpoint = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318")
+resource = Resource.create({"service.name": "otel-probe"})
+
+tracer_provider = TracerProvider(resource=resource)
+tracer_provider.add_span_processor(
+    BatchSpanProcessor(OTLPSpanExporter(endpoint=f"{endpoint}/v1/traces"))
+)
+tracer = tracer_provider.get_tracer("otel-probe")
+
+logger_provider = LoggerProvider(resource=resource)
+logger_provider.add_log_record_processor(
+    BatchLogRecordProcessor(OTLPLogExporter(endpoint=f"{endpoint}/v1/logs"))
+)
+logger = logging.getLogger("otel-probe")
+logger.setLevel(logging.INFO)
+logger.addHandler(LoggingHandler(logger_provider=logger_provider))
+
+metric_reader = PeriodicExportingMetricReader(
+    OTLPMetricExporter(endpoint=f"{endpoint}/v1/metrics")
+)
+meter_provider = MeterProvider(resource=resource, metric_readers=[metric_reader])
+counter = meter_provider.get_meter("otel-probe").create_counter(
+    "probe.runs", description="Runs of the otel-probe task"
+)
+
+# A log written inside a span gets its trace_id and span_id automatically: this is what links logs and traces in Grafana.
+with tracer.start_as_current_span("probe") as span:
+    trace_id = format(span.get_span_context().trace_id, "032x")
+    logger.info("probe log line")
+    counter.add(1)
+
+# Everything is sent in batches in the background: flush before the process exits.
+tracer_provider.shutdown()
+logger_provider.shutdown()
+meter_provider.shutdown()
+
+print(f"sent to {endpoint}")
+print(f"trace_id: {trace_id}")
+print("Grafana (http://localhost:3000), Explore:")
+print("  Tempo      -> the trace id above (service: otel-probe)")
+print('  Loki       -> {service_name="otel-probe"}')
+print(
+    "  Prometheus -> probe_runs_total  (a new point appears within one scrape interval, 15 s)"
+)

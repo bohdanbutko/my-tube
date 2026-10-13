@@ -112,6 +112,154 @@ services:
       start_period: 15s
       start_interval: 2s
 
+  loki:
+    build:
+      dockerfile_inline: |
+        FROM grafana/loki:3.7.8
+        COPY --from=busybox:1.37-musl /bin/busybox /busybox
+    ports:
+      - "127.0.0.1:3100:3100"
+    depends_on:
+      storage:
+        condition: service_healthy
+    environment:
+      LOKI_S3_ACCESS_KEY: ${LOKI_S3_ACCESS_KEY:?set LOKI_S3_ACCESS_KEY in .env}
+      LOKI_S3_SECRET_KEY: ${LOKI_S3_SECRET_KEY:?set LOKI_S3_SECRET_KEY in .env}
+    command: ["-config.file=/etc/loki/loki.yml", "-config.expand-env=true"]
+    volumes:
+      - ./infra/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki_data:/loki
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/busybox",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:3100/ready",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 15s
+      start_interval: 2s
+
+  tempo:
+    build:
+      dockerfile_inline: |
+        FROM grafana/tempo:3.1.0
+        COPY --from=busybox:1.37-musl /bin/busybox /busybox
+    ports:
+      - "127.0.0.1:3200:3200"
+    depends_on:
+      storage:
+        condition: service_healthy
+    environment:
+      TEMPO_S3_ACCESS_KEY: ${TEMPO_S3_ACCESS_KEY:?set TEMPO_S3_ACCESS_KEY in .env}
+      TEMPO_S3_SECRET_KEY: ${TEMPO_S3_SECRET_KEY:?set TEMPO_S3_SECRET_KEY in .env}
+    command: ["-config.file=/etc/tempo/tempo.yml", "-config.expand-env=true"]
+    volumes:
+      - ./infra/tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+      - tempo_data:/var/tempo
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/busybox",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:3200/ready",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 15s
+      start_interval: 2s
+
+  prometheus:
+    image: prom/prometheus:v3.15.0
+    ports:
+      - "127.0.0.1:9090:9090"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:9090/-/ready",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+      start_interval: 2s
+
+  grafana:
+    image: grafana/grafana:13.2.4
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+      start_interval: 2s
+
+  otel-collector:
+    build:
+      dockerfile_inline: |
+        FROM otel/opentelemetry-collector-contrib:0.162.0
+        COPY --from=busybox:1.37-musl /bin/busybox /busybox
+    ports:
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+    command: ["--config=/etc/otelcol/collector.yml"]
+    volumes:
+      - ./infra/otel/collector.yml:/etc/otelcol/collector.yml:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/busybox",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:13133/",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+      start_interval: 2s
+
 volumes:
   storage_data:
   broker_data:
+  loki_data:
+  tempo_data:
+  prometheus_data:
+  grafana_data:
