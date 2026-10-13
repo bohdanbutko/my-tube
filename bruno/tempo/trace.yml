@@ -1,0 +1,20 @@
+info:
+  name: trace
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{tempo_url}}/api/traces/:traceId"
+  params:
+    - name: traceId
+      value: ""
+      type: path
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 30
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
