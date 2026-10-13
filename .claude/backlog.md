@@ -37,7 +37,7 @@ Done when: on a clean machine, `mise install` installs every tool at the right v
 **E1-S2 [P1] Infrastructure in Docker Compose.** Postgres, RustFS (S3), Kafka (KRaft), Schema Registry, RabbitMQ, Mailpit.
 Done when: one command brings everything up and every container passes its health check.
 
-**E1-S3 [P1] Observability stack.** OTel Collector and the Grafana stack (all-in-one) in Docker Compose.
+**E1-S3 [P1] Observability stack.** OTel Collector, Loki, Tempo, Prometheus, and Grafana as separate containers in Docker Compose, with Loki and Tempo data in RustFS.
 Done when: a test trace and log from a test application are visible in Grafana.
 
 **E1-S4 [P1] Schema Registry configuration.** `FULL_TRANSITIVE` as the default compatibility mode.
