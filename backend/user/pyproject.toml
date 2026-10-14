@@ -1,0 +1,55 @@
+[project]
+name = "user"
+version = "0.1.0"
+description = "Profile service of my-tube: profiles and avatars."
+readme = "README.md"
+authors = [{ name = "Bohdan Butko", email = "bohdanbutko@gmail.com" }]
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "fastapi>=0.142.2",
+    "pydantic-settings>=2.15.0",
+    "uvicorn>=0.54.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.21,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.13.1",
+    "import-linter>=2.15",
+    "pytest>=9.1.1",
+    "ruff>=0.16.10",
+    "ty>=0.0.84",
+]
+
+[tool.ty.environment]
+python = ".venv"
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["integration: tests against real infrastructure"]
+
+[tool.importlinter]
+root_package = "user"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Hexagonal dependency rule"
+type = "layers"
+layers = ["user.adapters", "user.application", "user.domain"]
+
+[[tool.importlinter.contracts]]
+name = "Core does not use frameworks"
+type = "forbidden"
+source_modules = ["user.domain", "user.application"]
+forbidden_modules = ["fastapi", "pydantic_settings"]

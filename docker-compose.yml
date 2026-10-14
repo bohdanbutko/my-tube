@@ -1,5 +1,10 @@
 include:
   - backend/auth/compose.yml
+  - backend/user/compose.yml
+  - backend/video_uploading/compose.yml
+  - backend/video_processing/compose.yml
+  - backend/video_catalog/compose.yml
+  - backend/notification/compose.yml
 
 services:
   storage:

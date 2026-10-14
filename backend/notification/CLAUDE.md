@@ -1,0 +1,41 @@
+# notification
+
+Notification service: a local email directory fed by events, emails (to Mailpit locally), and real-time notifications (epic E8). Principles are in `.claude/`; this file holds only what is specific to `notification`.
+
+## Status
+
+Skeleton only: `/health`, `/ready`, `Settings`, CORS. No domain, no database, no events yet. Created from the `auth` template (see `backend/auth/CLAUDE.md`).
+
+## Run and test
+
+From `backend/notification` (mise activates the `.venv`):
+
+```sh
+uv sync
+uv run uvicorn --factory notification.bootstrap:create_app --reload
+mise run test      # pytest
+mise run check     # what CI runs: ruff check, ruff format --check, ty check, lint-imports, pytest (changes nothing)
+mise run format    # ruff check --fix and ruff format (changes files)
+```
+
+The same tasks run from the repository root for one project or for all of them: `mise run test notification`, `mise run check`, `mise run format`.
+
+Docker: `docker build -t notification:dev .` then `docker run --rm -p 8005:8000 --env-file .env notification:dev`. In Compose the service listens on host port 8005.
+
+## Configuration
+
+Environment variables with the `NOTIFICATION_` prefix, read once into `Settings` (`src/notification/settings.py`). Locally mise loads `.env` (git-ignored); `.env.example` lists every variable.
+
+| Variable | Meaning | Default |
+| -------- | ------- | ------- |
+| `NOTIFICATION_CORS_ORIGINS` | Allowed browser origins, JSON list | `[]` |
+
+## Topics
+
+Publishes nothing. Consumes `identity-events` (`UserRegistered`, `UserEmailChanged`), `password-resets` (`PasswordResetRequested`), and `video-processing` (`VideoReady`, `VideoFailed`).
+
+## Local specifics
+
+- `bootstrap.py` is the composition root: it creates `Settings` and wires adapters. `domain` and `application` never read the environment.
+- HTTP routers live in `adapters/inbound/http/`; tests of adapters, settings, and CORS are in `tests/integration/` and pass an explicit `Settings`.
+- The Python version is pinned in three places: `mise.toml`, `Dockerfile`, and `requires-python` in `pyproject.toml`. Change them together.

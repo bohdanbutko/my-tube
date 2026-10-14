@@ -1,6 +1,11 @@
 # my-tube
 
 [![auth](https://github.com/bohdanbutko/my-tube/actions/workflows/auth.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/auth.yml)
+[![user](https://github.com/bohdanbutko/my-tube/actions/workflows/user.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/user.yml)
+[![video-uploading](https://github.com/bohdanbutko/my-tube/actions/workflows/video-uploading.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/video-uploading.yml)
+[![video-processing](https://github.com/bohdanbutko/my-tube/actions/workflows/video-processing.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/video-processing.yml)
+[![video-catalog](https://github.com/bohdanbutko/my-tube/actions/workflows/video-catalog.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/video-catalog.yml)
+[![notification](https://github.com/bohdanbutko/my-tube/actions/workflows/notification.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/notification.yml)
 [![infra](https://github.com/bohdanbutko/my-tube/actions/workflows/infra.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/infra.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -76,7 +81,7 @@ Every project (a backend service, later the frontend or a mobile client) defines
 
 ## API testing
 
-Manual API requests live in a [Bruno](https://www.usebruno.com/) collection in [`bruno/`](bruno/), stored as plain YAML files with one folder per service.
+Manual API requests live in a [Bruno](https://www.usebruno.com/) collection in [`bruno/`](bruno/), stored as plain YAML files and grouped like the repository: `backend/` has a folder per service, `infra/` one per infrastructure component.
 
 1. In Bruno, open the `bruno/` folder as a collection.
 2. Select the `local` environment: it holds the service URLs (`auth_url`, `storage_url`, `schema_registry_url`, ...).

@@ -3,3 +3,29 @@ python = "3.14.8"
 
 [settings]
 python.uv_venv_auto = true
+
+[env]
+'_'.file = ".env"
+
+# The root tasks `test`, `check`, and `format` find a project by these task names and run them inside the project's folder.
+# `check` only reads and matches CI; `format` only changes files.
+[tasks.test]
+description = "Run the tests"
+run = "uv run pytest"
+
+[tasks.check]
+description = "Everything CI checks: lint, format, types, the dependency rule, and the tests"
+run = [
+  "uv run ruff check",
+  "uv run ruff format --check",
+  "uv run ty check",
+  "uv run lint-imports",
+  "uv run pytest",
+]
+
+[tasks.format]
+description = "Fix what can be fixed: lint fixes (including import order) and formatting"
+run = [
+  "uv run ruff check --fix",
+  "uv run ruff format",
+]

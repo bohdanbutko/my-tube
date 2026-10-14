@@ -1,0 +1,7 @@
+info:
+  name: video-processing
+  type: folder
+  seq: 4
+
+request:
+  auth: inherit

@@ -1,0 +1,20 @@
+services:
+  notification:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "8005:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    # uvicorn waits up to 20s for in-flight requests (Dockerfile); the grace period must be longer
+    stop_grace_period: 30s

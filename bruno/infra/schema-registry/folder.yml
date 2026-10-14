@@ -1,0 +1,7 @@
+info:
+  name: schema-registry
+  type: folder
+  seq: 2
+
+request:
+  auth: inherit
