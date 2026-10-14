@@ -1,0 +1,32 @@
+# https://editorconfig.org: the same basics in every editor. The formatters (ruff, later prettier) stay the authority for code.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.py]
+indent_size = 4
+
+# uv writes pyproject.toml with four spaces
+[pyproject.toml]
+indent_size = 4
+
+[Dockerfile]
+indent_size = 4
+
+# Two trailing spaces are a line break in Markdown, and a numbered list nests its content by three spaces
+[*.md]
+trim_trailing_whitespace = false
+indent_size = unset
+
+# Tasks have no extension: bash tasks use two spaces, the Python ones (ruff format) four
+[.mise/tasks/**]
+indent_size = 2
+
+[.mise/tasks/{storage-buckets,otel-probe}]
+indent_size = 4
