@@ -1,0 +1,73 @@
+name: user
+
+on:
+  pull_request:
+    paths: ["backend/user/**", "mise.toml", ".github/workflows/user.yml"]
+  push:
+    branches: [main]
+    paths: ["backend/user/**", "mise.toml", ".github/workflows/user.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: user-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/user
+    env:
+      # Only python and uv are installed below, so mise must not try to install node, rust, and the rest.
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install tools with mise
+        uses: jdx/mise-action@v5
+        with:
+          working_directory: backend/user
+          install_args: python uv
+
+      - name: Check that tool versions match the Dockerfile
+        run: |
+          py_mise=$(sed -nE 's/^python *= *"([^"]+)".*/\1/p' mise.toml)
+          py_docker=$(sed -nE 's/^FROM python:([0-9.]+)-slim.*/\1/p' Dockerfile)
+          uv_mise=$(sed -nE 's/^uv *= *"([^"]+)".*/\1/p' ../../mise.toml)
+          uv_docker=$(sed -nE 's#.*astral-sh/uv:([0-9.]+).*#\1#p' Dockerfile)
+          echo "python: mise=$py_mise dockerfile=$py_docker"
+          echo "uv: mise=$uv_mise dockerfile=$uv_docker"
+          test -n "$py_mise" -a "$py_mise" = "$py_docker"
+          test -n "$uv_mise" -a "$uv_mise" = "$uv_docker"
+
+      # Strict: fails when uv.lock does not match pyproject.toml, instead of silently re-locking.
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      # The same task a developer runs locally: ruff check, ruff format --check, ty check, lint-imports, pytest.
+      - name: Check
+        run: mise run check
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate Compose configuration
+        run: docker compose -f backend/user/compose.yml config --quiet
+
+      # The service's own compose file does not depend on the infrastructure, so the container can start alone.
+      # This also builds the image.
+      - name: Build and start the service
+        run: docker compose -f backend/user/compose.yml up -d --build --wait
+
+      - name: Show the service logs on failure
+        if: failure()
+        run: docker compose -f backend/user/compose.yml logs --tail=100
+
+      - name: Stop the service
+        if: always()
+        run: docker compose -f backend/user/compose.yml down
