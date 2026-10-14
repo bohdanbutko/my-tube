@@ -1,6 +1,9 @@
 services:
   user:
-    build: .
+    build:
+      context: .
+      secrets:
+        - github_token
     env_file:
       - path: .env
         required: false
@@ -18,3 +21,9 @@ services:
       start_period: 5s
     # uvicorn waits up to 20s for in-flight requests (Dockerfile); the grace period must be longer
     stop_grace_period: 30s
+
+# The build fetches the common library from the private repository (see the Dockerfile).
+# Locally: export GITHUB_TOKEN=$(gh auth token), or use `mise run stack:up`, which does it.
+secrets:
+  github_token:
+    environment: GITHUB_TOKEN
