@@ -20,8 +20,10 @@ Only infrastructure code — stable and free of business logic:
 
 ## Versioning
 
-- The library is versioned with git tags (for example, `common-v0.3.0`).
-- Each service depends on it as a uv git dependency pinned to a tag and subdirectory, and upgrades when it chooses to.
+- The library is versioned with git tags (for example, `common-v0.3.0`). The tag must equal `version` in `libs/common/pyproject.toml`; a release workflow checks it.
+- The folder is `libs/common`, the distribution `mytube-common`, the import `mytube_common` (decision 0027).
+- Each service depends on it as a uv git dependency pinned to a tag and subdirectory, and upgrades when it chooses to: change the tag, then `uv lock --upgrade-package mytube-common`. The lock records the commit, so a new tag changes nothing by itself.
+- Building a service image needs `git` and credentials (the repository is private): the SSH agent locally, the workflow token in CI, both as build secrets.
 - No path dependency: it would give every service the current version and break independence.
 - Changes within a minor version must be backward compatible. Breaking changes require a new major version.
 
