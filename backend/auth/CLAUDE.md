@@ -13,11 +13,12 @@ From `backend/auth` (mise activates the `.venv`):
 ```sh
 uv sync
 uv run uvicorn --factory auth.bootstrap:create_app --reload
-uv run pytest
-uv run ruff check && uv run ruff format --check
-uv run ty check
-uv run lint-imports
+mise run test      # pytest
+mise run check     # what CI runs: ruff check, ruff format --check, ty check, lint-imports, pytest (changes nothing)
+mise run format    # ruff check --fix and ruff format (changes files)
 ```
+
+The same tasks run from the repository root for one project or for all of them: `mise run test auth`, `mise run check`, `mise run format`.
 
 Docker: `docker build -t auth:dev .` then `docker run --rm -p 8000:8000 --env-file .env auth:dev`.
 
@@ -38,4 +39,4 @@ Publishes (planned, through the outbox): `identity-events` (`UserRegistered`, `U
 - `bootstrap.py` is the composition root: it creates `Settings` and wires adapters. `domain` and `application` never read the environment.
 - HTTP routers live in `adapters/inbound/http/`; tests of adapters, settings, and CORS are in `tests/integration/` and pass an explicit `Settings`.
 - The Python version is pinned in three places: `mise.toml`, `Dockerfile`, and `requires-python` in `pyproject.toml`. Change them together.
-- Copying this service as a template: rename the package, `env_prefix`, `root_package` and layers in the import-linter contracts, then run `uv lock`. Also copy `.github/workflows/auth.yml` for the new service (paths, folder, image name) and add its CI badge to the root `README.md`.
+- Copying this service as a template: rename the package, `env_prefix`, `root_package` and layers in the import-linter contracts, then run `uv lock`. The `test`, `check`, and `format` tasks in `mise.toml` are copied with it: they are how the root tasks find the project. Also copy `.github/workflows/auth.yml` for the new service (paths, folder, image name) and add its CI badge to the root `README.md`.
