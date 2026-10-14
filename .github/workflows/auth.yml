@@ -20,6 +20,9 @@ jobs:
     defaults:
       run:
         working-directory: backend/auth
+    env:
+      # Only python and uv are installed below, so mise must not try to install node, rust, and the rest.
+      MISE_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@v7
 
@@ -40,23 +43,13 @@ jobs:
           test -n "$py_mise" -a "$py_mise" = "$py_docker"
           test -n "$uv_mise" -a "$uv_mise" = "$uv_docker"
 
+      # Strict: fails when uv.lock does not match pyproject.toml, instead of silently re-locking.
       - name: Install dependencies
         run: uv sync --frozen
 
-      - name: Lint
-        run: uv run ruff check
-
-      - name: Check formatting
-        run: uv run ruff format --check
-
-      - name: Type check
-        run: uv run ty check
-
-      - name: Check the hexagonal dependency rule
-        run: uv run lint-imports
-
-      - name: Test
-        run: uv run pytest
+      # The same task a developer runs locally: ruff check, ruff format --check, ty check, lint-imports, pytest.
+      - name: Check
+        run: mise run check
 
   image:
     runs-on: ubuntu-latest
