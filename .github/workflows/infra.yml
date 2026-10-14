@@ -75,8 +75,13 @@ jobs:
       - name: Create the storage buckets again (must be idempotent)
         run: mise run storage-buckets
 
-      - name: Start the stack
-        run: docker compose up -d --build --wait
+      # The infrastructure is what the root docker-compose.yml declares itself; the services come through include and
+      # are built and started by their own workflows.
+      - name: Start the infrastructure
+        run: |
+          mapfile -t infrastructure < <(yq '.services | keys | .[]' docker-compose.yml)
+          echo "infrastructure: ${infrastructure[*]}"
+          docker compose up -d --build --wait "${infrastructure[@]}"
 
       - name: Create the Kafka topics
         run: mise run kafka-topics
