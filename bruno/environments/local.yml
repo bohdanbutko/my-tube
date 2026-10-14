@@ -21,7 +21,7 @@ variables:
   - name: schema_registry_url
     value: http://localhost:8081
     description: ""
-  - name: broker_rest_url
+  - name: kafka_rest_url
     value: http://localhost:8082
     description: ""
   - name: loki_url
@@ -29,4 +29,19 @@ variables:
     description: ""
   - name: tempo_url
     value: http://localhost:3200
+    description: ""
+  - name: user_url
+    value: http://localhost:8001
+    description: ""
+  - name: video_uploading_url
+    value: http://localhost:8002
+    description: ""
+  - name: video_processing_url
+    value: http://localhost:8003
+    description: ""
+  - name: video_catalog_url
+    value: http://localhost:8004
+    description: ""
+  - name: notification_url
+    value: http://localhost:8005
     description: ""

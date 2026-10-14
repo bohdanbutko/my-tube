@@ -1,7 +1,7 @@
 info:
-  name: tempo
+  name: loki
   type: folder
-  seq: 6
+  seq: 4
 
 request:
   auth: inherit

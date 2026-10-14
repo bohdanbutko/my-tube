@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{broker_rest_url}}/topics"
+  url: "{{kafka_rest_url}}/topics"
   auth: inherit
 
 settings:
