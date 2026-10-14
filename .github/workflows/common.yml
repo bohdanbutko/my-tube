@@ -1,0 +1,45 @@
+name: common
+
+on:
+  pull_request:
+    paths: ["libs/common/**", "mise.toml", ".github/workflows/common.yml"]
+  push:
+    branches: [main]
+    paths: ["libs/common/**", "mise.toml", ".github/workflows/common.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: common-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: libs/common
+    env:
+      # Only python and uv are installed below, so mise must not try to install node, rust, and the rest.
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install tools with mise
+        uses: jdx/mise-action@v5
+        with:
+          working_directory: libs/common
+          install_args: python uv
+
+      # Strict: fails when uv.lock does not match pyproject.toml, instead of silently re-locking.
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      # The same task a developer runs locally: ruff check, ruff format --check, ty check, pytest.
+      - name: Check
+        run: mise run check
+
+      - name: Check that the package builds
+        run: uv build
