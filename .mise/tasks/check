@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Run the 'check' task of every project that defines it, or only of the named ones: mise run check [project...]"
+set -o pipefail
+
+# shellcheck source-path=SCRIPTDIR/..
+# shellcheck source=lib/projects.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/projects.sh"
+run_in_projects check "$@"

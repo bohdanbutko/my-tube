@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#MISE description="Start the whole stack in the right order: storage, buckets, services, Kafka topics (idempotent)"
+set -euo pipefail
+
+# Loki and Tempo exit at start when their bucket is missing, so the storage and its buckets come first.
+docker compose up -d --wait storage
+mise run storage-buckets
+docker compose up -d --build --wait
+mise run kafka-topics
