@@ -27,7 +27,7 @@ Install these yourself:
 
 - [Git](https://git-scm.com/)
 - [mise](https://mise.jdx.dev/getting-started.html): installs and pins Python, uv, Node, and Rust
-- [Docker](https://docs.docker.com/get-docker/) with Docker Compose 2.24 or newer: runs the infrastructure and the services
+- [Docker](https://docs.docker.com/get-docker/) (Engine 25 or newer, Compose 2.24 or newer): runs the infrastructure and the services
 - [Bruno](https://www.usebruno.com/downloads): optional, for manual API requests
 
 ## Setup

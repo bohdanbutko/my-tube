@@ -40,6 +40,7 @@ env:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -100,6 +101,22 @@ jobs:
 
       - name: Check Schema Registry compatibility mode
         run: curl -fsS http://localhost:8081/config | grep -q FULL_TRANSITIVE
+
+      # The compatibility mode is only a setting until a breaking change is actually refused.
+      - name: Check that Schema Registry accepts a schema and rejects an incompatible one
+        run: |
+          register() {
+            curl -sS -o /dev/null -w '%{http_code}' -X POST \
+              -H 'Content-Type: application/vnd.schemaregistry.v1+json' \
+              --data "$1" "http://localhost:8081/subjects/ci-check-$GITHUB_RUN_ID/versions"
+          }
+          first='{"schema": "{\"type\": \"record\", \"name\": \"CiCheck\", \"fields\": [{\"name\": \"id\", \"type\": \"string\"}]}"}'
+          # a new field without a default value breaks FULL_TRANSITIVE
+          breaking='{"schema": "{\"type\": \"record\", \"name\": \"CiCheck\", \"fields\": [{\"name\": \"id\", \"type\": \"string\"}, {\"name\": \"email\", \"type\": \"string\"}]}"}'
+          status=$(register "$first")
+          [ "$status" = 200 ] || { echo "the schema was not accepted: HTTP $status"; exit 1; }
+          status=$(register "$breaking")
+          [ "$status" = 409 ] || { echo "the incompatible schema was not rejected: HTTP $status"; exit 1; }
 
       - name: Check the Kafka REST Proxy lists the topics
         run: curl -fsS http://localhost:8082/topics | grep -q identity-events

@@ -3,7 +3,7 @@
 
 # /// script
 # requires-python = ">=3.14"
-# dependencies = ["boto3", "pyyaml"]
+# dependencies = ["boto3", "pyyaml", "python-dotenv"]
 # ///
 import os
 import sys
@@ -12,8 +12,12 @@ import boto3
 import yaml
 from botocore.config import Config
 from botocore.exceptions import ClientError, EndpointConnectionError
+from dotenv import load_dotenv
 
-# The storage as the host sees it (the published port). The keys come from the root .env through mise.
+# The keys come from the environment or, when they are not set there, from the root .env (a set variable wins, as in Compose).
+load_dotenv()
+
+# The storage as the host sees it (the published port).
 s3 = boto3.client(
     "s3",
     endpoint_url=os.environ.get("STORAGE_ENDPOINT", "http://localhost:9000"),
