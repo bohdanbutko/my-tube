@@ -91,8 +91,8 @@ jobs:
 
       - name: Check that every topic from the file exists
         run: |
-          existing=$(docker compose exec -T broker /opt/kafka/bin/kafka-topics.sh \
-            --bootstrap-server broker:19092 --list)
+          existing=$(docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh \
+            --bootstrap-server kafka:19092 --list)
           echo "$existing"
           yq '.topics[].name' infra/kafka/topics.yml | while read -r topic; do
             echo "$existing" | grep -qx "$topic" || { echo "missing topic: $topic"; exit 1; }
