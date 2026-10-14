@@ -1,0 +1,50 @@
+name: common-release
+
+on:
+  push:
+    tags: ["common-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # only to create the GitHub Release
+    defaults:
+      run:
+        working-directory: libs/common
+    env:
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the history is needed to see whether the tagged commit is on main
+
+      - name: Check that the tag matches the version in pyproject.toml
+        run: |
+          version=$(sed -nE 's/^version = "([^"]+)".*/\1/p' pyproject.toml | head -1)
+          echo "tag: $GITHUB_REF_NAME, version in pyproject.toml: $version"
+          [ "$GITHUB_REF_NAME" = "common-v$version" ] || { echo "the tag does not match the version"; exit 1; }
+
+      - name: Check that the tagged commit is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "the tagged commit is not on main"; exit 1; }
+
+      - name: Install tools with mise
+        uses: jdx/mise-action@v5
+        with:
+          working_directory: libs/common
+          install_args: python uv
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Check
+        run: mise run check
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes

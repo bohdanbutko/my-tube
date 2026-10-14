@@ -9,3 +9,4 @@ CLAUDE.local.md
 .import_linter_cache/
 .DS_Store
 .vscode/
+dist/
