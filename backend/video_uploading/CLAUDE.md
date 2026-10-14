@@ -1,0 +1,41 @@
+# video-uploading
+
+Ingestion service: issues presigned URLs for direct uploads, confirms an upload, and publishes `VideoUploaded` (epic E4). Principles are in `.claude/`; this file holds only what is specific to `video-uploading`.
+
+## Status
+
+Skeleton only: `/health`, `/ready`, `Settings`, CORS. No domain, no database, no events yet. Created from the `auth` template (see `backend/auth/CLAUDE.md`).
+
+## Run and test
+
+From `backend/video_uploading` (mise activates the `.venv`):
+
+```sh
+uv sync
+uv run uvicorn --factory video_uploading.bootstrap:create_app --reload
+mise run test      # pytest
+mise run check     # what CI runs: ruff check, ruff format --check, ty check, lint-imports, pytest (changes nothing)
+mise run format    # ruff check --fix and ruff format (changes files)
+```
+
+The same tasks run from the repository root for one project or for all of them: `mise run test video_uploading`, `mise run check`, `mise run format`.
+
+Docker: `docker build -t video-uploading:dev .` then `docker run --rm -p 8002:8000 --env-file .env video-uploading:dev`. In Compose the service listens on host port 8002.
+
+## Configuration
+
+Environment variables with the `VIDEO_UPLOADING_` prefix, read once into `Settings` (`src/video_uploading/settings.py`). Locally mise loads `.env` (git-ignored); `.env.example` lists every variable.
+
+| Variable | Meaning | Default |
+| -------- | ------- | ------- |
+| `VIDEO_UPLOADING_CORS_ORIGINS` | Allowed browser origins, JSON list | `[]` |
+
+## Topics
+
+Publishes (planned, through the outbox): `video-uploads` (`VideoUploaded`). Consumes nothing.
+
+## Local specifics
+
+- `bootstrap.py` is the composition root: it creates `Settings` and wires adapters. `domain` and `application` never read the environment.
+- HTTP routers live in `adapters/inbound/http/`; tests of adapters, settings, and CORS are in `tests/integration/` and pass an explicit `Settings`.
+- The Python version is pinned in three places: `mise.toml`, `Dockerfile`, and `requires-python` in `pyproject.toml`. Change them together.
