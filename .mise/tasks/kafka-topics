@@ -4,14 +4,14 @@ set -euo pipefail
 
 # Replication factor: 1 locally (a single broker); set KAFKA_REPLICATION_FACTOR=3 against a real cluster.
 replication_factor="${KAFKA_REPLICATION_FACTOR:-1}"
-bootstrap="broker:19092"
+bootstrap="kafka:19092"
 bin="/opt/kafka/bin"
 
-# The Kafka tools live in the broker container; -T because there is no terminal.
+# The Kafka tools live in the kafka container; -T because there is no terminal.
 # </dev/null: docker reads stdin, which inside the loop below is the topic list, and would swallow it.
-kafka() { docker compose exec -T broker "$bin/$1" --bootstrap-server "$bootstrap" "${@:2}" </dev/null; }
+kafka() { docker compose exec -T kafka "$bin/$1" --bootstrap-server "$bootstrap" "${@:2}" </dev/null; }
 
-docker compose up -d --wait broker
+docker compose up -d --wait kafka
 
 # One line per topic: name <tab> partitions <tab> key=value,key=value (yq comes from mise.toml).
 topics=$(yq '.topics[] | .name + "\t" + (.partitions | tostring) + "\t" + ((.config // {}) | to_entries | map(.key + "=" + (.value | tostring)) | join(","))' infra/kafka/topics.yml)
