@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Stop the stack and remove its containers; the data volumes are kept"
+set -euo pipefail
+
+docker compose down

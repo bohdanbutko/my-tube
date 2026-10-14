@@ -46,9 +46,10 @@ jobs:
       - name: Validate Compose configuration
         run: docker compose config --quiet
 
-      # Only the bash tasks: the other tasks are Python scripts.
+      # Only the bash tasks (including the nested ones) and the library they share: the other tasks are Python scripts.
       - name: Lint the bash mise tasks
-        run: grep -l '^#!.*bash' .mise/tasks/* | xargs shellcheck
+        run: |
+          { grep -rl '^#!.*bash' .mise/tasks; echo .mise/lib/projects.sh; } | xargs shellcheck -x
 
   smoke:
     runs-on: ubuntu-latest

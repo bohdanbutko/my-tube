@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#MISE description="Stop the stack and DELETE all its data (volumes); asks first, `mise run stack:reset -- -y` skips the question"
+set -euo pipefail
+
+# mise itself reads a bare -y as its own flag, so the answer is passed after "--" or as the word "yes".
+case "${1:-}" in
+  -y | --yes | yes) ;;
+  *)
+    read -r -p "This deletes all data of the stack (storage, Kafka, Loki, Tempo, Grafana). Continue? [y/N] " answer || true
+    case "${answer:-}" in
+      y | Y | yes) ;;
+      *)
+        echo "aborted" >&2
+        exit 1
+        ;;
+    esac
+    ;;
+esac
+
+docker compose down -v

@@ -34,7 +34,7 @@ Epics, stories, and the phase plan. Architecture and decisions live in `architec
 **E1-S1 [P1] Monorepo skeleton.** Folder structure from `architecture/overview.md`, a root `mise.toml` with Python, uv, Node, and Rust, a README with setup instructions.
 Done when: on a clean machine, `mise install` installs every tool at the right version.
 
-**E1-S2 [P1] Infrastructure in Docker Compose.** Postgres, RustFS (S3), Kafka (KRaft), Schema Registry, RabbitMQ, Mailpit.
+**E1-S2 [P1] Infrastructure in Docker Compose.** RustFS (S3), Kafka (KRaft), Schema Registry, and the Kafka REST Proxy for development. Postgres, RabbitMQ, and Mailpit are added together with the services that use them (decision 0020).
 Done when: one command brings everything up and every container passes its health check.
 
 **E1-S3 [P1] Observability stack.** OTel Collector, Loki, Tempo, Prometheus, and Grafana as separate containers in Docker Compose, with Loki and Tempo data in RustFS.
@@ -49,7 +49,7 @@ Done when: the task is idempotent and rerunning it breaks nothing.
 **E1-S6 [P1] Python service template.** src layout with the hexagonal structure (`src/<package>/domain`, `application`, `adapters/inbound`, `adapters/outbound`), `tests/unit` and `tests/integration`, its own `pyproject.toml` and `uv.lock`, ruff and ty as dev dependencies configured in `pyproject.toml`, a Dockerfile, env configuration, health and readiness endpoints, graceful shutdown, a dependency-rule linter, automatic venv activation through mise, and a service `CLAUDE.md` template (purpose, how to run and test, topics, local specifics).
 Done when: an import from `adapters` into `domain` fails the linter check.
 
-**E1-S7 [P1] Root mise tasks.** Start and stop the infrastructure, run all services' tests, run one service's tests.
+**E1-S7 [P1] Root mise tasks.** `stack:up`, `stack:down`, and `stack:reset` for the infrastructure; `test`, `check`, and `format` for one project or for all of them. A project defines these tasks in its own `mise.toml`, and the root tasks discover it, so a new service, the frontend, or a mobile client needs no change at the root.
 Done when: the main developer actions run through `mise run`.
 
 **E1-S8 [P1] CI on GitHub Actions.** A separate workflow for each service and for `common`, with path filters: tests, linters, dependency-rule check. Tools are installed with mise, as locally.
