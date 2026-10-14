@@ -36,7 +36,7 @@ jobs:
       - name: Check that tool versions match the Dockerfile
         run: |
           py_mise=$(sed -nE 's/^python *= *"([^"]+)".*/\1/p' mise.toml)
-          py_docker=$(sed -nE 's/^FROM python:([0-9.]+)-slim.*/\1/p' Dockerfile)
+          py_docker=$(sed -nE 's/^FROM python:([0-9.]+)-slim.*/\1/p' Dockerfile | sort -u) # both stages must use the same version
           uv_mise=$(sed -nE 's/^uv *= *"([^"]+)".*/\1/p' ../../mise.toml)
           uv_docker=$(sed -nE 's#.*astral-sh/uv:([0-9.]+).*#\1#p' Dockerfile)
           echo "python: mise=$py_mise dockerfile=$py_docker"
