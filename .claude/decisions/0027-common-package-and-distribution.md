@@ -1,6 +1,6 @@
 # 0027. The common library: package name and how services get it
 
-**Status:** accepted · **Date:** 2026-10-14
+**Status:** accepted; the credentials part is replaced by 0028 · **Date:** 2026-10-14
 
 ## Context
 

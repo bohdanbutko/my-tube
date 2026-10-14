@@ -208,6 +208,11 @@ wheels = [
 ]
 
 [[package]]
+name = "mytube-common"
+version = "0.1.0"
+source = { git = "ssh://git@github.com/bohdanbutko/my-tube.git?subdirectory=libs%2Fcommon&tag=common-v0.1.0#91784ac5fec0a67fa345e66b029dde2eceb3ba2f" }
+
+[[package]]
 name = "opentelemetry-api"
 version = "1.45.1"
 source = { registry = "https://pypi.org/simple" }
@@ -453,6 +458,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
+    { name = "mytube-common" },
     { name = "pydantic-settings" },
     { name = "uvicorn" },
 ]
@@ -469,6 +475,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.142.2" },
+    { name = "mytube-common", git = "ssh://git@github.com/bohdanbutko/my-tube.git?subdirectory=libs%2Fcommon&tag=common-v0.1.0" },
     { name = "pydantic-settings", specifier = ">=2.15.0" },
     { name = "uvicorn", specifier = ">=0.54.0" },
 ]

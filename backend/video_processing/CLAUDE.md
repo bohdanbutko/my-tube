@@ -20,7 +20,7 @@ mise run format    # ruff check --fix and ruff format (changes files)
 
 The same tasks run from the repository root for one project or for all of them: `mise run test video_processing`, `mise run check`, `mise run format`.
 
-Docker: `docker build -t video-processing:dev .` then `docker run --rm -p 127.0.0.1:8003:8000 --env-file .env video-processing:dev`. In Compose the service listens on host port 8003.
+Docker: the build fetches the common library from the private repository, so it needs a token as a build secret: `export GITHUB_TOKEN=$(gh auth token)`, then `docker build --secret id=github_token,env=GITHUB_TOKEN -t video-processing:dev .` and `docker run --rm -p 127.0.0.1:8003:8000 --env-file .env video-processing:dev`. In Compose the service listens on host port 8003.
 
 ## Configuration
 
@@ -39,4 +39,5 @@ Publishes (planned, through the outbox): `video-processing` (`VideoReady`, `Vide
 - `bootstrap.py` is the composition root: it creates `Settings` and wires adapters. `domain` and `application` never read the environment.
 - HTTP routers live in `adapters/inbound/http/`; tests of adapters, settings, and CORS are in `tests/integration/` and pass an explicit `Settings`.
 - `tests/architecture/` checks that the dependency rule really fails: it copies the project, adds a module that breaks the rule, and expects `lint-imports` to fail.
+- The service uses the common library `mytube-common`, pinned to a tag in `pyproject.toml` (`[tool.uv.sources]`). To move to a new version change the tag, then run `uv lock --upgrade-package mytube-common`.
 - The Python version is pinned in three places: `mise.toml`, `Dockerfile`, and `requires-python` in `pyproject.toml`. Change them together.

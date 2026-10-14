@@ -30,8 +30,8 @@ Goals, stack, and services: [`.claude/architecture/overview.md`](.claude/archite
 
 Install these yourself:
 
-- [Git](https://git-scm.com/)
-- [mise](https://mise.jdx.dev/getting-started.html): installs and pins Python, uv, Node, and Rust
+- [Git](https://git-scm.com/) with an SSH key for GitHub (the services fetch the common library from this private repository)
+- [mise](https://mise.jdx.dev/getting-started.html): installs and pins Python, uv, Node, Rust, and the GitHub CLI (log in once with `gh auth login`)
 - [Docker](https://docs.docker.com/get-docker/) (Engine 25 or newer, Compose 2.24 or newer): runs the infrastructure and the services
 - [Bruno](https://www.usebruno.com/downloads): optional, for manual API requests
 

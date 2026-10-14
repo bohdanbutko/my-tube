@@ -1,6 +1,11 @@
-FROM python:3.14.8-slim
+FROM python:3.14.8-slim AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.12.21 /uv /bin/uv
+
+# git fetches the common library from the private repository. It stays in this stage: the final image does not get it.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
@@ -9,12 +14,30 @@ ENV UV_PYTHON_DOWNLOADS=never \
     UV_LINK_MODE=copy
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-install-project --no-dev
+
+# The token is a BuildKit secret: it is never written to a layer. For this one command it rewrites the ssh address of
+# the common library in uv.lock to https.
+RUN --mount=type=secret,id=github_token <<'EOF_RUN'
+set -eu
+token=$(cat /run/secrets/github_token 2>/dev/null || true)
+[ -n "$token" ] || { echo 'GITHUB_TOKEN is not set: export GITHUB_TOKEN=$(gh auth token)' >&2; exit 1; }
+export GIT_CONFIG_COUNT=1
+export GIT_CONFIG_KEY_0="url.https://x-access-token:${token}@github.com/.insteadOf"
+export GIT_CONFIG_VALUE_0="ssh://git@github.com/"
+uv sync --locked --no-install-project --no-dev
+EOF_RUN
 
 COPY README.md ./
 COPY src ./src
 
-RUN uv sync --frozen --no-dev --no-editable
+RUN uv sync --locked --no-dev --no-editable
+
+
+FROM python:3.14.8-slim
+
+WORKDIR /app
+
+COPY --from=builder /app/.venv /app/.venv
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1

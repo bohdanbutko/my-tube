@@ -20,7 +20,7 @@ mise run format    # ruff check --fix and ruff format (changes files)
 
 The same tasks run from the repository root for one project or for all of them: `mise run test auth`, `mise run check`, `mise run format`.
 
-Docker: `docker build -t auth:dev .` then `docker run --rm -p 127.0.0.1:8000:8000 --env-file .env auth:dev`.
+Docker: the build fetches the common library from the private repository, so it needs a token as a build secret: `export GITHUB_TOKEN=$(gh auth token)`, then `docker build --secret id=github_token,env=GITHUB_TOKEN -t auth:dev .` and `docker run --rm -p 127.0.0.1:8000:8000 --env-file .env auth:dev`.
 
 ## Configuration
 
@@ -39,5 +39,6 @@ Publishes (planned, through the outbox): `identity-events` (`UserRegistered`, `U
 - `bootstrap.py` is the composition root: it creates `Settings` and wires adapters. `domain` and `application` never read the environment.
 - HTTP routers live in `adapters/inbound/http/`; tests of adapters, settings, and CORS are in `tests/integration/` and pass an explicit `Settings`.
 - `tests/architecture/` checks that the dependency rule really fails: it copies the project, adds a module that breaks the rule, and expects `lint-imports` to fail.
+- The service uses the common library `mytube-common`, pinned to a tag in `pyproject.toml` (`[tool.uv.sources]`). To move to a new version change the tag, then run `uv lock --upgrade-package mytube-common`.
 - The Python version is pinned in three places: `mise.toml`, `Dockerfile`, and `requires-python` in `pyproject.toml`. Change them together.
 - Copying this service as a template: rename the package, `env_prefix`, `root_package` and layers in the import-linter contracts, then run `uv lock`. The `test`, `check`, and `format` tasks in `mise.toml` are copied with it: they are how the root tasks find the project. Also copy `.github/workflows/auth.yml` for the new service (paths, folder, image name) and add its CI badge to the root `README.md`.
