@@ -64,6 +64,7 @@ Done when: a service built from the template installs a specific version of `com
 
 **E2-S2 [P1] Event envelope.** Id, type, creation time, and payload.
 Done when: the envelope is built and parsed the same way in every service.
+**Status:** code done in `libs/common` (`mytube_common.events`); not released until a service uses it (E2-S3).
 
 **E2-S3 [P1] Transactional outbox.** An outbox table, the event written in the same transaction as the data, a separate process publishing to Kafka.
 Done when: an integration test shows the event is delivered after the service crashes between commit and publish.
