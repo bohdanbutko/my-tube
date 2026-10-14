@@ -2,8 +2,8 @@
 paths:
   - "backend/*/tests/**"
   - "libs/*/tests/**"
-  - "frontend/tests/**"
-  - "e2e/**"
+  - "frontend/web/tests/**"
+  - "tests/e2e/**"
 ---
 
 # Tests
@@ -12,6 +12,6 @@ paths:
 - `tests/integration/` — adapters against real Postgres, RustFS, Kafka, and RabbitMQ in containers.
 - Event-sourced aggregates are tested in the given / when / then form.
 - Tests import the service's own package, never another service's code.
-- `e2e/` tests go only through public interfaces (HTTP APIs and the client) against the running Docker Compose stack.
+- `tests/e2e/` tests go only through public interfaces (HTTP APIs and the client) against the running Docker Compose stack.
 
 More: `.claude/architecture/testing.md`.

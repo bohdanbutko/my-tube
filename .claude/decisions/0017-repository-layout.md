@@ -1,6 +1,6 @@
 # 0017. Repository layout: backend, frontend, libs, with src and tests per project
 
-**Status:** accepted · **Date:** 2026-10-02
+**Status:** superseded by 0025 · **Date:** 2026-10-02
 
 ## Context
 

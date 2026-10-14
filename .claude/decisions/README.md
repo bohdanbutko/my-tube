@@ -41,7 +41,7 @@ Short records of significant decisions: context, options, decision, consequences
 | [0014](0014-observability-opentelemetry.md)         | Observability with OpenTelemetry                                           | accepted |
 | [0015](0015-cloud-ready-kubernetes-gcp.md)          | Cloud-ready now, Kubernetes later, GCP as the target cloud                 | accepted |
 | [0016](0016-mise-and-uv.md)                         | mise for tools, uv for Python                                              | accepted |
-| [0017](0017-repository-layout.md)                   | Repository layout: backend, frontend, libs, with src and tests per project | accepted |
+| [0017](0017-repository-layout.md)                   | Repository layout: backend, frontend, libs, with src and tests per project | superseded by 0025 |
 | [0018](0018-ruff-and-ty-per-service.md)             | ruff and ty as per-service dev dependencies                                | accepted |
 | [0019](0019-client-state-and-service-frameworks.md) | TanStack Query and Zustand on the client; FastAPI for all HTTP services    | accepted |
 | [0020](0020-per-service-compose-and-postgres.md)    | Per-service Compose files and a Postgres per service                       | accepted |
@@ -49,3 +49,4 @@ Short records of significant decisions: context, options, decision, consequences
 | [0022](0022-rustfs-instead-of-minio.md)             | RustFS instead of MinIO for local object storage                           | accepted |
 | [0023](0023-scripts-as-mise-tasks.md) | Scripts are mise tasks | accepted |
 | [0024](0024-observability-stack-local.md) | Local observability stack: separate Grafana components with data in RustFS | accepted |
+| [0025](0025-clients-and-cross-service-tests-layout.md) | Layout: clients under frontend, cross-service tests under tests | accepted |

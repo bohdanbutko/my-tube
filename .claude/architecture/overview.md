@@ -78,9 +78,13 @@ my-tube/
 │   ├── video_streaming/       # Rust
 │   └── notification/
 ├── frontend/
+│   └── web/                   # the client (a mobile client would be frontend/mobile)
 ├── libs/
 │   └── common/                # versioned infrastructure library
-└── e2e/                       # end-to-end tests across services, its own project
+├── tests/
+│   └── e2e/                   # end-to-end tests across services, its own project
+├── bruno/                     # API request collection for manual checks
+└── .editorconfig
 ```
 
 Every service, the client, and every library has its own `src/` and `tests/`:
@@ -101,8 +105,8 @@ backend/auth/
 
 - **Python services and `libs/common`** use the src layout: code in `src/<package>/`, tests in `tests/` next to it. Tests run against the installed package, not against files that happen to be importable from the working directory.
 - **The Rust service** follows cargo conventions: `src/` and `tests/` (integration tests) next to `Cargo.toml`. Unit tests that need private items stay inline in modules, as is idiomatic in Rust.
-- **The client** keeps code in `frontend/src/` and tests in `frontend/tests/`.
-- **e2e tests** live at the top level in `e2e/`: they cross several services and belong to none of them.
+- **The client** keeps code in `frontend/web/src/` and tests in `frontend/web/tests/`.
+- **e2e tests** live in `tests/e2e/`: they cross several services and belong to none of them. The root `tests/` holds only such cross-service projects (0025).
 
 ## Services as separate repositories
 
