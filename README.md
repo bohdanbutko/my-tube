@@ -53,24 +53,26 @@ Tool versions are defined in [`mise.toml`](mise.toml).
    cp .env.example .env
    ```
 
-2. Start the storage and create its buckets (the services that keep data in it do not start without them):
+2. Start the whole stack (storage and its buckets, the services, the Kafka topics):
 
    ```sh
-   docker compose up -d --wait storage
-   mise run storage-buckets
+   mise run stack:up
    ```
 
-3. Start the rest of the project:
+Stop it with `mise run stack:down` (the data is kept). `mise run stack:reset` deletes all the data and asks first.
 
-   ```sh
-   docker compose up -d --wait
-   ```
+## Tests and checks
 
-4. Create the Kafka topics:
+```sh
+mise run test              # the tests of every project
+mise run test auth         # the tests of one project
+mise run check             # everything CI checks: lint, format, types, the dependency rule, tests (changes nothing)
+mise run check auth
+mise run format            # fixes what can be fixed: lint fixes and formatting (changes files)
+mise run format auth
+```
 
-   ```sh
-   mise run kafka-topics
-   ```
+Every project (a backend service, later the frontend or a mobile client) defines its own `test`, `check`, and `format` tasks in its `mise.toml`; the root tasks find and run them.
 
 ## API testing
 
