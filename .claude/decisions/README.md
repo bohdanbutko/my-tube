@@ -51,4 +51,5 @@ Short records of significant decisions: context, options, decision, consequences
 | [0024](0024-observability-stack-local.md) | Local observability stack: separate Grafana components with data in RustFS | accepted |
 | [0025](0025-clients-and-cross-service-tests-layout.md) | Layout: clients under frontend, cross-service tests under tests | accepted |
 | [0026](0026-merge-gate-by-agreement.md) | The merge gate is an agreement while the repository is private | accepted |
-| [0027](0027-common-package-and-distribution.md) | The common library: package name and how services get it | accepted |
+| [0027](0027-common-package-and-distribution.md) | The common library: package name and how services get it | accepted; credentials replaced by 0028 |
+| [0028](0028-build-token-for-the-common-library.md) | One build token for the private common library, locally and in CI | accepted |
