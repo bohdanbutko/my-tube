@@ -253,7 +253,7 @@ Done when: after recovery, every video reaches a final status with no losses and
 **E11-S5 [P4] Contract tests.** Schema compatibility checks through the Schema Registry API in CI.
 Done when: a breaking schema change fails the build.
 
-**E11-S6 [P4] E2E test.** Sign-up → upload → processing → watching, as a separate project in `e2e/`.
+**E11-S6 [P4] E2E test.** Sign-up → upload → processing → watching, as a separate project in `tests/e2e/`.
 Done when: the test passes against a running Docker Compose stack.
 
 ## E12. Kubernetes

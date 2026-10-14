@@ -17,8 +17,8 @@
 | Python unit (domain, application) | `backend/<service>/tests/unit/`, `libs/common/tests/unit/`                        |
 | Python integration (adapters)     | `backend/<service>/tests/integration/`, `libs/common/tests/integration/`          |
 | Rust integration                  | `backend/video_streaming/tests/` (cargo convention); unit tests inline in modules |
-| Client                            | `frontend/tests/`                                                                 |
-| e2e                               | `e2e/` at the repository root — a separate project                                |
+| Client                            | `frontend/web/tests/`                                                             |
+| e2e                               | `tests/e2e/` — a separate project; it defines the task `e2e`, not `test`          |
 
 Tests run in the environment of the project they belong to. There is no shared test tree mirroring the code.
 

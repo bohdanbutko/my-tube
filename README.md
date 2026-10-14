@@ -18,8 +18,12 @@ Goals, stack, and services: [`.claude/architecture/overview.md`](.claude/archite
 ## Repository layout
 
 - `backend/` — services (Python, plus one in Rust)
-- `frontend/` — the web client
+- `frontend/web/` — the web client
 - `libs/common/` — shared Python library
+- `infra/` — configuration of the shared infrastructure (Kafka topics, storage buckets, observability)
+- `tests/e2e/` — end-to-end tests across services
+- `bruno/` — API request collection
+- `.mise/tasks/` — the `mise run` tasks
 
 ## Requirements
 
