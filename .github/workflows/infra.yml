@@ -91,6 +91,15 @@ jobs:
       - name: Create the Kafka topics again (must be idempotent)
         run: mise run kafka-topics
 
+      - name: Register the event schemas
+        run: mise run schemas-register
+
+      - name: Register the event schemas again (must be idempotent)
+        run: mise run schemas-register
+
+      - name: Check that the event schemas are in Schema Registry
+        run: curl -fsS http://localhost:8081/subjects | grep -q 'identity-events-mytube.auth.UserRegistered'
+
       - name: Check that every topic from the file exists
         run: |
           existing=$(docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh \
