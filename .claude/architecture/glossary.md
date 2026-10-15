@@ -22,6 +22,8 @@ Names in code, events, and documentation must match this glossary. A new term is
 | Settings        | A service's typed configuration read from environment variables          |
 | Common library  | `libs/common`: installed as `mytube-common`, imported as `mytube_common` |
 | Event envelope  | The metadata of an integration event (id, type, source, time, key) in Kafka headers; the payload is the Avro value |
+| Outbox          | A table in a service's database where events are written in the same transaction as the data |
+| Outbox publisher | A separate process of a service that publishes the unpublished rows of the outbox to Kafka |
 
 ## Video statuses
 

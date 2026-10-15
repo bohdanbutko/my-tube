@@ -41,7 +41,7 @@ Rule: **a topic holds events that must stay ordered relative to each other, and 
 
 ## Reliability
 
-- **Transactional outbox:** the event is written to an `outbox` table in the same transaction as the data. A separate process publishes it to Kafka. This guarantees at-least-once delivery.
+- **Transactional outbox:** the event is written to an `outbox` table in the same transaction as the data. A separate process, the outbox publisher (0030), publishes it to Kafka. This guarantees at-least-once delivery.
 - **Idempotent handlers:** because of at-least-once delivery and replay, an event may arrive twice without corrupting state. This applies to Kafka consumers and RabbitMQ workers alike.
 - **Ordering does not replace defensive handling:** the `Video` aggregate in the catalog rejects invalid state transitions on its own.
 - **Retries and DLQs:**
