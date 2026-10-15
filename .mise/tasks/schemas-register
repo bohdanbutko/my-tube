@@ -1,0 +1,41 @@
+#!/usr/bin/env -S uv run --script
+# MISE description="Register the Avro schemas of the services (backend/*/schemas/<topic>/*.avsc) in Schema Registry (idempotent)"
+
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+# The registry as the host sees it (the published port). Its default compatibility mode is FULL_TRANSITIVE
+# (infra/schema-registry), so a schema that breaks the earlier versions is rejected here.
+registry = os.environ.get("SCHEMA_REGISTRY_URL", "http://localhost:8081")
+rejected = False
+
+# The folder of a schema is its topic; the subject is <topic>-<full record name> (TopicRecordNameStrategy).
+for path in sorted(Path("backend").glob("*/schemas/*/*.avsc")):
+    text = path.read_text()
+    schema = json.loads(text)
+    name = ".".join(filter(None, [schema.get("namespace"), schema["name"]]))
+    subject = f"{path.parent.name}-{name}"
+    request = urllib.request.Request(
+        f"{registry}/subjects/{subject}/versions",
+        data=json.dumps({"schema": text}).encode(),
+        headers={"Content-Type": "application/vnd.schemaregistry.v1+json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request) as response:
+            print(f"registered: {subject} (schema id {json.load(response)['id']})")
+    except urllib.error.HTTPError as error:
+        print(f"REJECTED: {subject} ({path}): {error.read().decode()}", file=sys.stderr)
+        rejected = True
+    except urllib.error.URLError:
+        sys.exit(f"the registry is not reachable at {registry}: run `docker compose up -d --wait schema-registry` first")
+
+sys.exit(1 if rejected else 0)

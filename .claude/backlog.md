@@ -93,6 +93,7 @@ Done when: publishing and handling an event appear in a single trace.
 
 **E3-S1 [P1] Sign-up.** Email and password, uniqueness check, hashing (argon2 or bcrypt), `UserRegistered` event through the outbox.
 Done when: after sign-up the event appears in `identity-events`.
+**Status:** done on 2026-10-16: sign-up over HTTP, the account and the event in one transaction, the Avro schema, and the `auth-outbox-publisher` container.
 
 **E3-S2 [P1] Login.** Password check, issuing a short-lived access JWT with an asymmetric signature and a long-lived refresh token.
 Done when: a wrong password and an unknown email return the same response.

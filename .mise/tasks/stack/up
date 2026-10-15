@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Start the whole stack in the right order: storage, buckets, services, Kafka topics (idempotent)"
+#MISE description="Start the whole stack in the right order: storage, buckets, services, Kafka topics, event schemas (idempotent)"
 set -euo pipefail
 
 # The services fetch the common library from the private repository while their images are built.
@@ -11,3 +11,4 @@ docker compose up -d --wait storage
 mise run storage-buckets
 docker compose up -d --build --wait
 mise run kafka-topics
+mise run schemas-register
