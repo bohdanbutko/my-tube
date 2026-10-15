@@ -19,3 +19,7 @@ def outbox_table(metadata: MetaData) -> Table:
         # the publisher reads only the rows that are not published yet
         Index("outbox_unpublished", "seq", postgresql_where=text("published_at IS NULL")),
     )
+
+
+# The table the library itself queries; it has the same shape as the one in the service's metadata.
+OUTBOX = outbox_table(MetaData())

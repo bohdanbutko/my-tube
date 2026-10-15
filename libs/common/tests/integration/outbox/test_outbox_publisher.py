@@ -1,0 +1,231 @@
+import asyncio
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from uuid import uuid7
+
+import pytest
+from sqlalchemy import Table, select
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+
+from mytube_common.events import EventEnvelope
+from mytube_common.outbox import OutboxPublisher, save_event
+
+pytestmark = pytest.mark.integration
+
+START = datetime(2026, 10, 15, 12, 0, 0, tzinfo=UTC)
+
+
+class BrokerDown(Exception):
+    pass
+
+
+class FakeBroker:
+    def __init__(self) -> None:
+        self.published: list[tuple[str, EventEnvelope]] = []
+        self.fail_at: int | None = None  # the number of events published so far at which publishing fails
+
+    async def publish(self, topic: str, envelope: EventEnvelope) -> None:
+        if len(self.published) == self.fail_at:
+            raise BrokerDown
+        self.published.append((topic, envelope))
+
+
+class CancelledAfterPublish(FakeBroker):
+    """Sends the event and then the process is stopped, before the publisher could mark the event as published."""
+
+    async def publish(self, topic: str, envelope: EventEnvelope) -> None:
+        await super().publish(topic, envelope)
+        raise asyncio.CancelledError
+
+
+class GatedBroker(FakeBroker):
+    """Holds the publisher inside its transaction until the test lets it go."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.entered = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def publish(self, topic: str, envelope: EventEnvelope) -> None:
+        self.entered.set()
+        await self.release.wait()
+        await super().publish(topic, envelope)
+
+
+def event(number: int) -> EventEnvelope:
+    return EventEnvelope(
+        id=uuid7(),
+        type="UserRegistered",
+        source="auth",
+        time=START + timedelta(seconds=number),
+        key=f"user-{number}",
+        payload={"user_id": f"user-{number}"},
+    )
+
+
+async def save(engine: AsyncEngine, *envelopes: EventEnvelope, topic: str = "identity-events") -> None:
+    async with AsyncSession(engine) as session:
+        for envelope in envelopes:
+            await save_event(session, topic, envelope)
+        await session.commit()
+
+
+def publisher(
+    engine: AsyncEngine, broker: FakeBroker, batch_size: int = 100, interval: float = 0.05
+) -> OutboxPublisher:
+    return OutboxPublisher(async_sessionmaker(engine), broker, batch_size=batch_size, interval=interval)
+
+
+async def until(condition: Callable[[], bool], timeout: float = 3) -> None:
+    async with asyncio.timeout(timeout):
+        while not condition():
+            await asyncio.sleep(0.01)
+
+
+async def published_flags(engine: AsyncEngine, outbox: Table) -> list[bool]:
+    async with engine.connect() as connection:
+        rows = await connection.execute(select(outbox.c.published_at).order_by(outbox.c.seq))
+    return [published_at is not None for (published_at,) in rows]
+
+
+async def test_the_events_are_published_in_the_order_they_were_saved_and_marked_published(
+    engine: AsyncEngine, outbox: Table
+):
+    first, second, third = event(1), event(2), event(3)
+    await save(engine, first, second)
+    await save(engine, third, topic="other-events")
+    broker = FakeBroker()
+
+    count = await publisher(engine, broker).publish_pending()
+
+    assert count == 3
+    assert broker.published == [("identity-events", first), ("identity-events", second), ("other-events", third)]
+    assert await published_flags(engine, outbox) == [True, True, True]
+
+
+async def test_published_events_are_not_published_again(engine: AsyncEngine):
+    await save(engine, event(1), event(2))
+    broker = FakeBroker()
+    outbox_publisher = publisher(engine, broker)
+    await outbox_publisher.publish_pending()
+
+    count = await outbox_publisher.publish_pending()
+
+    assert count == 0
+    assert len(broker.published) == 2
+
+
+async def test_one_run_publishes_no_more_than_the_batch_size(engine: AsyncEngine):
+    events = [event(number) for number in range(1, 4)]
+    await save(engine, *events)
+    broker = FakeBroker()
+    outbox_publisher = publisher(engine, broker, batch_size=2)
+
+    assert await outbox_publisher.publish_pending() == 2
+    assert [envelope for _, envelope in broker.published] == events[:2]
+
+    assert await outbox_publisher.publish_pending() == 1
+    assert [envelope for _, envelope in broker.published] == events
+
+
+async def test_a_failure_stops_the_run_and_keeps_what_was_published_before_it(engine: AsyncEngine, outbox: Table):
+    events = [event(number) for number in range(1, 4)]
+    await save(engine, *events)
+    broker = FakeBroker()
+    broker.fail_at = 1
+    outbox_publisher = publisher(engine, broker)
+
+    with pytest.raises(BrokerDown):
+        await outbox_publisher.publish_pending()
+
+    assert [envelope for _, envelope in broker.published] == events[:1]
+    assert await published_flags(engine, outbox) == [True, False, False]
+
+    broker.fail_at = None
+    assert await outbox_publisher.publish_pending() == 2
+    assert [envelope for _, envelope in broker.published] == events
+
+
+async def test_an_event_sent_before_the_publisher_stopped_is_published_again(engine: AsyncEngine, outbox: Table):
+    # The case we really want to cover is a crash between "the broker accepted the event" and "the event is marked
+    # published". A real crash cannot be staged inside a test, so we stand in for it: the broker takes the event and
+    # then the task is cancelled. CancelledError is not an Exception, so the transaction is rolled back and the event
+    # stays unmarked, exactly as it would after a crash. The next run must send it again (at-least-once, 0030).
+    first = event(1)
+    await save(engine, first)
+    broker = CancelledAfterPublish()
+
+    with pytest.raises(asyncio.CancelledError):
+        await publisher(engine, broker).publish_pending()
+
+    assert await published_flags(engine, outbox) == [False]
+
+    restarted = FakeBroker()
+    assert await publisher(engine, restarted).publish_pending() == 1
+    assert restarted.published == [("identity-events", first)]
+    assert await published_flags(engine, outbox) == [True]
+
+
+async def test_a_second_publisher_does_not_wait_for_the_first_and_takes_other_events(engine: AsyncEngine):
+    events = [event(number) for number in range(1, 5)]
+    await save(engine, *events)
+    first_broker, second_broker = GatedBroker(), FakeBroker()
+    first = asyncio.create_task(publisher(engine, first_broker, batch_size=2).publish_pending())
+    await first_broker.entered.wait()  # the first publisher now holds its events locked
+
+    try:
+        # With a plain FOR UPDATE the second publisher would wait here for the first one; SKIP LOCKED lets it pass.
+        second_count = await asyncio.wait_for(
+            publisher(engine, second_broker, batch_size=2).publish_pending(), timeout=3
+        )
+    finally:
+        first_broker.release.set()
+        await first
+    assert second_count == 2
+    assert [envelope for _, envelope in second_broker.published] == events[2:]
+    assert [envelope for _, envelope in first_broker.published] == events[:2]
+
+
+async def test_run_publishes_the_backlog_without_pausing_and_stops_when_asked_even_during_the_pause(
+    engine: AsyncEngine,
+):
+    events = [event(number) for number in range(1, 4)]
+    await save(engine, *events)
+    broker, stop = FakeBroker(), asyncio.Event()
+    # a pause of a minute and a batch of one: the backlog must not wait for the pause
+    running = asyncio.create_task(publisher(engine, broker, batch_size=1, interval=60).run(stop))
+
+    await until(lambda: len(broker.published) == 3)
+    stop.set()
+    await asyncio.wait_for(running, timeout=3)
+
+    assert [envelope for _, envelope in broker.published] == events
+
+
+async def test_run_publishes_events_that_are_saved_while_it_runs(engine: AsyncEngine):
+    broker, stop = FakeBroker(), asyncio.Event()
+    running = asyncio.create_task(publisher(engine, broker).run(stop))
+    later = event(1)
+
+    await save(engine, later)
+    await until(lambda: len(broker.published) == 1)
+    stop.set()
+    await asyncio.wait_for(running, timeout=3)
+
+    assert broker.published == [("identity-events", later)]
+
+
+async def test_run_goes_on_after_the_broker_failed(engine: AsyncEngine):
+    first = event(1)
+    await save(engine, first)
+    broker, stop = FakeBroker(), asyncio.Event()
+    broker.fail_at = 0
+    running = asyncio.create_task(publisher(engine, broker).run(stop))
+
+    await asyncio.sleep(0.2)  # several failed runs
+    broker.fail_at = None
+    await until(lambda: len(broker.published) == 1)
+    stop.set()
+    await asyncio.wait_for(running, timeout=3)
+
+    assert broker.published == [("identity-events", first)]
