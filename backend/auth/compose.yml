@@ -16,6 +16,10 @@ services:
     env_file:
       - path: .env
         required: false
+    # In the container the collector is reached by its Compose service name (this overrides .env).
+    environment:
+      OTEL_SERVICE_NAME: auth
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:

@@ -75,6 +75,7 @@ Done when: several event types in one topic are published and consumed correctly
 
 **E2-S5 [P1] Basic observability.** OpenTelemetry setup, HTTP traces, structured logs to stdout with `trace_id` and `span_id`.
 Done when: a request to a service appears in Grafana as a trace, and its logs can be found by `trace_id`.
+**Status:** done on 2026-10-15. `setup_observability` is in `common` (released as `common-v0.2.0`) and wired into `auth`; the other services get the same call and variables when they start to do real work.
 
 **E2-S6 [P2] JWT verification.** Fetching public keys from `auth`'s JWKS endpoint with caching, checking the signature and expiry.
 Done when: a Python service accepts a valid token and rejects expired and forged ones without calling `auth` on every request.
