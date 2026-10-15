@@ -6,6 +6,7 @@ readme = "README.md"
 authors = [{ name = "Bohdan Butko", email = "bohdanbutko@gmail.com" }]
 requires-python = ">=3.14,<3.15"
 dependencies = [
+    "confluent-kafka[avro,schemaregistry]>=2.16.0",
     "sqlalchemy[asyncio]>=2.1.4",
 ]
 

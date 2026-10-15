@@ -56,3 +56,4 @@ Short records of significant decisions: context, options, decision, consequences
 | [0029](0029-database-access-and-migrations.md) | Database access and migrations: SQLAlchemy 2 async, psycopg 3, Alembic per service | accepted |
 | [0030](0030-outbox-publisher.md) | The outbox publisher: polling, a separate container, one instance | accepted |
 | [0031](0031-expand-contract-for-schema-changes.md) | Schema changes are made in expand/contract steps | accepted |
+| [0032](0032-kafka-client-and-avro.md) | Kafka client and Avro: confluent-kafka | accepted |
