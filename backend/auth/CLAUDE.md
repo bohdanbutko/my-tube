@@ -4,7 +4,7 @@ Identity service: sign-up, login, refresh/logout, JWT issuing, JWKS, and later e
 
 ## Status
 
-Skeleton only: `/health`, `/ready`, `Settings`, CORS. No domain, no database, no events yet.
+Skeleton only: `/health`, `/ready`, `Settings`, CORS, and observability (`setup_observability` from the common library: traces of the requests and JSON logs with `trace_id`). No domain, no database, no events yet.
 
 ## Run and test
 
@@ -29,6 +29,8 @@ Environment variables with the `AUTH_` prefix, read once into `Settings` (`src/a
 | Variable            | Meaning                            | Default |
 | ------------------- | ---------------------------------- | ------- |
 | `AUTH_CORS_ORIGINS` | Allowed browser origins, JSON list | `[]`    |
+
+OpenTelemetry is configured by the standard variables, read by the SDK and not by `Settings`: `OTEL_SERVICE_NAME` (`auth`) and `OTEL_EXPORTER_OTLP_ENDPOINT` (the collector: `http://localhost:4318` when run on the host, `http://otel-collector:4318` in Compose, set in `compose.yml`). The tests set `OTEL_SDK_DISABLED=true`.
 
 ## Topics
 
