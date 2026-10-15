@@ -76,7 +76,7 @@ Stop it with `mise run stack:down` (the data is kept). `mise run stack:reset` de
 ```sh
 mise run test              # the tests of every project
 mise run test auth         # the tests of one project
-mise run check             # everything CI checks: lint, format, types, the dependency rule, tests (changes nothing)
+mise run check             # static checks CI runs: lint, format, types, the dependency rule (changes nothing)
 mise run check auth
 mise run format            # fixes what can be fixed: lint fixes and formatting (changes files)
 mise run format auth

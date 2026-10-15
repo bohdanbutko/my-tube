@@ -13,7 +13,7 @@ From `libs/common` (mise activates the `.venv`):
 ```sh
 uv sync
 mise run test      # pytest
-mise run check     # what CI runs: ruff check, ruff format --check, ty check, pytest (changes nothing)
+mise run check     # static checks CI runs: ruff check, ruff format --check, ty check (changes nothing)
 mise run format    # ruff check --fix and ruff format (changes files)
 ```
 

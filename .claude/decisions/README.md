@@ -54,3 +54,5 @@ Short records of significant decisions: context, options, decision, consequences
 | [0027](0027-common-package-and-distribution.md) | The common library: package name and how services get it | accepted; credentials replaced by 0028 |
 | [0028](0028-build-token-for-the-common-library.md) | One build token for the private common library, locally and in CI | accepted |
 | [0029](0029-database-access-and-migrations.md) | Database access and migrations: SQLAlchemy 2 async, psycopg 3, Alembic per service | accepted |
+| [0030](0030-outbox-publisher.md) | The outbox publisher: polling, a separate container, one instance | accepted |
+| [0031](0031-expand-contract-for-schema-changes.md) | Schema changes are made in expand/contract steps | accepted |
