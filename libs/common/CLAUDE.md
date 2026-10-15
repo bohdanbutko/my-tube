@@ -4,7 +4,7 @@ The shared infrastructure library (epic E2): infrastructure code only, no busine
 
 ## Status
 
-Only the package skeleton. The event envelope (E2-S2), the outbox (E2-S3), Kafka with Avro (E2-S4), and observability (E2-S5) come next.
+Done: the event envelope (`events`), the outbox with its publisher (`outbox`), and Kafka with Avro through Schema Registry (`kafka`). Not released yet: no service uses them. Observability (E2-S5) comes next.
 
 ## Run and test
 
@@ -31,5 +31,5 @@ To try an unreleased change in a service without touching its lock: `uv run --wi
 
 ## Local specifics
 
-- The package is `src/mytube_common/`; tests are in `tests/unit/` and (against real infrastructure) `tests/integration/`.
+- The package is `src/mytube_common/`; tests are in `tests/unit/` and (against real infrastructure in containers, so Docker must run) `tests/integration/`.
 - The Python version is pinned in two places: `mise.toml` and `requires-python` in `pyproject.toml`.

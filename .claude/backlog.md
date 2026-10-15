@@ -71,6 +71,7 @@ Done when: an integration test shows the event is delivered after the service cr
 
 **E2-S4 [P1] Publishing and consuming via Schema Registry.** A producer and consumer with Avro serialization and `TopicRecordNameStrategy`, skipping unneeded event types.
 Done when: several event types in one topic are published and consumed correctly.
+**Status:** code done in `libs/common` (`mytube_common.kafka`); not released until a service uses it (E3).
 
 **E2-S5 [P1] Basic observability.** OpenTelemetry setup, HTTP traces, structured logs to stdout with `trace_id` and `span_id`.
 Done when: a request to a service appears in Grafana as a trace, and its logs can be found by `trace_id`.
