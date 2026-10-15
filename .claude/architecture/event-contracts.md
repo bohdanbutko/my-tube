@@ -7,7 +7,7 @@ A contract is a formal description of an integration event's shape plus the rule
 - **Schema Registry** (Confluent) is the single registry of integration event schemas. Schemas are written in **Avro**.
 - **The publisher owns its schemas.** Schema files live in the service that publishes the event (for example, `backend/video_processing/schemas/`) and are registered by it. There is no shared contracts folder — this matches the "services as separate repositories" model.
 - **Messages carry a schema id**, not the schema itself. Consumers fetch the schema from the registry by id.
-- **Subject naming strategy — TopicRecordNameStrategy:** `<topic>-<fully qualified Avro record name>`, for example `video-processing-ytclone.video_processing.VideoReady`, where `ytclone.video_processing` is the schema namespace. This allows several event types in one topic, with compatibility checked per type.
+- **Subject naming strategy — TopicRecordNameStrategy:** `<topic>-<fully qualified Avro record name>`, for example `video-processing-mytube.video_processing.VideoReady`, where `mytube.video_processing` is the schema namespace. The envelope attribute `type` (header `ce_type`) is the same fully qualified name, so a consumer picks its handler by it. This allows several event types in one topic, with compatibility checked per type.
 - **Consumers** use only the fields they need (tolerant reader) and never import publisher code.
 
 ## Compatibility: `FULL_TRANSITIVE`

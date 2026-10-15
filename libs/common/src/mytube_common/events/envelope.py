@@ -21,7 +21,7 @@ class EventEnvelope:
     """
 
     id: UUID
-    type: str  # full Avro record name, e.g. UserRegistered
+    type: str  # full Avro record name, e.g. mytube.auth.UserRegistered
     source: str  # the publishing service, e.g. auth
     time: datetime  # aware, UTC
     key: str  # id of the entity, keeps its events ordered
