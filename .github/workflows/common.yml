@@ -37,9 +37,12 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
-      # The same task a developer runs locally: ruff check, ruff format --check, ty check, pytest.
+      # The same tasks a developer runs locally: `check` is ruff check, ruff format --check, ty check; `test` is pytest.
       - name: Check
         run: mise run check
+
+      - name: Test
+        run: mise run test
 
       - name: Check that the package builds
         run: uv build

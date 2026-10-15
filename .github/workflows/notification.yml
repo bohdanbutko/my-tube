@@ -54,9 +54,12 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
-      # The same task a developer runs locally: ruff check, ruff format --check, ty check, lint-imports, pytest.
+      # The same tasks a developer runs locally: `check` is ruff check, ruff format --check, ty check, lint-imports; `test` is pytest.
       - name: Check
         run: mise run check
+
+      - name: Test
+        run: mise run test
 
   image:
     runs-on: ubuntu-latest

@@ -44,6 +44,9 @@ jobs:
       - name: Check
         run: mise run check
 
+      - name: Test
+        run: mise run test
+
       - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

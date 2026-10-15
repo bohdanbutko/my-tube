@@ -11,12 +11,11 @@ description = "Run the tests"
 run = "uv run pytest"
 
 [tasks.check]
-description = "Everything CI checks: lint, format, types, and the tests"
+description = "Static checks CI runs, nothing is changed: lint, format, types"
 run = [
   "uv run ruff check",
   "uv run ruff format --check",
   "uv run ty check",
-  "uv run pytest",
 ]
 
 [tasks.format]

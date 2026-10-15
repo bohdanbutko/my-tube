@@ -14,7 +14,7 @@ From `backend/video_processing` (mise activates the `.venv`):
 uv sync
 uv run uvicorn --factory video_processing.bootstrap:create_app --reload
 mise run test      # pytest
-mise run check     # what CI runs: ruff check, ruff format --check, ty check, lint-imports, pytest (changes nothing)
+mise run check     # static checks CI runs: ruff check, ruff format --check, ty check, lint-imports (changes nothing)
 mise run format    # ruff check --fix and ruff format (changes files)
 ```
 

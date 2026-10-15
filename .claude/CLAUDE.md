@@ -44,4 +44,5 @@ Rules for specific parts of the code live in `rules/` and load automatically whe
 - Event and job handlers are idempotent.
 - Configuration comes only from environment variables. Logs are structured and go to stdout.
 - Names in code match `architecture/glossary.md`. A new term goes into the glossary first.
+- One responsibility: every task, class, module, and function does one thing and does not repeat what another one does (for example, `check` is static checks and `test` is tests, and neither runs the other's commands). If two places do the same thing, one of them should go.
 - Tools are installed with mise. A Python service's dependencies are managed with uv in that service's own project.
