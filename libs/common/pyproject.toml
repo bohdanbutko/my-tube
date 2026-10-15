@@ -1,6 +1,6 @@
 [project]
 name = "mytube-common"
-version = "0.2.0"
+version = "0.3.0"
 description = "Infrastructure code shared by the my-tube services: events, outbox, Kafka, observability"
 readme = "README.md"
 authors = [{ name = "Bohdan Butko", email = "bohdanbutko@gmail.com" }]
@@ -14,6 +14,10 @@ dependencies = [
     "structlog>=26.1.0",
 ]
 
+[project.optional-dependencies]
+# pytest plugins with real infrastructure in containers, for the integration tests (mytube_common.testing)
+testing = ["testcontainers[postgres]>=4.15.0", "pytest>=9.1.1"]
+
 [build-system]
 requires = ["uv_build>=0.12.21,<0.13.0"]
 build-backend = "uv_build"
@@ -26,8 +30,8 @@ dev = [
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
     "ruff>=0.16.10",
-    "testcontainers[postgres]>=4.15.0",
     "ty>=0.0.84",
+    "mytube-common[testing]",
 ]
 
 [tool.ty.environment]

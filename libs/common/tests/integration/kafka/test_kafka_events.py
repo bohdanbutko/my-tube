@@ -5,10 +5,10 @@ from contextlib import asynccontextmanager
 from uuid import uuid4
 
 import pytest
-from kafka_testing import KafkaStack
 
 from mytube_common.events import EventEnvelope
 from mytube_common.kafka import KafkaEventBroker, KafkaEventConsumer, UnknownEventType
+from mytube_common.testing.kafka import KafkaStack
 
 pytestmark = pytest.mark.integration
 
