@@ -495,7 +495,7 @@ wheels = [
 
 [[package]]
 name = "mytube-common"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "confluent-kafka", extra = ["avro", "schemaregistry"] },
