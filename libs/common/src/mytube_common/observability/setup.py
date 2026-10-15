@@ -34,7 +34,7 @@ def setup_observability(app: FastAPI, span_processor: SpanProcessor | None = Non
         app, tracer_provider=provider, excluded_urls=EXCLUDED_URLS, exclude_spans=["receive", "send"]
     )
     _shutdown_with(app, provider)
-    _log_json_to_stdout(str(resource.attributes["service.name"]))
+    setup_logging(str(resource.attributes["service.name"]))
 
 
 def _shutdown_with(app: FastAPI, provider: TracerProvider) -> None:
@@ -68,7 +68,14 @@ class StdoutHandler(logging.StreamHandler):
         pass
 
 
-def _log_json_to_stdout(service: str) -> None:
+def setup_logging(service: str | None = None) -> None:
+    """JSON log lines with the trace ids on stdout, for the logs of our code and of libraries alike.
+
+    `service` is the name in the `service` field of every line; by default OTEL_SERVICE_NAME. For a process without
+    an HTTP application (the outbox publisher, a consumer); `setup_observability` calls it itself.
+    """
+    service = service or str(Resource.create().attributes["service.name"])
+
     def add_service(_logger: Any, _method: str, event: dict) -> dict:
         event["service"] = service
         return event

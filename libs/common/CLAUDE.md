@@ -4,7 +4,7 @@ The shared infrastructure library (epic E2): infrastructure code only, no busine
 
 ## Status
 
-Done: the event envelope (`events`), the outbox with its publisher (`outbox`), Kafka with Avro through Schema Registry (`kafka`). Observability (`observability`): `setup_observability(app)`; test plugins (`testing`). `common-v0.2.0` is the first release a service uses (auth).
+Done: the event envelope (`events`), the outbox with its publisher (`outbox`), Kafka with Avro through Schema Registry (`kafka`). Observability (`observability`): `setup_observability(app)` and `setup_logging()`; the outbox publisher process (`run_outbox_publisher`, the main of a service's `<service>-outbox-publisher` container); test plugins (`testing`). `common-v0.2.0` is the first release a service uses (auth).
 
 ## Run and test
 

@@ -9,7 +9,7 @@ from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from mytube_common.observability import setup_observability
+from mytube_common.observability import setup_logging, setup_observability
 
 
 class Spans(SimpleSpanProcessor):
@@ -148,3 +148,12 @@ def test_the_spans_are_flushed_when_the_application_stops(app: FastAPI, spans: S
         assert not spans.shut_down
 
     assert spans.shut_down
+
+
+def test_logging_can_be_set_up_without_an_application(capsys: pytest.CaptureFixture[str]):
+    setup_logging("auth-outbox-publisher")
+
+    structlog.get_logger().info("publishing", published=3)
+
+    (line,) = log_lines(capsys)
+    assert (line["event"], line["service"], line["published"]) == ("publishing", "auth-outbox-publisher", 3)
