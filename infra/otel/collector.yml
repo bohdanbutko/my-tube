@@ -7,6 +7,50 @@ receivers:
         endpoint: 0.0.0.0:4317
       http:
         endpoint: 0.0.0.0:4318
+  # The stdout of every container, as Docker stores it (the json-file driver, see x-logging in the Compose files).
+  # A line is {"log": "<what the container wrote>", "stream": "stdout", "attrs": {<requested labels>}, "time": "..."}.
+  # The collector's own container uses another driver, so its errors do not feed back into this receiver.
+  file_log:
+    include: [/var/lib/docker/containers/*/*-json.log]
+    start_at: end
+    operators:
+      - type: json_parser
+        id: docker-envelope
+        timestamp:
+          parse_from: attributes.time
+          layout_type: gotime
+          layout: "2006-01-02T15:04:05.999999999Z07:00"
+      - type: move
+        from: attributes.log
+        to: body
+      - type: move
+        from: attributes.stream
+        to: attributes["log.iostream"]
+      # The Compose service name is the name in Loki, for our services and for the infrastructure alike.
+      - type: move
+        from: attributes["attrs"]["com.docker.compose.service"]
+        to: resource["service.name"]
+        if: 'attributes["attrs"] != nil and attributes["attrs"]["com.docker.compose.service"] != nil'
+      - type: remove
+        field: attributes["attrs"]
+        if: 'attributes["attrs"] != nil'
+      - type: remove
+        field: attributes.time
+      # Our services write one JSON object per line (structlog): its fields become attributes, the level the severity,
+      # and trace_id/span_id the trace context that links the log to its trace in Grafana.
+      - type: json_parser
+        id: service-line
+        parse_from: body
+        if: 'body matches "^\\s*\\{"'
+      - type: severity_parser
+        parse_from: attributes.level
+        if: 'attributes["level"] != nil'
+      - type: trace_parser
+        trace_id:
+          parse_from: attributes.trace_id
+        span_id:
+          parse_from: attributes.span_id
+        if: 'attributes["trace_id"] != nil'
 
 processors:
   # Protects the collector itself: starts refusing data before it runs out of memory.
@@ -52,6 +96,6 @@ service:
       processors: [memory_limiter, resource, batch]
       exporters: [prometheus]
     logs:
-      receivers: [otlp]
+      receivers: [otlp, file_log]
       processors: [memory_limiter, resource, batch]
       exporters: [otlp_http/loki]
