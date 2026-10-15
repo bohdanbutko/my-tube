@@ -1,20 +1,52 @@
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from mytube_common.observability import setup_observability
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from auth.adapters.inbound.http.accounts import create_accounts_router
+from auth.adapters.inbound.http.errors import register_error_handlers
 from auth.adapters.inbound.http.health import router as health_router
+from auth.adapters.inbound.http.ready import create_ready_router
+from auth.adapters.outbound.argon2_hasher import Argon2PasswordHasher
+from auth.adapters.outbound.postgres.readiness import database_is_up
+from auth.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
+from auth.application.register_account import RegisterAccount
 from auth.settings import Settings
+
+DATABASE_CONNECT_TIMEOUT = 3  # seconds; a readiness check must not hang on a database that is down
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
-    app = FastAPI()
+
+    # Adapters and use cases (the only place that knows both)
+    engine = create_async_engine(settings.database_url, connect_args={"connect_timeout": DATABASE_CONNECT_TIMEOUT})
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    register_account = RegisterAccount(lambda: PostgresUnitOfWork(sessions), Argon2PasswordHasher(), _now)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+        yield
+        await engine.dispose()
+
+    app = FastAPI(lifespan=lifespan)
     setup_observability(app)
+    register_error_handlers(app)
 
     # Routers
     app.include_router(health_router)
+    app.include_router(create_ready_router(lambda: database_is_up(engine)))
+    app.include_router(create_accounts_router(register_account))
 
     # Middlewares
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins)
 
     return app
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
