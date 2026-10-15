@@ -36,6 +36,7 @@ env:
   TEMPO_S3_ACCESS_KEY: ci-access-key
   TEMPO_S3_SECRET_KEY: ci-secret-key
   GRAFANA_ADMIN_PASSWORD: ci-grafana-password
+  AUTH_DB_PASSWORD: ci-auth-db-password
 
 jobs:
   validate:

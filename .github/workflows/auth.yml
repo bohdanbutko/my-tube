@@ -64,6 +64,8 @@ jobs:
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      AUTH_DB_PASSWORD: ci-auth-db-password # a throwaway value for the database of the job
     steps:
       - uses: actions/checkout@v7
 
@@ -90,4 +92,4 @@ jobs:
 
       - name: Stop the service
         if: always()
-        run: docker compose -f backend/auth/compose.yml down
+        run: docker compose -f backend/auth/compose.yml down -v
