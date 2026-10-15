@@ -4,7 +4,7 @@ Identity service: sign-up, login, refresh/logout, JWT issuing, JWKS, and later e
 
 ## Status
 
-Skeleton only: `/health`, `/ready`, `Settings`, CORS, and observability (`setup_observability` from the common library: traces of the requests and JSON logs with `trace_id`). The domain and application of sign-up (`RegisterAccount`), the Postgres and Argon2 adapters, and the Alembic migrations are in place; the HTTP endpoint, the Avro schema, and the outbox publisher container come next (E3-S1).
+Skeleton only: `/health`, `/ready`, `Settings`, CORS, and observability (`setup_observability` from the common library: traces of the requests and JSON logs with `trace_id`). The domain and application of sign-up (`RegisterAccount`), the Postgres and Argon2 adapters, and the Alembic migrations are in place; `POST /accounts` signs up (201 with the id, 409 for a taken email, 422 for invalid input without echoing the password), and `/ready` checks the database. The Avro schema and the outbox publisher container come next (E3-S1).
 
 ## Run and test
 
