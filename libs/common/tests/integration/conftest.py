@@ -1,19 +1,11 @@
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 
 import pytest
 from sqlalchemy import MetaData, Table
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
-from testcontainers.community.postgres import PostgresContainer
 
 from mytube_common.outbox import outbox_table
-
-
-@pytest.fixture(scope="session")
-def postgres_url() -> Iterator[str]:
-    """One real Postgres for the whole run; every test gets empty tables."""
-    with PostgresContainer("postgres:18-alpine", driver="psycopg") as postgres:
-        yield postgres.get_connection_url()
 
 
 @pytest.fixture

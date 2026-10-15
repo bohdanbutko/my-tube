@@ -4,7 +4,7 @@ The shared infrastructure library (epic E2): infrastructure code only, no busine
 
 ## Status
 
-Done: the event envelope (`events`), the outbox with its publisher (`outbox`), Kafka with Avro through Schema Registry (`kafka`). Observability (`observability`): `setup_observability(app)`. Released as `common-v0.2.0`, the first release a service uses (auth).
+Done: the event envelope (`events`), the outbox with its publisher (`outbox`), Kafka with Avro through Schema Registry (`kafka`). Observability (`observability`): `setup_observability(app)`; test plugins (`testing`). `common-v0.2.0` is the first release a service uses (auth).
 
 ## Run and test
 
@@ -28,6 +28,10 @@ The same tasks run from the repository root: `mise run test common`, `mise run c
 Services upgrade on their own schedule: change the tag in the service's `pyproject.toml`, then `uv lock --upgrade-package mytube-common`.
 
 To try an unreleased change in a service without touching its lock: `uv run --with-editable ../../libs/common <command>` from the service folder.
+
+## Test plugins for services
+
+`mytube_common.testing` holds pytest plugins with real infrastructure in containers: `postgres` (fixture `postgres_url`) and `kafka` (fixtures `kafka_stack`, with Kafka and Schema Registry, and `topic`). A service installs `mytube-common[testing]` in its dev group and switches a plugin on in its top-level `tests/conftest.py`: `pytest_plugins = ["mytube_common.testing.postgres"]`. The tests of `common` use the same plugins.
 
 ## Local specifics
 
