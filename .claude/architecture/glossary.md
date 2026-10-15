@@ -21,6 +21,7 @@ Names in code, events, and documentation must match this glossary. A new term is
 | Account         | A user's credentials in the `auth` context                               |
 | Settings        | A service's typed configuration read from environment variables          |
 | Common library  | `libs/common`: installed as `mytube-common`, imported as `mytube_common` |
+| Event envelope  | The metadata of an integration event (id, type, source, time, key) in Kafka headers; the payload is the Avro value |
 
 ## Video statuses
 

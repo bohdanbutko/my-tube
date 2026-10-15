@@ -35,6 +35,7 @@ A learning side project. The product is deliberately simple; the practices mirro
 | Streaming                 | Rust                                                                                                                                                             |
 | Client                    | TypeScript + React, TanStack Query, Zustand                                                                                                                      |
 | Integration events        | Kafka (KRaft mode, no ZooKeeper)                                                                                                                                 |
+| Database access           | SQLAlchemy 2 (async) + psycopg 3; Alembic migrations in each service (0029)                                                                                      |
 | Transcoding job queue     | RabbitMQ (inside `video_processing`)                                                                                                                             |
 | Event contracts           | Confluent Schema Registry, Avro schemas                                                                                                                          |
 | Tool versions, env, tasks | mise (hierarchical `mise.toml` per folder; tasks in `.mise/tasks`)                                                                                               |

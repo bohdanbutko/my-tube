@@ -53,3 +53,4 @@ Short records of significant decisions: context, options, decision, consequences
 | [0026](0026-merge-gate-by-agreement.md) | The merge gate is an agreement while the repository is private | accepted |
 | [0027](0027-common-package-and-distribution.md) | The common library: package name and how services get it | accepted; credentials replaced by 0028 |
 | [0028](0028-build-token-for-the-common-library.md) | One build token for the private common library, locally and in CI | accepted |
+| [0029](0029-database-access-and-migrations.md) | Database access and migrations: SQLAlchemy 2 async, psycopg 3, Alembic per service | accepted |
