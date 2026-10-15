@@ -27,8 +27,9 @@ export GIT_CONFIG_VALUE_0="ssh://git@github.com/"
 uv sync --locked --no-install-project --no-dev
 EOF_RUN
 
-COPY README.md ./
+COPY README.md alembic.ini ./
 COPY src ./src
+COPY migrations ./migrations
 
 RUN uv sync --locked --no-dev --no-editable
 
@@ -38,6 +39,9 @@ FROM python:3.14.8-slim
 WORKDIR /app
 
 COPY --from=builder /app/.venv /app/.venv
+# the migrations are applied by a job with this same image (alembic upgrade head)
+COPY alembic.ini ./
+COPY migrations ./migrations
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1

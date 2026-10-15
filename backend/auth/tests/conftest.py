@@ -4,6 +4,8 @@ import pytest
 
 from auth.settings import Settings
 
+pytest_plugins = ["mytube_common.testing.postgres"]
+
 
 @pytest.fixture(autouse=True)
 def _no_telemetry(monkeypatch):
@@ -16,3 +18,5 @@ def _clean_auth_env(monkeypatch):
     for name in list(os.environ):
         if name.startswith(Settings.model_config["env_prefix"]):
             monkeypatch.delenv(name)
+    # the one setting without a default; the engine connects only when it is used
+    monkeypatch.setenv("AUTH_DATABASE_URL", "postgresql+psycopg://auth:auth@localhost/auth")

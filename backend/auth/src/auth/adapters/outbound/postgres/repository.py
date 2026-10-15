@@ -1,0 +1,37 @@
+from psycopg.errors import UniqueViolation
+from sqlalchemy import insert, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from auth.adapters.outbound.postgres.tables import EMAIL_UNIQUE, accounts
+from auth.application.errors import EmailAlreadyRegistered
+from auth.domain.account import Account
+from auth.domain.email import Email
+
+
+class PostgresAccountRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def find_by_email(self, email: Email) -> Account | None:
+        row = (await self._session.execute(select(accounts).where(accounts.c.email == email.value))).mappings().first()
+        if row is None:
+            return None
+        return Account(row["id"], Email(row["email"]), row["password_hash"], row["created_at"])
+
+    async def add(self, account: Account) -> None:
+        try:
+            await self._session.execute(
+                insert(accounts).values(
+                    id=account.id,
+                    email=account.email.value,
+                    password_hash=account.password_hash,
+                    created_at=account.created_at,
+                )
+            )
+        except IntegrityError as error:
+            # Two sign-ups with the same email at the same moment both pass the check of the use case:
+            # the constraint of the database is what stops the second one.
+            if isinstance(error.orig, UniqueViolation) and error.orig.diag.constraint_name == EMAIL_UNIQUE:
+                raise EmailAlreadyRegistered from error
+            raise

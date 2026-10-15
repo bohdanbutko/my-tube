@@ -4,7 +4,7 @@ Identity service: sign-up, login, refresh/logout, JWT issuing, JWKS, and later e
 
 ## Status
 
-Skeleton only: `/health`, `/ready`, `Settings`, CORS, and observability (`setup_observability` from the common library: traces of the requests and JSON logs with `trace_id`). No domain, no database, no events yet.
+Skeleton only: `/health`, `/ready`, `Settings`, CORS, and observability (`setup_observability` from the common library: traces of the requests and JSON logs with `trace_id`). The domain and application of sign-up (`RegisterAccount`), the Postgres and Argon2 adapters, and the Alembic migrations are in place; the HTTP endpoint, the Avro schema, and the outbox publisher container come next (E3-S1).
 
 ## Run and test
 
@@ -13,7 +13,8 @@ From `backend/auth` (mise activates the `.venv`):
 ```sh
 uv sync
 uv run uvicorn --factory auth.bootstrap:create_app --reload
-mise run test      # pytest
+mise run test      # pytest (the integration tests start Postgres in a container, so Docker must run)
+mise run migrate   # apply the Alembic migrations to the database of AUTH_DATABASE_URL
 mise run check     # static checks CI runs: ruff check, ruff format --check, ty check, lint-imports (changes nothing)
 mise run format    # ruff check --fix and ruff format (changes files)
 ```
@@ -29,6 +30,7 @@ Environment variables with the `AUTH_` prefix, read once into `Settings` (`src/a
 | Variable            | Meaning                            | Default |
 | ------------------- | ---------------------------------- | ------- |
 | `AUTH_CORS_ORIGINS` | Allowed browser origins, JSON list | `[]`    |
+| `AUTH_DATABASE_URL` | SQLAlchemy URL of the service's Postgres, driver psycopg | required |
 
 OpenTelemetry is configured by the standard variables, read by the SDK and not by `Settings`: `OTEL_SERVICE_NAME` (`auth`) and `OTEL_EXPORTER_OTLP_ENDPOINT` (the collector: `http://localhost:4318` when run on the host, `http://otel-collector:4318` in Compose, set in `compose.yml`). The tests set `OTEL_SDK_DISABLED=true`.
 

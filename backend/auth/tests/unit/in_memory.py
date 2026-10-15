@@ -1,0 +1,65 @@
+"""In-memory implementations of the outbound ports (the rule for unit tests: no database, no mocks)."""
+
+import hashlib
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Self
+
+from auth.domain.account import Account
+from auth.domain.email import Email
+from auth.domain.events import DomainEvent
+
+NOW = datetime(2026, 10, 16, 12, 0, 0, tzinfo=UTC)
+
+
+@dataclass
+class InMemoryDatabase:
+    """What is committed."""
+
+    accounts: dict = field(default_factory=dict)
+    events: list[DomainEvent] = field(default_factory=list)
+
+
+class InMemoryAccountRepository:
+    def __init__(self, database: InMemoryDatabase) -> None:
+        self._database = database
+        self.staged: list[Account] = []
+
+    async def find_by_email(self, email: Email) -> Account | None:
+        known = [*self._database.accounts.values(), *self.staged]
+        return next((account for account in known if account.email == email), None)
+
+    async def add(self, account: Account) -> None:
+        self.staged.append(account)
+
+
+class InMemoryEvents:
+    def __init__(self) -> None:
+        self.staged: list[DomainEvent] = []
+
+    def add(self, event: DomainEvent) -> None:
+        self.staged.append(event)
+
+
+class InMemoryUnitOfWork:
+    """Changes become visible in the database only on commit; leaving without a commit drops them."""
+
+    def __init__(self, database: InMemoryDatabase) -> None:
+        self._database = database
+        self.accounts = InMemoryAccountRepository(database)
+        self.events = InMemoryEvents()
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *_exception) -> None:
+        return None
+
+    async def commit(self) -> None:
+        self._database.accounts.update({account.id: account for account in self.accounts.staged})
+        self._database.events.extend(self.events.staged)
+
+
+class FakePasswordHasher:
+    async def hash(self, password: str) -> str:
+        return "hash-" + hashlib.sha256(password.encode()).hexdigest()
