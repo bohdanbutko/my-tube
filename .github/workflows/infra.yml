@@ -127,6 +127,14 @@ jobs:
           mise run otel-probe | tee probe.out
           echo "TRACE_ID=$(sed -n 's/^trace_id: //p' probe.out)" >> "$GITHUB_ENV"
 
+      # What our services do: one JSON object per line on stdout. The collector reads it from the Docker log files
+      # and the Compose service name label gives the name in Loki.
+      - name: Write JSON log lines to the stdout of a container
+        run: |
+          docker run -d --name stdout-probe --label com.docker.compose.service=stdout-probe \
+            --log-driver json-file --log-opt labels=com.docker.compose.service busybox \
+            sh -c 'while true; do echo "{\"event\":\"hello\",\"level\":\"info\",\"trace_id\":\"0af7651916cd43dd8448eb211c80319c\",\"span_id\":\"b7ad6b7169203331\"}"; sleep 2; done'
+
       # Data takes a few seconds to travel (batching, Prometheus scrapes every 15 s): poll instead of sleeping.
       - name: Check that the telemetry arrived
         run: |
@@ -145,6 +153,11 @@ jobs:
               --data-urlencode "query={service_name=\"otel-probe\"} | trace_id=\"$TRACE_ID\"" \
               | jq -e '.data.result | length > 0'
           }
+          stdout_log_in_loki() {
+            curl -fsS -G http://localhost:3100/loki/api/v1/query_range \
+              --data-urlencode 'query={service_name="stdout-probe"} | trace_id="0af7651916cd43dd8448eb211c80319c"' \
+              | jq -e '.data.result | length > 0'
+          }
           metric_in_prometheus() {
             curl -fsS -G http://localhost:9090/api/v1/query --data-urlencode 'query=probe_runs_total' \
               | jq -e '.data.result | length > 0'
@@ -161,6 +174,7 @@ jobs:
           }
           wait_for "trace $TRACE_ID in Tempo" trace_in_tempo
           wait_for "log of the trace in Loki" log_in_loki
+          wait_for "log line from the stdout of a container in Loki" stdout_log_in_loki
           wait_for "metric probe_runs_total in Prometheus" metric_in_prometheus
           wait_for "all Prometheus targets up" all_targets_up
           wait_for "Grafana data sources healthy" datasources_healthy
@@ -171,4 +185,6 @@ jobs:
 
       - name: Stop the stack
         if: always()
-        run: docker compose down -v
+        run: |
+          docker rm -f stdout-probe
+          docker compose down -v

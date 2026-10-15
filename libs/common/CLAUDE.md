@@ -4,7 +4,7 @@ The shared infrastructure library (epic E2): infrastructure code only, no busine
 
 ## Status
 
-Done: the event envelope (`events`), the outbox with its publisher (`outbox`), and Kafka with Avro through Schema Registry (`kafka`). Not released yet: no service uses them. Observability (E2-S5) comes next.
+Done: the event envelope (`events`), the outbox with its publisher (`outbox`), Kafka with Avro through Schema Registry (`kafka`). Observability (`observability`): `setup_observability(app)`. Released as `common-v0.2.0`, the first release a service uses (auth).
 
 ## Run and test
 

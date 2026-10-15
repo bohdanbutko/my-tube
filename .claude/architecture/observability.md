@@ -7,7 +7,7 @@ The standard is **OpenTelemetry**. Services are instrumented with the OTel SDK a
 
 ## Three signals
 
-- **Logs:** structured, to stdout, with `trace_id` and `span_id` on every line.
+- **Logs:** structured (JSON, structlog), to stdout only, with `trace_id` and `span_id` on every line while a span is active. The collector reads the stdout of all containers from the Docker log files and gives each line the Compose service name; the services never talk to a log backend (decision 0033).
 - **Traces:** end to end across HTTP, Kafka, and RabbitMQ. Trace context travels in message headers, so a single trace shows a video's whole journey: upload → `VideoUploaded` → transcoding job → ffmpeg → `VideoReady` → catalog → notification.
 - **Metrics:**
   - HTTP RED metrics: request rate, errors, duration.
@@ -22,5 +22,5 @@ There is no custom mechanism. Its role is played by OpenTelemetry trace context:
 
 ## Instrumentation
 
-- **Python:** OTel setup lives in `common`. Auto-instrumentation is used for FastAPI, Postgres drivers, HTTP clients, and Kafka and RabbitMQ clients.
+- **Python:** OTel setup lives in `common` (`setup_observability(app)`, called in the service's `bootstrap.py`; configured by the standard `OTEL_*` variables). Auto-instrumentation is used for FastAPI, Postgres drivers, HTTP clients, and Kafka and RabbitMQ clients.
 - **Rust:** the `tracing` crate with an OpenTelemetry exporter.

@@ -57,3 +57,4 @@ Short records of significant decisions: context, options, decision, consequences
 | [0030](0030-outbox-publisher.md) | The outbox publisher: polling, a separate container, one instance | accepted |
 | [0031](0031-expand-contract-for-schema-changes.md) | Schema changes are made in expand/contract steps | accepted |
 | [0032](0032-kafka-client-and-avro.md) | Kafka client and Avro: confluent-kafka | accepted |
+| [0033](0033-observability-in-common.md) | Observability in common: explicit OpenTelemetry setup, structlog to stdout | accepted |

@@ -6,8 +6,19 @@ include:
   - backend/video_catalog/compose.yml
   - backend/notification/compose.yml
 
+# The collector reads the stdout of the containers from the files of the json-file driver (infra/otel/collector.yml).
+# Docker Desktop defaults to another driver, so every service says it explicitly; the label gives the Compose service
+# name to each line, and the rotation keeps the files small.
+x-logging: &logging
+  driver: json-file
+  options:
+    labels: com.docker.compose.service
+    max-size: 10m
+    max-file: "3"
+
 services:
   storage:
+    logging: *logging
     image: rustfs/rustfs:1.0.1
     ports:
       - "127.0.0.1:9000:9000"
@@ -31,6 +42,7 @@ services:
       start_interval: 2s
 
   kafka:
+    logging: *logging
     image: apache/kafka:4.3.1
     ports:
       - "127.0.0.1:9092:9092"
@@ -67,6 +79,7 @@ services:
       start_interval: 2s
 
   kafka-rest:
+    logging: *logging
     image: confluentinc/cp-kafka-rest:8.3.2
     ports:
       - "127.0.0.1:8082:8082"
@@ -92,6 +105,7 @@ services:
       start_interval: 2s
 
   schema-registry:
+    logging: *logging
     image: confluentinc/cp-schema-registry:8.3.2
     ports:
       - "127.0.0.1:8081:8081"
@@ -118,6 +132,7 @@ services:
       start_interval: 2s
 
   loki:
+    logging: *logging
     build:
       dockerfile_inline: |
         FROM grafana/loki:3.7.8
@@ -152,6 +167,7 @@ services:
       start_interval: 2s
 
   tempo:
+    logging: *logging
     build:
       dockerfile_inline: |
         FROM grafana/tempo:3.1.0
@@ -186,6 +202,7 @@ services:
       start_interval: 2s
 
   prometheus:
+    logging: *logging
     image: prom/prometheus:v3.15.0
     ports:
       - "127.0.0.1:9090:9090"
@@ -213,6 +230,7 @@ services:
       start_interval: 2s
 
   grafana:
+    logging: *logging
     image: grafana/grafana:13.2.4
     ports:
       - "127.0.0.1:3000:3000"
@@ -234,6 +252,11 @@ services:
       start_interval: 2s
 
   otel-collector:
+    # Not the driver the collector reads: its own errors must not be collected back into itself.
+    logging:
+      driver: local
+    # The log files of Docker belong to root.
+    user: "0:0"
     build:
       dockerfile_inline: |
         FROM otel/opentelemetry-collector-contrib:0.162.0
@@ -244,6 +267,7 @@ services:
     command: ["--config=/etc/otelcol/collector.yml"]
     volumes:
       - ./infra/otel/collector.yml:/etc/otelcol/collector.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
     healthcheck:
       test:
         [
