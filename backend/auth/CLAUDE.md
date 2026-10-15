@@ -4,7 +4,7 @@ Identity service: sign-up, login, refresh/logout, JWT issuing, JWKS, and later e
 
 ## Status
 
-Skeleton only: `/health`, `/ready`, `Settings`, CORS, and observability (`setup_observability` from the common library: traces of the requests and JSON logs with `trace_id`). The domain and application of sign-up (`RegisterAccount`), the Postgres and Argon2 adapters, and the Alembic migrations are in place; `POST /accounts` signs up (201 with the id, 409 for a taken email, 422 for invalid input without echoing the password), and `/ready` checks the database. The Avro schema and the outbox publisher container come next (E3-S1).
+Skeleton only: `/health`, `/ready`, `Settings`, CORS, and observability (`setup_observability` from the common library: traces of the requests and JSON logs with `trace_id`). The domain and application of sign-up (`RegisterAccount`), the Postgres and Argon2 adapters, and the Alembic migrations are in place; `POST /accounts` signs up (201 with the id, 409 for a taken email, 422 for invalid input without echoing the password), and `/ready` checks the database. A sign-up writes `UserRegistered` to the outbox in the same transaction; the container `auth-outbox-publisher` (`python -m auth.outbox_publisher`) publishes it to `identity-events` with the Avro schema in `schemas/identity-events/`.
 
 ## Run and test
 
@@ -34,9 +34,11 @@ Environment variables with the `AUTH_` prefix, read once into `Settings` (`src/a
 
 OpenTelemetry is configured by the standard variables, read by the SDK and not by `Settings`: `OTEL_SERVICE_NAME` (`auth`) and `OTEL_EXPORTER_OTLP_ENDPOINT` (the collector: `http://localhost:4318` when run on the host, `http://otel-collector:4318` in Compose, set in `compose.yml`). The tests set `OTEL_SDK_DISABLED=true`.
 
+The outbox publisher has its own settings, read in `PublisherSettings`: `AUTH_DATABASE_URL`, `AUTH_KAFKA_BOOTSTRAP_SERVERS`, `AUTH_SCHEMA_REGISTRY_URL`, and `AUTH_SCHEMAS_DIR` (default `schemas`). The schemas of the events are registered by `mise run schemas-register` from the repository root (done by `stack:up`).
+
 ## Topics
 
-Publishes (planned, through the outbox): `identity-events` (`UserRegistered`, `UserEmailChanged`), `password-resets` (`PasswordResetRequested`). Consumes nothing.
+Publishes through the outbox: `identity-events` (`UserRegistered` now, `UserEmailChanged` planned), `password-resets` (`PasswordResetRequested`). Consumes nothing.
 
 ## Local specifics
 

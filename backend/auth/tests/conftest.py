@@ -4,7 +4,7 @@ import pytest
 
 from auth.settings import Settings
 
-pytest_plugins = ["mytube_common.testing.postgres"]
+pytest_plugins = ["mytube_common.testing.postgres", "mytube_common.testing.kafka"]
 
 
 @pytest.fixture(autouse=True)

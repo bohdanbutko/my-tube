@@ -55,6 +55,24 @@ services:
         condition: service_healthy
     restart: "no"
 
+  # Publishes the events of the outbox to Kafka (0030). The image of the service, another command. Kafka and Schema
+  # Registry come from the root Compose file; until they are up, it logs the failure and tries again.
+  auth-outbox-publisher:
+    logging: *logging
+    build:
+      context: .
+      secrets:
+        - github_token
+    command: ["python", "-m", "auth.outbox_publisher"]
+    environment:
+      OTEL_SERVICE_NAME: auth-outbox-publisher
+      AUTH_DATABASE_URL: postgresql+psycopg://auth:${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env}@auth-db:5432/auth
+      AUTH_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      AUTH_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+    depends_on:
+      auth-migrate:
+        condition: service_completed_successfully
+
   auth-db:
     logging: *logging
     image: postgres:18-alpine
