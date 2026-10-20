@@ -5,8 +5,13 @@ pnpm = "12.14.0"
 # The root tasks `test`, `check`, and `format` find a project by these task names and run them inside the project's folder.
 # `check` only reads and matches CI; `format` only changes files.
 [tasks.install]
-description = "Install the dependencies exactly as pnpm-lock.yaml says"
-run = "pnpm install --frozen-lockfile"
+description = "Install the dependencies exactly as the lock files say (the client and the generator of the API types)"
+run = ["pnpm install --frozen-lockfile", "pnpm --dir tools/openapi install --frozen-lockfile"]
+
+[tasks.generate]
+description = "Generate the types of the services from backend/*/openapi.json into src/api/"
+depends = ["install"]
+run = "tools/generate.sh"
 
 [tasks.dev]
 description = "Run the dev server at http://localhost:5173 (the origin that auth allows)"
@@ -24,7 +29,7 @@ depends = ["install"]
 run = "pnpm exec vitest run"
 
 [tasks.check]
-description = "Static checks CI runs, nothing is changed: lint with types, format (oxfmt), and the TypeScript compiler"
+description = "Static checks CI runs, nothing is changed: lint with types, format (oxfmt), the generated API types being current, and the TypeScript compiler"
 depends = ["install"]
 run = ["pnpm exec oxlint --type-aware", "pnpm exec oxfmt --check .", "pnpm exec tsc -b"]
 

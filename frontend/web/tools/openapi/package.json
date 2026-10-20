@@ -1,0 +1,10 @@
+{
+  "name": "openapi-generator",
+  "private": true,
+  "description": "Generates the TypeScript types of the services from their OpenAPI files. It is a project of its own because openapi-typescript needs the JavaScript API of TypeScript 5, which TypeScript 7 (the compiler of the client) does not have.",
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  },
+  "packageManager": "pnpm@12.14.0"
+}
