@@ -227,6 +227,7 @@ Done when: the avatar is shown in the client.
 
 **E10-S1 [P1] Client skeleton.** React + TypeScript with `src/` and `tests/`, Node in `mise.toml`, a typed API client generated from the services' OpenAPI specs, TanStack Query for server state, Zustand for client state (added when there is real client state). Each service's base URL comes from the client's environment variables.
 Done when: after regeneration, a change in a service API is caught by the TypeScript compiler.
+**Status:** done on 2026-10-21: the skeleton, `auth` writing `openapi.json`, the generated types and the typed client of `auth`; checked by renaming a field of a response, regenerating, and reading the compiler errors.
 
 **E10-S2 [P1] Sign-up, login, logout.** Token storage and automatic access token refresh.
 Done when: access token expiry is invisible to the user.

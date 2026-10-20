@@ -33,6 +33,10 @@ mkdir -p .secrets
 }
 """
 
+[tasks.openapi]
+description = "Write openapi.json, the OpenAPI document the client is generated from (a test fails when it is out of date)"
+run = "uv run python tools/export_openapi.py"
+
 [tasks.migrate]
 description = "Apply the database migrations (the database of AUTH_DATABASE_URL must be running)"
 run = "uv run alembic upgrade head"

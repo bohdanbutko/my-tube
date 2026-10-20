@@ -24,12 +24,13 @@ The client (E10) is a single-page application that calls each service directly (
 - **Tailwind CSS and shadcn/ui from the start.** The components are copied into `src/components/ui/` and are our code (they may be edited); the files generated from OpenAPI never are.
 - **react-hook-form + zod** for forms. The client validates for convenience only, the rules stay in the services; their 422 answers are shown under the fields.
 - **The API client** is generated from the OpenAPI specs: `openapi-typescript` makes the types, `openapi-fetch` is the small client with middleware, where the `Authorization` header and the refresh on 401 live. The specs are exported by the services into files in the repository (checked in CI to be up to date), so the client is generated without a running stack, and a change of a service API shows in the diff and in the TypeScript compiler.
-- **Tests:** Vitest, Testing Library, and MSW (the network is replaced, not the code), Playwright for the end-to-end tests later (`tests/e2e/`): a cookie and CORS are behavior of a real browser.
+- **Tests:** Vitest, Testing Library, and MSW 3 (the network is replaced, not the code), Playwright for the end-to-end tests later (`tests/e2e/`): a cookie and CORS are behavior of a real browser.
 - The addresses of the services are variables of the build (`VITE_*`, `.env`). A runtime configuration for a container comes with the deployment of the client.
 
 ## Consequences
 
 - The client is checked, formatted, and built in a fraction of a second with these Rust tools; the price is a younger ecosystem (oxfmt is in beta) and fewer ready-made recipes than ESLint has.
+- `openapi-typescript` builds its files with the JavaScript API of TypeScript 5, which TypeScript 7 does not have (tried: it stops with an error, and neither `packageExtensions` nor `overrides` of pnpm change a peer dependency), so the generator is a project of its own in `frontend/web/tools/openapi/` with its own lock file. The types it writes are checked by `mise run check`.
 - `src/components/ui/` is excluded from the linter, as the code of shadcn/ui is not ours to polish.
 - The `cn` helper of shadcn/ui is the package `cn`, maintained by shadcn itself (checked before trusting a package of such a short name).
 - The origin of the dev server, `http://localhost:5173`, is what `auth` allows in `AUTH_CORS_ORIGINS`.

@@ -25,6 +25,7 @@ From `backend/auth` (mise activates the `.venv`):
 uv sync
 uv run uvicorn --factory auth.bootstrap:create_app --reload
 mise run test      # pytest (the integration tests start Postgres in a container, so Docker must run)
+mise run openapi   # write openapi.json (the client is generated from it; a test fails when it is stale)
 mise run keys      # create the local signing key in .secrets/ (git ignores it; stack:up does it too)
 mise run migrate   # apply the Alembic migrations to the database of AUTH_DATABASE_URL
 mise run check     # static checks CI runs: ruff check, ruff format --check, ty check, lint-imports (changes nothing)
@@ -37,7 +38,7 @@ Docker: the build fetches the common library from the private repository, so it 
 
 ## Configuration
 
-Environment variables with the `AUTH_` prefix, read once into `Settings` (`src/auth/settings.py`). Locally mise loads `.env` (git-ignored); `.env.example` lists every variable.
+Environment variables with the `AUTH_` prefix, read once into `Settings` (`src/auth/settings.py`). Locally mise loads `.env` (git-ignored); `.env.example` lists every variable. Put a JSON value in single quotes (`AUTH_CORS_ORIGINS='["http://localhost:5173"]'`): mise removes the double quotes inside an unquoted value, and the JSON breaks.
 
 | Variable                      | Meaning                                                                      | Default       |
 | ----------------------------- | ---------------------------------------------------------------------------- | ------------- |
