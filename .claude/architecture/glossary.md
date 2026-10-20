@@ -27,6 +27,8 @@ Names in code, events, and documentation must match this glossary. A new term is
 | Unit of work     | A port that groups the changes of one use case (repositories and events) into one transaction, committed once        |
 | Access token     | A short-lived JWT signed by `auth`; the services verify it with the public key from the JWKS                         |
 | Refresh token    | A long-lived opaque string; `auth` keeps only its hash; it is exchanged for a new access token and revoked on logout |
+| JWKS             | The public keys of `auth` at `/.well-known/jwks.json`, found by `kid`; a service caches them                         |
+| Principal        | Who a verified access token belongs to (the account id); what a service gets from the verification                   |
 
 ## Video statuses
 
