@@ -22,6 +22,17 @@ run = [
   "uv run lint-imports",
 ]
 
+[tasks.keys]
+description = "Create the ES256 signing key for local development in .secrets/ (an existing key is kept)"
+# 644: the service runs as another user inside the container and must read the mounted file. Local development only.
+run = """
+mkdir -p .secrets
+[ -f .secrets/jwt-private.pem ] || {
+  openssl ecparam -name prime256v1 -genkey -noout -out .secrets/jwt-private.pem
+  chmod 644 .secrets/jwt-private.pem
+}
+"""
+
 [tasks.migrate]
 description = "Apply the database migrations (the database of AUTH_DATABASE_URL must be running)"
 run = "uv run alembic upgrade head"

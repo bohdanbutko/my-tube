@@ -1,0 +1,32 @@
+info:
+  name: login
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{auth_url}}/login"
+  body:
+    type: json
+    data: '{"email": "{{user_email}}", "password": "{{user_password}}"}'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // The access token for the requests of the other services. The refresh token is a cookie that Bruno keeps itself.
+        if (res.status === 200) {
+          bru.setVar("access_token", res.body.access_token);
+        }
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

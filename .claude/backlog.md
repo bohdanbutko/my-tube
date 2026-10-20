@@ -97,6 +97,7 @@ Done when: after sign-up the event appears in `identity-events`.
 
 **E3-S2 [P1] Login.** Password check, issuing a short-lived access JWT with an asymmetric signature and a long-lived refresh token.
 Done when: a wrong password and an unknown email return the same response.
+**Status:** done on 2026-10-20: `POST /login` with an ES256 access token in the body and the refresh token in an httpOnly cookie (decision 0034). The JWKS endpoint (E3-S5) is next.
 
 **E3-S3 [P1] Access token refresh.** Exchanging the refresh token for a new access token.
 Done when: a revoked or expired refresh token is rejected.

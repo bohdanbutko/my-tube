@@ -72,6 +72,12 @@ jobs:
       - name: Validate Compose configuration
         run: docker compose -f backend/auth/compose.yml config --quiet
 
+      - name: Create the signing key
+        run: |
+          mkdir -p backend/auth/.secrets
+          openssl ecparam -name prime256v1 -genkey -noout -out backend/auth/.secrets/jwt-private.pem
+          chmod 644 backend/auth/.secrets/jwt-private.pem
+
       # The service's own compose file does not depend on the infrastructure, so the container can start alone.
       # This also builds the image.
       - name: Build and start the service

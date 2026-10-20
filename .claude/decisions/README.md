@@ -58,3 +58,4 @@ Short records of significant decisions: context, options, decision, consequences
 | [0031](0031-expand-contract-for-schema-changes.md) | Schema changes are made in expand/contract steps | accepted |
 | [0032](0032-kafka-client-and-avro.md) | Kafka client and Avro: confluent-kafka | accepted |
 | [0033](0033-observability-in-common.md) | Observability in common: explicit OpenTelemetry setup, structlog to stdout | accepted |
+| [0034](0034-auth-tokens.md) | Auth tokens: ES256 access JWT, opaque refresh token in an httpOnly cookie, the key from a file | accepted |

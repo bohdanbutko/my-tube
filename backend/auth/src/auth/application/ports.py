@@ -1,18 +1,37 @@
+from dataclasses import dataclass
 from typing import Protocol, Self
+from uuid import UUID
 
 from auth.domain.account import Account
 from auth.domain.email import Email
 from auth.domain.events import DomainEvent
+from auth.domain.refresh_token import RefreshToken
 
 
 class PasswordHasher(Protocol):
     async def hash(self, password: str) -> str: ...
+
+    async def verify(self, password_hash: str, password: str) -> bool: ...
+
+
+@dataclass(frozen=True)
+class AccessToken:
+    value: str
+    expires_in: int  # seconds
+
+
+class AccessTokens(Protocol):
+    def issue(self, account_id: UUID) -> AccessToken: ...
 
 
 class AccountRepository(Protocol):
     async def find_by_email(self, email: Email) -> Account | None: ...
 
     async def add(self, account: Account) -> None: ...
+
+
+class RefreshTokenRepository(Protocol):
+    async def add(self, token: RefreshToken) -> None: ...
 
 
 class Events(Protocol):
@@ -26,6 +45,9 @@ class UnitOfWork(Protocol):
 
     @property
     def accounts(self) -> AccountRepository: ...
+
+    @property
+    def refresh_tokens(self) -> RefreshTokenRepository: ...
 
     @property
     def events(self) -> Events: ...

@@ -6,6 +6,9 @@ set -euo pipefail
 # The token is a build secret (see the Dockerfiles); the GitHub CLI provides it when it is not set.
 export GITHUB_TOKEN="${GITHUB_TOKEN:-$(gh auth token)}"
 
+# The signing key of auth (a file secret, created once; an existing key is kept).
+(cd backend/auth && mise run keys)
+
 # Loki and Tempo exit at start when their bucket is missing, so the storage and its buckets come first.
 docker compose up -d --wait storage
 mise run storage-buckets

@@ -2,14 +2,17 @@
 
 import hashlib
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Self
 
+from auth.application.ports import AccessToken
 from auth.domain.account import Account
 from auth.domain.email import Email
 from auth.domain.events import DomainEvent
+from auth.domain.refresh_token import RefreshToken
 
 NOW = datetime(2026, 10, 16, 12, 0, 0, tzinfo=UTC)
+REFRESH_LIFETIME = timedelta(days=30)
 
 
 @dataclass
@@ -17,6 +20,7 @@ class InMemoryDatabase:
     """What is committed."""
 
     accounts: dict = field(default_factory=dict)
+    refresh_tokens: dict = field(default_factory=dict)
     events: list[DomainEvent] = field(default_factory=list)
 
 
@@ -33,6 +37,14 @@ class InMemoryAccountRepository:
         self.staged.append(account)
 
 
+class InMemoryRefreshTokens:
+    def __init__(self) -> None:
+        self.staged: list[RefreshToken] = []
+
+    async def add(self, token: RefreshToken) -> None:
+        self.staged.append(token)
+
+
 class InMemoryEvents:
     def __init__(self) -> None:
         self.staged: list[DomainEvent] = []
@@ -47,6 +59,7 @@ class InMemoryUnitOfWork:
     def __init__(self, database: InMemoryDatabase) -> None:
         self._database = database
         self.accounts = InMemoryAccountRepository(database)
+        self.refresh_tokens = InMemoryRefreshTokens()
         self.events = InMemoryEvents()
 
     async def __aenter__(self) -> Self:
@@ -57,9 +70,22 @@ class InMemoryUnitOfWork:
 
     async def commit(self) -> None:
         self._database.accounts.update({account.id: account for account in self.accounts.staged})
+        self._database.refresh_tokens.update({token.id: token for token in self.refresh_tokens.staged})
         self._database.events.extend(self.events.staged)
 
 
 class FakePasswordHasher:
+    def __init__(self) -> None:
+        self.verifications = 0
+
     async def hash(self, password: str) -> str:
         return "hash-" + hashlib.sha256(password.encode()).hexdigest()
+
+    async def verify(self, password_hash: str, password: str) -> bool:
+        self.verifications += 1
+        return password_hash == await self.hash(password)
+
+
+class FakeAccessTokens:
+    def issue(self, account_id) -> AccessToken:
+        return AccessToken(value=f"access-token-of-{account_id}", expires_in=900)

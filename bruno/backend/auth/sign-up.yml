@@ -8,8 +8,25 @@ http:
   url: "{{auth_url}}/accounts"
   body:
     type: json
-    data: '{"email": "ada@example.com", "password": "12Password21!"}'
+    data: '{"email": "{{user_email}}", "password": "{{user_password}}"}'
   auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // A new user on every send, so that sending the request again does not answer 409.
+        bru.setVar("user_email", `user-${Date.now()}@example.com`);
+    - type: after-response
+      code: |-
+        // The next requests (login, ...) use this user.
+        if (res.status === 201) {
+          bru.setVar("user_id", res.body.id);
+        }
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
 
 settings:
   encodeUrl: true

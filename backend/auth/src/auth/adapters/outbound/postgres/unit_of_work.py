@@ -4,7 +4,7 @@ from mytube_common.outbox import save_event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from auth.adapters.outbound.postgres.events import OutboxEvents, to_message
-from auth.adapters.outbound.postgres.repository import PostgresAccountRepository
+from auth.adapters.outbound.postgres.repository import PostgresAccountRepository, PostgresRefreshTokenRepository
 
 
 class PostgresUnitOfWork:
@@ -13,6 +13,7 @@ class PostgresUnitOfWork:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._session = sessions()
         self.accounts = PostgresAccountRepository(self._session)
+        self.refresh_tokens = PostgresRefreshTokenRepository(self._session)
         self.events = OutboxEvents()
 
     async def __aenter__(self) -> Self:

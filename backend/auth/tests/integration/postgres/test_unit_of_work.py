@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid7
 
 import pytest
@@ -7,12 +7,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from auth.adapters.outbound.argon2_hasher import Argon2PasswordHasher
-from auth.adapters.outbound.postgres.tables import accounts, outbox
+from auth.adapters.outbound.jwt_access_tokens import JwtAccessTokens
+from auth.adapters.outbound.postgres.tables import accounts, outbox, refresh_tokens
 from auth.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
+from auth.application.login import Login
 from auth.application.register_account import RegisterAccount
 from auth.domain.account import Account
 from auth.domain.email import Email
 from auth.domain.events import UserRegistered
+from auth.domain.refresh_token import hash_secret
 
 pytestmark = pytest.mark.integration
 
@@ -54,3 +57,22 @@ async def test_leaving_without_a_commit_saves_neither_the_account_nor_the_event(
 
     assert await rows(engine, accounts) == []
     assert await rows(engine, outbox) == []
+
+
+async def test_a_login_saves_the_hash_of_the_refresh_token(
+    engine: AsyncEngine, unit_of_work: Callable[[], PostgresUnitOfWork], private_key_pem: str
+):
+    hasher = Argon2PasswordHasher()
+    now = lambda: datetime.now(UTC)  # noqa: E731
+    account_id = await RegisterAccount(unit_of_work, hasher, now)("ada@example.com", "correct horse battery")
+    tokens = JwtAccessTokens(private_key_pem, "mytube-auth", timedelta(minutes=15), now)
+
+    login = Login(unit_of_work, hasher, tokens, now, timedelta(days=30))
+    result = await login("ada@example.com", "correct horse battery")
+
+    (token,) = await rows(engine, refresh_tokens)
+    assert token["account_id"] == account_id
+    assert token["token_hash"] == hash_secret(result.refresh_token)
+    assert result.refresh_token not in token["token_hash"]
+    assert token["revoked_at"] is None
+    assert token["expires_at"] - token["created_at"] == timedelta(days=30)

@@ -13,6 +13,9 @@ services:
       context: .
       secrets:
         - github_token
+    # The signing key is a file secret: `mise run keys` in this folder creates it for local development.
+    secrets:
+      - jwt_private_key
     env_file:
       - path: .env
         required: false
@@ -21,6 +24,9 @@ services:
       OTEL_SERVICE_NAME: auth
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       AUTH_DATABASE_URL: postgresql+psycopg://auth:${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env}@auth-db:5432/auth
+      AUTH_JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private_key
+      # The browser is on plain HTTP locally, where some browsers refuse a Secure cookie (0034).
+      AUTH_COOKIE_SECURE: "false"
     # The schema is made before the service starts (one-shot job below), not by the service itself.
     depends_on:
       auth-migrate:
@@ -101,3 +107,5 @@ volumes:
 secrets:
   github_token:
     environment: GITHUB_TOKEN
+  jwt_private_key:
+    file: ./.secrets/jwt-private.pem
