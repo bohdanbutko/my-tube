@@ -81,3 +81,11 @@ def test_preflight_from_other_origin_is_rejected():
 
     assert response.status_code == 400
     assert ALLOW_ORIGIN not in response.headers
+
+
+def test_credentials_are_allowed_for_the_allowed_origin_so_that_the_refresh_cookie_can_travel():
+    client = _make_client(["http://allowed.test"])
+
+    response = client.get("/health", headers={"Origin": "http://allowed.test"})
+
+    assert response.headers["access-control-allow-credentials"] == "true"

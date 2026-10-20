@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     jwt_issuer: str = "mytube-auth"
     access_token_lifetime: timedelta = timedelta(minutes=15)
     refresh_token_lifetime: timedelta = timedelta(days=30)
+    # Browsers refuse a Secure cookie over plain HTTP on some platforms; switch it off for local development only.
+    cookie_secure: bool = True
 
     model_config = SettingsConfigDict(env_prefix="AUTH_")
 

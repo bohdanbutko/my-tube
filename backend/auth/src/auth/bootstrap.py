@@ -10,10 +10,13 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from auth.adapters.inbound.http.accounts import create_accounts_router
 from auth.adapters.inbound.http.errors import register_error_handlers
 from auth.adapters.inbound.http.health import router as health_router
+from auth.adapters.inbound.http.login import create_login_router
 from auth.adapters.inbound.http.ready import create_ready_router
 from auth.adapters.outbound.argon2_hasher import Argon2PasswordHasher
+from auth.adapters.outbound.jwt_access_tokens import JwtAccessTokens
 from auth.adapters.outbound.postgres.readiness import database_is_up
 from auth.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
+from auth.application.login import Login
 from auth.application.register_account import RegisterAccount
 from auth.settings import Settings
 
@@ -26,7 +29,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Adapters and use cases (the only place that knows both)
     engine = create_async_engine(settings.database_url, connect_args={"connect_timeout": DATABASE_CONNECT_TIMEOUT})
     sessions = async_sessionmaker(engine, expire_on_commit=False)
-    register_account = RegisterAccount(lambda: PostgresUnitOfWork(sessions), Argon2PasswordHasher(), _now)
+    hasher = Argon2PasswordHasher()
+    access_tokens = JwtAccessTokens(
+        settings.jwt_private_key_file.read_text(), settings.jwt_issuer, settings.access_token_lifetime, _now
+    )
+    register_account = RegisterAccount(lambda: PostgresUnitOfWork(sessions), hasher, _now)
+    login = Login(lambda: PostgresUnitOfWork(sessions), hasher, access_tokens, _now, settings.refresh_token_lifetime)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
@@ -41,9 +49,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router)
     app.include_router(create_ready_router(lambda: database_is_up(engine)))
     app.include_router(create_accounts_router(register_account))
+    app.include_router(create_login_router(login, settings.cookie_secure, settings.refresh_token_lifetime))
 
     # Middlewares
-    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins)
+    # credentials: the refresh cookie travels with the requests of the client; the origins are listed, never '*'
+    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True)
 
     return app
 

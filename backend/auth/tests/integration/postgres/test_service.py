@@ -1,9 +1,13 @@
+from datetime import UTC, datetime, timedelta
+
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from auth.adapters.outbound.postgres.tables import accounts, outbox
+from auth.adapters.outbound.jwt_access_tokens import JwtAccessTokens
+from auth.adapters.outbound.postgres.tables import accounts, outbox, refresh_tokens
 from auth.bootstrap import create_app
 from auth.settings import Settings
 
@@ -43,3 +47,23 @@ def test_the_service_is_not_ready_when_its_database_is_down():
 
     assert response.status_code == 503
     assert response.json() == {"status": "unavailable"}
+
+
+async def test_logging_in_through_the_service_gives_a_token_that_another_service_can_verify(
+    database_url: str, engine: AsyncEngine, private_key_pem: str
+):
+    with TestClient(create_app(Settings(database_url=database_url)), base_url="https://testserver") as client:
+        signed_up = client.post("/accounts", json={"email": "ada@example.com", "password": PASSWORD})
+        logged_in = client.post("/login", json={"email": "Ada@Example.com", "password": PASSWORD})
+        wrong_password = client.post("/login", json={"email": "ada@example.com", "password": "wrong password here"})
+        unknown_email = client.post("/login", json={"email": "nobody@example.com", "password": PASSWORD})
+
+    assert logged_in.status_code == 200
+    # another service knows only the public key (it gets it from the JWKS)
+    public_key = jwt.PyJWK(JwtAccessTokens(private_key_pem, "x", timedelta(), lambda: datetime.now(UTC)).public_jwk).key
+    claims = jwt.decode(logged_in.json()["access_token"], public_key, algorithms=["ES256"], issuer="mytube-auth")
+    assert claims["sub"] == signed_up.json()["id"]
+    assert "refresh_token" in logged_in.cookies
+    assert await count(engine, refresh_tokens) == 1
+    assert (wrong_password.status_code, wrong_password.json()) == (unknown_email.status_code, unknown_email.json())
+    assert wrong_password.status_code == 401
