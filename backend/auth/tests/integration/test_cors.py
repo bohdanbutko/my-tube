@@ -89,3 +89,23 @@ def test_credentials_are_allowed_for_the_allowed_origin_so_that_the_refresh_cook
     response = client.get("/health", headers={"Origin": "http://allowed.test"})
 
     assert response.headers["access-control-allow-credentials"] == "true"
+
+
+def test_the_browser_may_post_json_with_credentials_from_the_allowed_origin():
+    client = _make_client(["http://allowed.test"])
+
+    # what a browser asks before it sends a POST with a JSON body and the cookie
+    response = client.options(
+        "/login",
+        headers={
+            "Origin": "http://allowed.test",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type,authorization",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://allowed.test"
+    assert response.headers["access-control-allow-credentials"] == "true"
+    assert "POST" in response.headers["access-control-allow-methods"]
+    assert "content-type" in response.headers["access-control-allow-headers"].lower()

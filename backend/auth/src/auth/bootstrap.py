@@ -13,11 +13,14 @@ from auth.adapters.inbound.http.health import router as health_router
 from auth.adapters.inbound.http.jwks import create_jwks_router
 from auth.adapters.inbound.http.login import create_login_router
 from auth.adapters.inbound.http.ready import create_ready_router
+from auth.adapters.inbound.http.session import create_session_router
 from auth.adapters.outbound.argon2_hasher import Argon2PasswordHasher
 from auth.adapters.outbound.jwt_access_tokens import JwtAccessTokens
 from auth.adapters.outbound.postgres.readiness import database_is_up
 from auth.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
 from auth.application.login import Login
+from auth.application.logout import Logout
+from auth.application.refresh_access_token import RefreshAccessToken
 from auth.application.register_account import RegisterAccount
 from auth.settings import Settings
 
@@ -36,6 +39,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     register_account = RegisterAccount(lambda: PostgresUnitOfWork(sessions), hasher, _now)
     login = Login(lambda: PostgresUnitOfWork(sessions), hasher, access_tokens, _now, settings.refresh_token_lifetime)
+    refresh_access_token = RefreshAccessToken(lambda: PostgresUnitOfWork(sessions), access_tokens, _now)
+    logout = Logout(lambda: PostgresUnitOfWork(sessions), _now)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
@@ -52,10 +57,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(create_accounts_router(register_account))
     app.include_router(create_jwks_router([access_tokens.public_jwk]))
     app.include_router(create_login_router(login, settings.cookie_secure, settings.refresh_token_lifetime))
+    app.include_router(create_session_router(refresh_access_token, logout, settings.cookie_secure))
 
     # Middlewares
     # credentials: the refresh cookie travels with the requests of the client; the origins are listed, never '*'
-    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST"],  # the default is GET only, and a browser's preflight for a POST would fail
+        allow_headers=["Content-Type", "Authorization"],
+    )
 
     return app
 

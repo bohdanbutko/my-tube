@@ -1,0 +1,89 @@
+import asyncio
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from in_memory import (
+    NOW,
+    REFRESH_LIFETIME,
+    FakeAccessTokens,
+    FakePasswordHasher,
+    InMemoryDatabase,
+    InMemoryUnitOfWork,
+)
+
+from auth.adapters.inbound.http.errors import register_error_handlers
+from auth.adapters.inbound.http.login import create_login_router
+from auth.adapters.inbound.http.session import create_session_router
+from auth.application.login import Login
+from auth.application.logout import Logout
+from auth.application.refresh_access_token import RefreshAccessToken
+from auth.application.register_account import RegisterAccount
+
+PASSWORD = "correct horse battery"
+
+
+@pytest.fixture
+def client() -> TestClient:
+    database, hasher, access_tokens = InMemoryDatabase(), FakePasswordHasher(), FakeAccessTokens()
+
+    def unit_of_work() -> InMemoryUnitOfWork:
+        return InMemoryUnitOfWork(database)
+
+    def now():
+        return NOW
+
+    login = Login(unit_of_work, hasher, access_tokens, now, REFRESH_LIFETIME)
+    app = FastAPI()
+    register_error_handlers(app)
+    app.include_router(create_login_router(login, True, REFRESH_LIFETIME))
+    refresh_access_token = RefreshAccessToken(unit_of_work, access_tokens, now)
+    app.include_router(create_session_router(refresh_access_token, Logout(unit_of_work, now), True))
+    asyncio.run(RegisterAccount(unit_of_work, hasher, now)("ada@example.com", PASSWORD))
+    return TestClient(app, base_url="https://testserver")
+
+
+def log_in(client: TestClient) -> None:
+    assert client.post("/login", json={"email": "ada@example.com", "password": PASSWORD}).status_code == 200
+
+
+def test_the_refresh_cookie_gives_a_new_access_token(client: TestClient):
+    log_in(client)
+
+    response = client.post("/refresh")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"access_token", "token_type", "expires_in"}
+    assert body["token_type"] == "Bearer"
+
+
+def test_a_refresh_without_the_cookie_or_with_a_token_nobody_issued_is_refused_and_the_cookie_is_dropped(
+    client: TestClient,
+):
+    without_cookie = client.post("/refresh")
+    client.cookies.set("refresh_token", "a-secret-nobody-was-given")
+    unknown = client.post("/refresh")
+
+    assert without_cookie.status_code == unknown.status_code == 401
+    assert without_cookie.json() == unknown.json() == {"detail": "Invalid refresh token"}
+    assert "max-age=0" in unknown.headers["set-cookie"].lower()  # the browser forgets the useless cookie
+
+
+def test_logging_out_clears_the_cookie_and_ends_the_refreshing(client: TestClient):
+    log_in(client)
+    refresh_cookie = client.cookies["refresh_token"]
+
+    logged_out = client.post("/logout")
+    client.cookies.set("refresh_token", refresh_cookie)  # a copy of the cookie that was stolen before the logout
+    after = client.post("/refresh")
+
+    assert logged_out.status_code == 204
+    cookie = logged_out.headers["set-cookie"].lower()
+    assert "max-age=0" in cookie
+    assert "httponly" in cookie
+    assert after.status_code == 401
+
+
+def test_logging_out_without_a_cookie_is_no_error(client: TestClient):
+    assert client.post("/logout").status_code == 204

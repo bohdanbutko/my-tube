@@ -33,6 +33,12 @@ class AccountRepository(Protocol):
 class RefreshTokenRepository(Protocol):
     async def add(self, token: RefreshToken) -> None: ...
 
+    async def find_by_hash(self, token_hash: str) -> RefreshToken | None: ...
+
+    async def update(self, token: RefreshToken) -> None:
+        """Saves the revocation of a token that exists (the only thing about a token that changes)."""
+        ...
+
 
 class Events(Protocol):
     """The events of the unit of work; they are saved together with its data (the outbox)."""
