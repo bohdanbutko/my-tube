@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from mytube_common.events import EventEnvelope
 from mytube_common.kafka import KafkaEventConsumer, load_schemas
-from mytube_common.outbox import publish_outbox_until
+from mytube_common.outbox import OutboxPublisherConfig, publish_outbox_until
 from mytube_common.testing.kafka import KafkaStack
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -42,11 +42,13 @@ async def test_after_sign_up_the_event_appears_in_identity_events(
     publisher = asyncio.create_task(
         publish_outbox_until(
             stop,
-            database_url=database_url,
-            bootstrap_servers=kafka_stack.bootstrap_servers,
-            registry_url=kafka_stack.registry_url,
-            schemas=schemas,
-            interval=0.1,
+            OutboxPublisherConfig(
+                database_url=database_url,
+                bootstrap_servers=kafka_stack.bootstrap_servers,
+                registry_url=kafka_stack.registry_url,
+                schemas=schemas,
+                interval=0.1,
+            ),
         )
     )
     consuming = asyncio.create_task(consumer.run(stop))
