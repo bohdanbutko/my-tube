@@ -28,7 +28,7 @@ describe("the sign-in page", () => {
 
     await user.clear(screen.getByLabelText("Email"));
     await user.type(screen.getByLabelText("Email"), "ada@example");
-    expect(screen.getByLabelText("Password")).not.toBeVisible(); // not an address yet
+    expect(screen.getByLabelText("Password").closest("[inert]")).not.toBeNull(); // not an address yet
     await user.type(screen.getByLabelText("Email"), ".co");
 
     await waitFor(() => expect(screen.getByLabelText("Password")).toBeVisible());
