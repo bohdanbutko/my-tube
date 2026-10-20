@@ -22,7 +22,7 @@ Goals, stack, and services: [`.claude/architecture/overview.md`](.claude/archite
 - `frontend/web/` — the web client (not started yet)
 - `libs/common/` — shared Python library
 - `infra/` — configuration of the shared infrastructure (Kafka topics, storage buckets, observability)
-- `tests/e2e/` — end-to-end tests across services (not started yet)
+- `tests/e2e/` — end-to-end tests across services (Playwright, against the running stack)
 - `bruno/` — API request collection
 - `.mise/tasks/` — the `mise run` tasks
 
@@ -106,6 +106,7 @@ To run a service on the host instead of in a container, see the `CLAUDE.md` of t
 ```sh
 mise run test              # the tests of every project
 mise run test auth         # the tests of one project
+mise run e2e               # the end-to-end tests (the stack must be running: mise run stack up)
 mise run check             # static checks CI runs: lint, format, types, the dependency rule (changes nothing)
 mise run check auth
 mise run format            # fixes what can be fixed: lint fixes and formatting (changes files)

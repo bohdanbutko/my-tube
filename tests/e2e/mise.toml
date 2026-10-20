@@ -1,0 +1,24 @@
+[tools]
+node = "24.21.0"
+pnpm = "12.14.0"
+
+# The tests go through the browser and the public API of the running stack (`mise run stack up` at the root); they are
+# a separate project and define `e2e`, not `test`, so a plain `mise run test` never needs the stack (0025).
+[tasks.install]
+description = "Install the dependencies exactly as the lock file says, and the browser Playwright drives"
+run = ["pnpm install --frozen-lockfile", "pnpm exec playwright install chromium"]
+
+[tasks.e2e]
+description = "Run the end-to-end tests against the running stack (starts the dev server of the web client itself)"
+depends = ["install"]
+run = "pnpm exec playwright test"
+
+[tasks.check]
+description = "Static checks, nothing is changed: format (oxfmt) and the TypeScript compiler"
+depends = ["install"]
+run = ["pnpm exec oxfmt --check .", "pnpm exec tsc"]
+
+[tasks.format]
+description = "Fix the formatting"
+depends = ["install"]
+run = "pnpm exec oxfmt ."

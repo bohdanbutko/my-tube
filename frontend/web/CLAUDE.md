@@ -4,7 +4,7 @@ The web client (epic E10): TypeScript + React on Vite. Principles are in `.claud
 
 ## Status
 
-The skeleton (Vite, React, TanStack Query, React Router, Tailwind, shadcn/ui, oxlint and oxfmt from Oxc, Vitest) and the typed client of `auth` generated from its OpenAPI file (E10-S1). The session (E10-S2, part 1): the access token in memory, the renewal of it, and the logic of signing up, logging in, and logging out. The screens (E10-S2, part 2): sign-in, sign-up, account, route guards. An end-to-end test (part 3) comes next.
+The skeleton (Vite, React, TanStack Query, React Router, Tailwind, shadcn/ui, oxlint and oxfmt from Oxc, Vitest) and the typed client of `auth` generated from its OpenAPI file (E10-S1). The session (E10-S2, part 1): the access token in memory, the renewal of it, and the logic of signing up, logging in, and logging out. The screens (E10-S2, part 2): sign-in, sign-up, account, route guards. The end-to-end test (part 3) lives in `tests/e2e/` (`mise run e2e` at the root, with the stack running).
 
 ## Run and test
 

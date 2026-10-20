@@ -1,0 +1,16 @@
+import { defineConfig } from "@playwright/test";
+
+const web = "http://localhost:5173"; // the origin that auth allows in AUTH_CORS_ORIGINS
+
+export default defineConfig({
+  testDir: "specs",
+  use: { baseURL: web, trace: "retain-on-failure" },
+  webServer: {
+    command: "mise run dev",
+    cwd: "../../frontend/web",
+    url: web,
+    reuseExistingServer: true, // a dev server that is already running is used as it is
+    // The address of auth in the stack (docker-compose publishes it on 8000); the environment wins over .env.
+    env: { VITE_AUTH_URL: "http://localhost:8000" },
+  },
+});
