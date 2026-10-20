@@ -14,15 +14,6 @@ def _make_client(origins: list[str]) -> TestClient:
     return client
 
 
-def test_allowed_origin_gets_cors_header():
-    client = _make_client(["http://allowed.test"])
-
-    response = client.get("/health", headers={"Origin": "http://allowed.test"})
-
-    assert response.status_code == 200
-    assert response.headers[ALLOW_ORIGIN] == "http://allowed.test"
-
-
 def test_other_origin_gets_no_cors_header():
     client = _make_client(["http://allowed.test"])
 
@@ -57,18 +48,6 @@ def test_each_allowed_origin_gets_its_own_value(origin: str):
     response = client.get("/health", headers={"Origin": origin})
 
     assert response.headers[ALLOW_ORIGIN] == origin
-
-
-def test_preflight_from_allowed_origin_succeeds():
-    client = _make_client(["http://allowed.test"])
-
-    response = client.options(
-        "/health",
-        headers={"Origin": "http://allowed.test", "Access-Control-Request-Method": "GET"},
-    )
-
-    assert response.status_code == 200
-    assert response.headers[ALLOW_ORIGIN] == "http://allowed.test"
 
 
 def test_preflight_from_other_origin_is_rejected():

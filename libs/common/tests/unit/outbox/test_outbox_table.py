@@ -8,17 +8,13 @@ def make() -> Table:
     return outbox_table(MetaData())
 
 
-def test_the_table_is_called_outbox_and_is_added_to_the_given_metadata():
+def test_the_table_is_called_outbox_is_added_to_the_given_metadata_and_has_the_expected_columns():
     metadata = MetaData()
-
     table = outbox_table(metadata)
+    columns = table.c
 
     assert table.name == "outbox"
     assert metadata.tables["outbox"] is table
-
-
-def test_the_table_has_the_expected_columns():
-    columns = make().c
 
     assert list(columns.keys()) == [
         "seq",
