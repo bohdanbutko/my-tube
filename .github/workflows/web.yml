@@ -2,10 +2,10 @@ name: web
 
 on:
   pull_request:
-    paths: ["frontend/web/**", ".github/workflows/web.yml"]
+    paths: ["frontend/web/**", "backend/*/openapi.json", ".github/workflows/web.yml"]
   push:
     branches: [main]
-    paths: ["frontend/web/**", ".github/workflows/web.yml"]
+    paths: ["frontend/web/**", "backend/*/openapi.json", ".github/workflows/web.yml"]
 
 permissions:
   contents: read

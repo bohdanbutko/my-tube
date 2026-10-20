@@ -4,7 +4,7 @@ The web client (epic E10): TypeScript + React on Vite. Principles are in `.claud
 
 ## Status
 
-The skeleton: Vite, React, TanStack Query, React Router, Tailwind, shadcn/ui, the tests, and the tooling (oxlint and oxfmt, both from Oxc). The typed API client (E10-S1) and the sign-up, login, and logout (E10-S2) come next.
+The skeleton (Vite, React, TanStack Query, React Router, Tailwind, shadcn/ui, oxlint and oxfmt from Oxc, Vitest) and the typed client of `auth` generated from its OpenAPI file (E10-S1). The sign-up, login, and logout screens with the token handling (E10-S2) come next.
 
 ## Run and test
 
@@ -16,6 +16,7 @@ mise run dev             # http://localhost:5173
 mise run test            # vitest
 mise run check           # oxlint (with types), oxfmt --check, tsc: what CI runs, changes nothing
 mise run format          # oxlint --fix and oxfmt
+mise run generate        # the API types from backend/*/openapi.json into src/api/
 mise run build           # type-check and build into dist/
 ```
 
@@ -28,6 +29,18 @@ Variables of the build, read once in `src/config.ts` (a missing one stops the st
 | Variable        | Meaning                       |
 | --------------- | ----------------------------- |
 | `VITE_AUTH_URL` | Address of the `auth` service |
+
+## The API client
+
+- Every service writes its OpenAPI document to `backend/<service>/openapi.json` (`mise run openapi` in the service; a test of the service fails when the file is out of date). `mise run generate` turns it into `src/api/<service>/schema.d.ts`, and `src/api/<service>/client.ts` is the only code that knows the address and the types of that service (`openapi-fetch`).
+- **Never edit `schema.d.ts`.** After a change of an API: `mise run openapi` in the service, then `mise run generate` here, then the TypeScript compiler lists every place that must follow. `mise run check` fails when the generated types are out of date, and the workflow runs when an `openapi.json` changes.
+- The generator is a project of its own, `tools/openapi/` (its own `package.json` and lock file): `openapi-typescript` needs the JavaScript API of TypeScript 5, which TypeScript 7, the compiler of the client, does not have. Move it back to the client when the generator supports TypeScript 7.
+- The clients keep cookies only for auth (`credentials: "include"`, decision 0034); a later client of another service sends the `Authorization` header and no cookie.
+
+## Tests
+
+- Vitest with Testing Library; the network is faked with MSW (`tests/mocks/server.ts`), and a request nobody described fails the test. The fake network starts at the top of `tests/setup.ts`, not in `beforeAll`: `openapi-fetch` keeps the `fetch` it finds when the client is created. MSW 3 renamed the option to `onUnhandledFrame`.
+- The answers of a fake service are typed with the generated types, so they cannot drift from the real API. A fake network rebuilds the request, so a test of what the client sends hands it its own `fetch` (`createAuthClient(fetch)`).
 
 ## Local specifics
 

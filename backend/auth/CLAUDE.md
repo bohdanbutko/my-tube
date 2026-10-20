@@ -25,6 +25,7 @@ From `backend/auth` (mise activates the `.venv`):
 uv sync
 uv run uvicorn --factory auth.bootstrap:create_app --reload
 mise run test      # pytest (the integration tests start Postgres in a container, so Docker must run)
+mise run openapi   # write openapi.json (the client is generated from it; a test fails when it is stale)
 mise run keys      # create the local signing key in .secrets/ (git ignores it; stack:up does it too)
 mise run migrate   # apply the Alembic migrations to the database of AUTH_DATABASE_URL
 mise run check     # static checks CI runs: ruff check, ruff format --check, ty check, lint-imports (changes nothing)
