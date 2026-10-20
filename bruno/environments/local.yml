@@ -45,3 +45,9 @@ variables:
   - name: notification_url
     value: http://localhost:8005
     description: ""
+  - name: user_email
+    value: ada@example.com
+    description: The test user. The sign-up request replaces it with a new address on every send.
+  - secret: true
+    name: user_password
+    description: The password of the test user (8 to 128 characters). Enter it yourself, it is not stored in the repository.
