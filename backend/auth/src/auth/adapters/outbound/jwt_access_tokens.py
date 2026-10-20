@@ -1,0 +1,45 @@
+import base64
+import hashlib
+import json
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+import jwt
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from jwt.algorithms import ECAlgorithm
+
+from auth.application.ports import AccessToken
+
+ALGORITHM = "ES256"
+
+
+class JwtAccessTokens:
+    """Access tokens signed with ES256 (0034). The public key, with its `kid`, is what the JWKS publishes."""
+
+    def __init__(self, private_key_pem: str, issuer: str, lifetime: timedelta, now: Callable[[], datetime]):
+        private_key = serialization.load_pem_private_key(private_key_pem.encode(), password=None)
+        if not isinstance(private_key, ec.EllipticCurvePrivateKey):
+            raise ValueError("the signing key must be an elliptic curve (P-256) key")
+        self._private_key = private_key
+        self._issuer = issuer
+        self._lifetime = lifetime
+        self._now = now
+        jwk: dict[str, Any] = ECAlgorithm.to_jwk(private_key.public_key(), as_dict=True)
+        # RFC 7638: the key id is the SHA-256 of the required members in alphabetical order, without spaces
+        canonical = json.dumps({member: jwk[member] for member in ("crv", "kty", "x", "y")}, separators=(",", ":"))
+        kid = base64.urlsafe_b64encode(hashlib.sha256(canonical.encode()).digest()).rstrip(b"=").decode()
+        self.public_jwk: dict[str, Any] = {**jwk, "kid": kid, "alg": ALGORITHM, "use": "sig"}
+
+    def issue(self, account_id: UUID) -> AccessToken:
+        issued_at = self._now()
+        claims = {
+            "sub": str(account_id),
+            "iss": self._issuer,
+            "iat": int(issued_at.timestamp()),
+            "exp": int((issued_at + self._lifetime).timestamp()),
+        }
+        token = jwt.encode(claims, self._private_key, algorithm=ALGORITHM, headers={"kid": self.public_jwk["kid"]})
+        return AccessToken(value=token, expires_in=int(self._lifetime.total_seconds()))

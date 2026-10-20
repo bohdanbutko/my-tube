@@ -3,10 +3,11 @@ from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth.adapters.outbound.postgres.tables import EMAIL_UNIQUE, accounts
+from auth.adapters.outbound.postgres.tables import EMAIL_UNIQUE, accounts, refresh_tokens
 from auth.application.errors import EmailAlreadyRegistered
 from auth.domain.account import Account
 from auth.domain.email import Email
+from auth.domain.refresh_token import RefreshToken
 
 
 class PostgresAccountRepository:
@@ -35,3 +36,20 @@ class PostgresAccountRepository:
             if isinstance(error.orig, UniqueViolation) and error.orig.diag.constraint_name == EMAIL_UNIQUE:
                 raise EmailAlreadyRegistered from error
             raise
+
+
+class PostgresRefreshTokenRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, token: RefreshToken) -> None:
+        await self._session.execute(
+            insert(refresh_tokens).values(
+                id=token.id,
+                account_id=token.account_id,
+                token_hash=token.token_hash,
+                created_at=token.created_at,
+                expires_at=token.expires_at,
+                revoked_at=token.revoked_at,
+            )
+        )

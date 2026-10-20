@@ -12,6 +12,7 @@ dependencies = [
     "mytube-common",
     "psycopg[binary]>=3.3.6",
     "pydantic-settings>=2.15.0",
+    "pyjwt[crypto]>=2.15.1",
     "sqlalchemy[asyncio]>=2.1.4",
     "uvicorn>=0.54.0",
 ]
