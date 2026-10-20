@@ -3,10 +3,10 @@ import { useEffect } from "react";
 import { createBrowserRouter, RouterProvider } from "react-router";
 
 import { startSession } from "@/features/auth/session";
-import { HomePage } from "@/features/home/HomePage";
 import { queryClient } from "@/lib/query-client";
+import { routes } from "@/routes";
 
-const router = createBrowserRouter([{ path: "/", element: <HomePage /> }]);
+const router = createBrowserRouter(routes);
 
 export default function App() {
   useEffect(() => {
