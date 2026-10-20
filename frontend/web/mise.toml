@@ -31,7 +31,12 @@ run = "pnpm exec vitest run"
 [tasks.check]
 description = "Static checks CI runs, nothing is changed: lint with types, format (oxfmt), the generated API types being current, and the TypeScript compiler"
 depends = ["install"]
-run = ["pnpm exec oxlint --type-aware", "pnpm exec oxfmt --check .", "pnpm exec tsc -b"]
+run = [
+  "pnpm exec oxlint --type-aware",
+  "pnpm exec oxfmt --check .",
+  "tools/generate.sh --check",
+  "pnpm exec tsc -b",
+]
 
 [tasks.format]
 description = "Fix what can be fixed: lint fixes and formatting"
