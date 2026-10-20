@@ -142,7 +142,7 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.16" },
     { name = "argon2-cffi", specifier = ">=25.1.0" },
     { name = "fastapi", specifier = ">=0.142.2" },
-    { name = "mytube-common", git = "ssh://git@github.com/bohdanbutko/my-tube.git?subdirectory=libs%2Fcommon&tag=common-v0.4.0" },
+    { name = "mytube-common", git = "ssh://git@github.com/bohdanbutko/my-tube.git?subdirectory=libs%2Fcommon&tag=common-v0.5.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.6" },
     { name = "pydantic-settings", specifier = ">=2.15.0" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1" },
@@ -155,7 +155,7 @@ dev = [
     { name = "httpx2", specifier = ">=2.13.1" },
     { name = "import-linter", specifier = ">=2.15" },
     { name = "joserfc", specifier = ">=1.7.5" },
-    { name = "mytube-common", extras = ["testing"], git = "ssh://git@github.com/bohdanbutko/my-tube.git?subdirectory=libs%2Fcommon&tag=common-v0.4.0" },
+    { name = "mytube-common", extras = ["testing"], git = "ssh://git@github.com/bohdanbutko/my-tube.git?subdirectory=libs%2Fcommon&tag=common-v0.5.0" },
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-asyncio", specifier = ">=1.4.0" },
     { name = "ruff", specifier = ">=0.16.10" },
@@ -716,8 +716,8 @@ wheels = [
 
 [[package]]
 name = "mytube-common"
-version = "0.4.0"
-source = { git = "ssh://git@github.com/bohdanbutko/my-tube.git?subdirectory=libs%2Fcommon&tag=common-v0.4.0#075fabb653fa1109365108b79ee5ceebeeccb4a2" }
+version = "0.5.0"
+source = { git = "ssh://git@github.com/bohdanbutko/my-tube.git?subdirectory=libs%2Fcommon&tag=common-v0.5.0#6d268f74e58bab338f19818194b9e6b088a4d9a1" }
 dependencies = [
     { name = "confluent-kafka", extra = ["avro", "schemaregistry"] },
     { name = "opentelemetry-exporter-otlp-proto-http" },
