@@ -9,17 +9,14 @@ variables:
   - name: storage_console_url
     value: http://localhost:9001
     description: ""
-  - name: storage_bucket
-    value: videos-raw
+  - name: schema_registry_url
+    value: http://localhost:8081
     description: ""
   - secret: true
     name: storage_access_key
     description: ""
   - secret: true
     name: storage_secret_key
-    description: ""
-  - name: schema_registry_url
-    value: http://localhost:8081
     description: ""
   - name: kafka_rest_url
     value: http://localhost:8082
@@ -44,6 +41,9 @@ variables:
     description: ""
   - name: notification_url
     value: http://localhost:8005
+    description: ""
+  - name: storage_bucket
+    value: videos-raw
     description: ""
   - name: user_email
     value: ada@example.com
