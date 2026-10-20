@@ -24,18 +24,11 @@ depends = ["install"]
 run = "pnpm exec vitest run"
 
 [tasks.check]
-description = "Static checks CI runs, nothing is changed: lint with types, format, and the TypeScript compiler"
+description = "Static checks CI runs, nothing is changed: lint with types, format (oxfmt), and the TypeScript compiler"
 depends = ["install"]
-run = [
-  "pnpm exec oxlint --type-aware",
-  "pnpm exec prettier --check .",
-  "pnpm exec tsc -b",
-]
+run = ["pnpm exec oxlint --type-aware", "pnpm exec oxfmt --check .", "pnpm exec tsc -b"]
 
 [tasks.format]
 description = "Fix what can be fixed: lint fixes and formatting"
 depends = ["install"]
-run = [
-  "pnpm exec oxlint --type-aware --fix",
-  "pnpm exec prettier --write .",
-]
+run = ["pnpm exec oxlint --type-aware --fix", "pnpm exec oxfmt ."]

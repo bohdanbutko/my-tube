@@ -4,7 +4,7 @@ The web client (epic E10): TypeScript + React on Vite. Principles are in `.claud
 
 ## Status
 
-The skeleton: Vite, React, TanStack Query, React Router, Tailwind, shadcn/ui, the tests, and the tooling. The typed API client (E10-S1) and the sign-up, login, and logout (E10-S2) come next.
+The skeleton: Vite, React, TanStack Query, React Router, Tailwind, shadcn/ui, the tests, and the tooling (oxlint and oxfmt, both from Oxc). The typed API client (E10-S1) and the sign-up, login, and logout (E10-S2) come next.
 
 ## Run and test
 
@@ -14,8 +14,8 @@ From `frontend/web` (mise installs Node and pnpm; the tasks install the dependen
 cp .env.example .env     # the addresses of the services
 mise run dev             # http://localhost:5173
 mise run test            # vitest
-mise run check           # oxlint (with types), prettier --check, tsc: what CI runs, changes nothing
-mise run format          # oxlint --fix and prettier --write
+mise run check           # oxlint (with types), oxfmt --check, tsc: what CI runs, changes nothing
+mise run format          # oxlint --fix and oxfmt
 mise run build           # type-check and build into dist/
 ```
 
@@ -34,5 +34,5 @@ Variables of the build, read once in `src/config.ts` (a missing one stops the st
 - `src/` holds the code, `tests/` the tests; features live in `src/features/<name>/`.
 - `src/components/ui/` is shadcn/ui: **our code, it may be edited** (add more with `pnpm dlx shadcn@latest add <component>`). The files generated from OpenAPI are the opposite: never edited by hand.
 - The alias `@/` points to `src/` (set in `tsconfig.json`, `tsconfig.app.json`, and `vite.config.ts`).
-- Several oxlint rules are off by default and turned on in `.oxlintrc.json`; add a rule there when a mistake is not caught.
+- The width of a line is 100 (`.oxfmtrc.json`). Several oxlint rules are off by default and turned on in `.oxlintrc.json`; add a rule there when a mistake is not caught.
 - The tests bring their own addresses (`test.env` in `vite.config.ts`) and do not read `.env`.

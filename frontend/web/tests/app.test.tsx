@@ -7,8 +7,6 @@ describe("App", () => {
   it("shows the name of the application", () => {
     render(<App />);
 
-    expect(
-      screen.getByRole("heading", { name: /my-tube/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /my-tube/i })).toBeInTheDocument();
   });
 });
