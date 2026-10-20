@@ -63,7 +63,7 @@ Tool versions are defined in [`mise.toml`](mise.toml).
    cp .env.example .env
    ```
 
-2. Start the whole stack (storage and its buckets, the services, the Kafka topics):
+2. Start the whole stack (storage and its buckets, the signing key of `auth`, the services, the Kafka topics and event schemas):
 
    ```sh
    mise run stack:up

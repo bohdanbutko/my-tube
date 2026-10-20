@@ -4,7 +4,7 @@ Identity service: sign-up, login, refresh/logout, JWT issuing, JWKS, and later e
 
 ## Status
 
-Skeleton only: `/health`, `/ready`, `Settings`, CORS, and observability (`setup_observability` from the common library: traces of the requests and JSON logs with `trace_id`). The domain and application of sign-up (`RegisterAccount`), the Postgres and Argon2 adapters, and the Alembic migrations are in place; `POST /accounts` signs up (201 with the id, 409 for a taken email, 422 for invalid input without echoing the password), and `/ready` checks the database. A sign-up writes `UserRegistered` to the outbox in the same transaction; the container `auth-outbox-publisher` (`python -m auth.outbox_publisher`) publishes it to `identity-events` with the Avro schema in `schemas/identity-events/`.
+Skeleton only: `/health`, `/ready`, `Settings`, CORS, and observability (`setup_observability` from the common library: traces of the requests and JSON logs with `trace_id`). The domain and application of sign-up (`RegisterAccount`), the Postgres and Argon2 adapters, and the Alembic migrations are in place; `POST /accounts` signs up (201 with the id, 409 for a taken email, 422 for invalid input without echoing the password), and `/ready` checks the database. `POST /login` checks the password (an unknown email costs the same work as a wrong password, and every wrong pair gets the same 401) and returns the access token (ES256 JWT) in the body and the refresh token in an httpOnly `SameSite=Strict` cookie (decision 0034). A sign-up writes `UserRegistered` to the outbox in the same transaction; the container `auth-outbox-publisher` (`python -m auth.outbox_publisher`) publishes it to `identity-events` with the Avro schema in `schemas/identity-events/`.
 
 ## Run and test
 
@@ -14,6 +14,7 @@ From `backend/auth` (mise activates the `.venv`):
 uv sync
 uv run uvicorn --factory auth.bootstrap:create_app --reload
 mise run test      # pytest (the integration tests start Postgres in a container, so Docker must run)
+mise run keys      # create the local signing key in .secrets/ (git ignores it; stack:up does it too)
 mise run migrate   # apply the Alembic migrations to the database of AUTH_DATABASE_URL
 mise run check     # static checks CI runs: ruff check, ruff format --check, ty check, lint-imports (changes nothing)
 mise run format    # ruff check --fix and ruff format (changes files)
@@ -31,6 +32,11 @@ Environment variables with the `AUTH_` prefix, read once into `Settings` (`src/a
 | ------------------- | ---------------------------------- | ------- |
 | `AUTH_CORS_ORIGINS` | Allowed browser origins, JSON list | `[]`    |
 | `AUTH_DATABASE_URL` | SQLAlchemy URL of the service's Postgres, driver psycopg | required |
+| `AUTH_JWT_PRIVATE_KEY_FILE` | PEM file with the ES256 (P-256) signing key; in Compose a file secret | required |
+| `AUTH_JWT_ISSUER` | `iss` of the access tokens | `mytube-auth` |
+| `AUTH_ACCESS_TOKEN_LIFETIME` | Access token lifetime (seconds or ISO 8601) | 15 minutes |
+| `AUTH_REFRESH_TOKEN_LIFETIME` | Refresh token and cookie lifetime | 30 days |
+| `AUTH_COOKIE_SECURE` | `Secure` flag of the refresh cookie; `false` only for plain-HTTP development | `true` |
 
 OpenTelemetry is configured by the standard variables, read by the SDK and not by `Settings`: `OTEL_SERVICE_NAME` (`auth`) and `OTEL_EXPORTER_OTLP_ENDPOINT` (the collector: `http://localhost:4318` when run on the host, `http://otel-collector:4318` in Compose, set in `compose.yml`). The tests set `OTEL_SDK_DISABLED=true`.
 
