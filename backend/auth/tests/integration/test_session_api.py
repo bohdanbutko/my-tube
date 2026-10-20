@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from in_memory import (
     NOW,
+    PASSWORD,
     REFRESH_LIFETIME,
     FakeAccessTokens,
     FakePasswordHasher,
@@ -19,8 +20,6 @@ from auth.application.login import Login
 from auth.application.logout import Logout
 from auth.application.refresh_access_token import RefreshAccessToken
 from auth.application.register_account import RegisterAccount
-
-PASSWORD = "correct horse battery"
 
 
 @pytest.fixture

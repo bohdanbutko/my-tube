@@ -1,12 +1,10 @@
 import pytest
-from in_memory import NOW, REFRESH_LIFETIME, FakePasswordHasher, InMemoryDatabase
+from in_memory import NOW, PASSWORD, REFRESH_LIFETIME, FakePasswordHasher, InMemoryDatabase
 
 from auth.application.errors import InvalidCredentials
 from auth.application.login import Login
 from auth.application.register_account import RegisterAccount
 from auth.domain.refresh_token import hash_secret
-
-PASSWORD = "correct horse battery"
 
 
 @pytest.fixture(autouse=True)

@@ -1,15 +1,13 @@
 from datetime import timedelta
 
 import pytest
-from in_memory import NOW, REFRESH_LIFETIME, FakeAccessTokens, InMemoryDatabase, InMemoryUnitOfWork
+from in_memory import NOW, PASSWORD, REFRESH_LIFETIME, FakeAccessTokens, InMemoryDatabase, InMemoryUnitOfWork
 
 from auth.application.errors import InvalidRefreshToken
 from auth.application.login import Login, LoginResult
 from auth.application.logout import Logout
 from auth.application.refresh_access_token import RefreshAccessToken
 from auth.application.register_account import RegisterAccount
-
-PASSWORD = "correct horse battery"
 
 
 @pytest.fixture

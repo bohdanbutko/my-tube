@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, SecretStr
 
 from auth.adapters.inbound.http.cookies import set_refresh_cookie
+from auth.adapters.inbound.http.responses import AccessTokenResponse
 from auth.application.errors import InvalidCredentials
 from auth.application.login import Login
 
@@ -11,12 +12,6 @@ from auth.application.login import Login
 class LoginRequest(BaseModel):
     email: str
     password: SecretStr  # never shown in an error response or a log
-
-
-class AccessTokenResponse(BaseModel):
-    access_token: str
-    token_type: str = "Bearer"
-    expires_in: int  # seconds
 
 
 def create_login_router(login: Login, cookie_secure: bool, refresh_lifetime: timedelta) -> APIRouter:

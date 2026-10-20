@@ -1,13 +1,11 @@
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from in_memory import NOW, FakePasswordHasher, InMemoryDatabase, InMemoryUnitOfWork
+from in_memory import NOW, PASSWORD, FakePasswordHasher, InMemoryDatabase, InMemoryUnitOfWork
 
 from auth.adapters.inbound.http.accounts import create_accounts_router
 from auth.adapters.inbound.http.errors import register_error_handlers
 from auth.application.register_account import RegisterAccount
-
-PASSWORD = "correct horse battery"
 
 
 @pytest.fixture

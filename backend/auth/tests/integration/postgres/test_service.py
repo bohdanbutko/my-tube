@@ -2,10 +2,11 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
+from db_helpers import rows
 from fastapi.testclient import TestClient
+from in_memory import PASSWORD
 from joserfc import jwt as joserfc_jwt
 from joserfc.jwk import KeySet
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from auth.adapters.outbound.jwt_access_tokens import JwtAccessTokens
@@ -15,18 +16,6 @@ from auth.settings import Settings
 
 pytestmark = pytest.mark.integration
 
-PASSWORD = "correct horse battery"
-
-
-async def rows(engine: AsyncEngine, table) -> list:
-    async with engine.connect() as connection:
-        return list((await connection.execute(select(table))).mappings())
-
-
-async def count(engine: AsyncEngine, table) -> int:
-    async with engine.connect() as connection:
-        return (await connection.execute(select(func.count()).select_from(table))).scalar_one()
-
 
 async def test_signing_up_through_the_service_saves_the_account_and_the_event(database_url: str, engine: AsyncEngine):
     with TestClient(create_app(Settings(database_url=database_url))) as client:
@@ -35,8 +24,8 @@ async def test_signing_up_through_the_service_saves_the_account_and_the_event(da
 
     assert created.status_code == 201
     assert again.status_code == 409
-    assert await count(engine, accounts) == 1
-    assert await count(engine, outbox) == 1
+    assert len(await rows(engine, accounts)) == 1
+    assert len(await rows(engine, outbox)) == 1
 
 
 def test_the_service_is_ready_when_its_database_answers(database_url: str):
@@ -71,7 +60,7 @@ async def test_logging_in_through_the_service_gives_a_token_that_another_service
     claims = jwt.decode(logged_in.json()["access_token"], public_key, algorithms=["ES256"], issuer="mytube-auth")
     assert claims["sub"] == signed_up.json()["id"]
     assert "refresh_token" in logged_in.cookies
-    assert await count(engine, refresh_tokens) == 1
+    assert len(await rows(engine, refresh_tokens)) == 1
     assert (wrong_password.status_code, wrong_password.json()) == (unknown_email.status_code, unknown_email.json())
     assert wrong_password.status_code == 401
 

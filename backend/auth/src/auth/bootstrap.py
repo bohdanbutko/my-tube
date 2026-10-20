@@ -33,14 +33,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Adapters and use cases (the only place that knows both)
     engine = create_async_engine(settings.database_url, connect_args={"connect_timeout": DATABASE_CONNECT_TIMEOUT})
     sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+    def unit_of_work() -> PostgresUnitOfWork:
+        return PostgresUnitOfWork(sessions)
+
     hasher = Argon2PasswordHasher()
     access_tokens = JwtAccessTokens(
         settings.jwt_private_key_file.read_text(), settings.jwt_issuer, settings.access_token_lifetime, _now
     )
-    register_account = RegisterAccount(lambda: PostgresUnitOfWork(sessions), hasher, _now)
-    login = Login(lambda: PostgresUnitOfWork(sessions), hasher, access_tokens, _now, settings.refresh_token_lifetime)
-    refresh_access_token = RefreshAccessToken(lambda: PostgresUnitOfWork(sessions), access_tokens, _now)
-    logout = Logout(lambda: PostgresUnitOfWork(sessions), _now)
+    register_account = RegisterAccount(unit_of_work, hasher, _now)
+    login = Login(unit_of_work, hasher, access_tokens, _now, settings.refresh_token_lifetime)
+    refresh_access_token = RefreshAccessToken(unit_of_work, access_tokens, _now)
+    logout = Logout(unit_of_work, _now)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
