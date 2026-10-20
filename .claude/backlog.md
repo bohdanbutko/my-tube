@@ -101,9 +101,11 @@ Done when: a wrong password and an unknown email return the same response.
 
 **E3-S3 [P1] Access token refresh.** Exchanging the refresh token for a new access token.
 Done when: a revoked or expired refresh token is rejected.
+**Status:** done on 2026-10-21: `POST /refresh`.
 
 **E3-S4 [P1] Logout.** Revoking the refresh token.
 Done when: after logout the refresh token no longer works.
+**Status:** done on 2026-10-21: `POST /logout`.
 
 **E3-S5 [P1] JWKS endpoint.** Publishing public keys so other services can verify JWTs.
 Done when: a token issued by `auth` is verified by a third-party library using the JWKS keys.
