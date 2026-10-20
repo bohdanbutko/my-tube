@@ -1,0 +1,29 @@
+info:
+  name: refresh
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{auth_url}}/refresh"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // A new access token; the refresh token is the cookie that login set and Bruno keeps.
+        if (res.status === 200) {
+          bru.setVar("access_token", res.body.access_token);
+        }
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

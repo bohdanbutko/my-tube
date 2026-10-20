@@ -3,10 +3,9 @@ from datetime import timedelta
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, SecretStr
 
+from auth.adapters.inbound.http.cookies import set_refresh_cookie
 from auth.application.errors import InvalidCredentials
 from auth.application.login import Login
-
-REFRESH_COOKIE = "refresh_token"
 
 
 class LoginRequest(BaseModel):
@@ -18,18 +17,6 @@ class AccessTokenResponse(BaseModel):
     access_token: str
     token_type: str = "Bearer"
     expires_in: int  # seconds
-
-
-def set_refresh_cookie(response: Response, secret: str, lifetime: timedelta, secure: bool) -> None:
-    """The refresh token goes to the browser as a cookie that scripts cannot read (0034)."""
-    response.set_cookie(
-        REFRESH_COOKIE,
-        secret,
-        max_age=int(lifetime.total_seconds()),
-        httponly=True,
-        secure=secure,
-        samesite="strict",
-    )
 
 
 def create_login_router(login: Login, cookie_secure: bool, refresh_lifetime: timedelta) -> APIRouter:

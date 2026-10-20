@@ -1,5 +1,5 @@
 from psycopg.errors import UniqueViolation
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -52,4 +52,21 @@ class PostgresRefreshTokenRepository:
                 expires_at=token.expires_at,
                 revoked_at=token.revoked_at,
             )
+        )
+
+    async def find_by_hash(self, token_hash: str) -> RefreshToken | None:
+        row = (
+            (await self._session.execute(select(refresh_tokens).where(refresh_tokens.c.token_hash == token_hash)))
+            .mappings()
+            .first()
+        )
+        if row is None:
+            return None
+        return RefreshToken(
+            row["id"], row["account_id"], row["token_hash"], row["created_at"], row["expires_at"], row["revoked_at"]
+        )
+
+    async def update(self, token: RefreshToken) -> None:
+        await self._session.execute(
+            update(refresh_tokens).where(refresh_tokens.c.id == token.id).values(revoked_at=token.revoked_at)
         )

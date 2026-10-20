@@ -23,3 +23,13 @@ def test_every_secret_is_new_and_hard_to_guess():
 
     assert first != second
     assert len(first) >= 43  # 32 random bytes in url-safe base64
+
+
+def test_a_token_is_usable_until_the_moment_it_expires_and_not_after_it_is_revoked():
+    token, _ = RefreshToken.issue(uuid7(), NOW, timedelta(days=30))
+    expiry = NOW + timedelta(days=30)
+
+    assert token.is_usable(expiry - timedelta(seconds=1))
+    assert not token.is_usable(expiry)  # the moment of expiry is already too late
+    assert not token.revoke(NOW).is_usable(NOW)
+    assert token.revoke(NOW).revoked_at == NOW

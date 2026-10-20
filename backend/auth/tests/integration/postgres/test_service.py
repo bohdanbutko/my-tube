@@ -18,6 +18,11 @@ pytestmark = pytest.mark.integration
 PASSWORD = "correct horse battery"
 
 
+async def rows(engine: AsyncEngine, table) -> list:
+    async with engine.connect() as connection:
+        return list((await connection.execute(select(table))).mappings())
+
+
 async def count(engine: AsyncEngine, table) -> int:
     async with engine.connect() as connection:
         return (await connection.execute(select(func.count()).select_from(table))).scalar_one()
@@ -84,3 +89,21 @@ async def test_a_token_of_auth_is_verified_by_another_library_with_the_keys_of_t
     assert decoded.claims["sub"] == signed_up.json()["id"]
     assert decoded.claims["iss"] == "mytube-auth"
     assert decoded.header["kid"] == jwks["keys"][0]["kid"]
+
+
+async def test_refreshing_and_logging_out_through_the_service(database_url: str, engine: AsyncEngine):
+    with TestClient(create_app(Settings(database_url=database_url)), base_url="https://testserver") as client:
+        client.post("/accounts", json={"email": "ada@example.com", "password": PASSWORD})
+        client.post("/login", json={"email": "ada@example.com", "password": PASSWORD})
+        refresh_cookie = client.cookies["refresh_token"]
+        refreshed = client.post("/refresh")
+        logged_out = client.post("/logout")
+        client.cookies.set("refresh_token", refresh_cookie)
+        after_logout = client.post("/refresh")
+
+    assert refreshed.status_code == 200
+    assert refreshed.json()["access_token"]
+    assert logged_out.status_code == 204
+    assert after_logout.status_code == 401
+    (token,) = await rows(engine, refresh_tokens)
+    assert token["revoked_at"] is not None

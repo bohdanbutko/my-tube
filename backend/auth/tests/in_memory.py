@@ -38,11 +38,19 @@ class InMemoryAccountRepository:
 
 
 class InMemoryRefreshTokens:
-    def __init__(self) -> None:
-        self.staged: list[RefreshToken] = []
+    def __init__(self, database: InMemoryDatabase) -> None:
+        self._database = database
+        self.staged: dict = {}  # the new and the changed tokens, by id
 
     async def add(self, token: RefreshToken) -> None:
-        self.staged.append(token)
+        self.staged[token.id] = token
+
+    async def find_by_hash(self, token_hash: str) -> RefreshToken | None:
+        known = {**self._database.refresh_tokens, **self.staged}
+        return next((token for token in known.values() if token.token_hash == token_hash), None)
+
+    async def update(self, token: RefreshToken) -> None:
+        self.staged[token.id] = token
 
 
 class InMemoryEvents:
@@ -59,7 +67,7 @@ class InMemoryUnitOfWork:
     def __init__(self, database: InMemoryDatabase) -> None:
         self._database = database
         self.accounts = InMemoryAccountRepository(database)
-        self.refresh_tokens = InMemoryRefreshTokens()
+        self.refresh_tokens = InMemoryRefreshTokens(database)
         self.events = InMemoryEvents()
 
     async def __aenter__(self) -> Self:
@@ -70,7 +78,7 @@ class InMemoryUnitOfWork:
 
     async def commit(self) -> None:
         self._database.accounts.update({account.id: account for account in self.accounts.staged})
-        self._database.refresh_tokens.update({token.id: token for token in self.refresh_tokens.staged})
+        self._database.refresh_tokens.update(self.refresh_tokens.staged)
         self._database.events.extend(self.events.staged)
 
 

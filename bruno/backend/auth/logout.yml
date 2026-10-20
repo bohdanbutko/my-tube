@@ -1,0 +1,22 @@
+info:
+  name: logout
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{auth_url}}/logout"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
