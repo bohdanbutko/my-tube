@@ -1,13 +1,11 @@
 import pytest
-from in_memory import NOW, FakePasswordHasher, InMemoryDatabase
+from in_memory import NOW, PASSWORD, FakePasswordHasher, InMemoryDatabase
 
 from auth.application.errors import EmailAlreadyRegistered
 from auth.application.register_account import RegisterAccount
 from auth.domain.email import Email
 from auth.domain.errors import InvalidEmail, InvalidPassword
 from auth.domain.events import UserRegistered
-
-PASSWORD = "correct horse battery"
 
 
 async def test_the_account_is_stored_with_a_normalized_email_and_a_hashed_password(

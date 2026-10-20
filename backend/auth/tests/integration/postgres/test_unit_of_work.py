@@ -3,7 +3,8 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid7
 
 import pytest
-from sqlalchemy import select
+from db_helpers import rows
+from in_memory import PASSWORD
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from auth.adapters.outbound.argon2_hasher import Argon2PasswordHasher
@@ -20,17 +21,12 @@ from auth.domain.refresh_token import hash_secret
 pytestmark = pytest.mark.integration
 
 
-async def rows(engine: AsyncEngine, table) -> list:
-    async with engine.connect() as connection:
-        return list((await connection.execute(select(table))).mappings())
-
-
 async def test_registration_saves_the_account_and_the_event_in_one_commit(
     engine: AsyncEngine, unit_of_work: Callable[[], PostgresUnitOfWork]
 ):
     register_account = RegisterAccount(unit_of_work, Argon2PasswordHasher(), lambda: datetime.now(UTC))
 
-    account_id = await register_account("Ada@Example.com", "correct horse battery")
+    account_id = await register_account("Ada@Example.com", PASSWORD)
 
     (account,) = await rows(engine, accounts)
     assert (account["id"], account["email"]) == (account_id, "ada@example.com")
@@ -64,11 +60,11 @@ async def test_a_login_saves_the_hash_of_the_refresh_token(
 ):
     hasher = Argon2PasswordHasher()
     now = lambda: datetime.now(UTC)  # noqa: E731
-    account_id = await RegisterAccount(unit_of_work, hasher, now)("ada@example.com", "correct horse battery")
+    account_id = await RegisterAccount(unit_of_work, hasher, now)("ada@example.com", PASSWORD)
     tokens = JwtAccessTokens(private_key_pem, "mytube-auth", timedelta(minutes=15), now)
 
     login = Login(unit_of_work, hasher, tokens, now, timedelta(days=30))
-    result = await login("ada@example.com", "correct horse battery")
+    result = await login("ada@example.com", PASSWORD)
 
     (token,) = await rows(engine, refresh_tokens)
     assert token["account_id"] == account_id

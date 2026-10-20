@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from in_memory import (
     NOW,
+    PASSWORD,
     REFRESH_LIFETIME,
     FakeAccessTokens,
     FakePasswordHasher,
@@ -16,8 +17,6 @@ from auth.adapters.inbound.http.errors import register_error_handlers
 from auth.adapters.inbound.http.login import create_login_router
 from auth.application.login import Login
 from auth.application.register_account import RegisterAccount
-
-PASSWORD = "correct horse battery"
 
 
 def make_client(cookie_secure: bool = True) -> TestClient:

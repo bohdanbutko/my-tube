@@ -22,7 +22,7 @@ class JwtAccessTokens:
     def __init__(self, private_key_pem: str, issuer: str, lifetime: timedelta, now: Callable[[], datetime]):
         private_key = serialization.load_pem_private_key(private_key_pem.encode(), password=None)
         if not isinstance(private_key, ec.EllipticCurvePrivateKey):
-            raise ValueError("the signing key must be an elliptic curve (P-256) key")
+            raise TypeError("the signing key must be an elliptic curve (P-256) key")
         self._private_key = private_key
         self._issuer = issuer
         self._lifetime = lifetime
