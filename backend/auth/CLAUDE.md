@@ -4,7 +4,18 @@ Identity service: sign-up, login, refresh/logout, JWT issuing, JWKS, and later e
 
 ## Status
 
-Skeleton only: `/health`, `/ready`, `Settings`, CORS, and observability (`setup_observability` from the common library: traces of the requests and JSON logs with `trace_id`). The domain and application of sign-up (`RegisterAccount`), the Postgres and Argon2 adapters, and the Alembic migrations are in place; `POST /accounts` signs up (201 with the id, 409 for a taken email, 422 for invalid input without echoing the password), and `/ready` checks the database. `POST /login` checks the password (an unknown email costs the same work as a wrong password, and every wrong pair gets the same 401) and returns the access token (ES256 JWT) in the body and the refresh token in an httpOnly `SameSite=Strict` cookie (decision 0034). `POST /refresh` (the refresh cookie gives a new access token; 401 and the cookie dropped if the token is unknown, expired, or revoked) and `POST /logout` (revokes the token, drops the cookie, 204 whether or not there was a token) complete the session. `GET /.well-known/jwks.json` publishes the public key (a JWKS, with the `kid` of the tokens, cacheable for 5 minutes) for every service that verifies a token. A sign-up writes `UserRegistered` to the outbox in the same transaction; the container `auth-outbox-publisher` (`python -m auth.outbox_publisher`) publishes it to `identity-events` with the Avro schema in `schemas/identity-events/`.
+Done: sign-up, login, token refresh, logout, and the JWKS (epic E3-S1…S5). Not yet: the email and password change and the password reset (E3-S6…S8).
+
+| Endpoint                     | What it does                                                                                                                                          |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /accounts`             | Sign-up. 201 with the id, 409 for a taken email, 422 for invalid input (the password is never echoed)                                                 |
+| `POST /login`                | Checks the password. Access token (ES256 JWT) in the body, refresh token in an httpOnly `SameSite=Strict` cookie (0034). One 401 for every wrong pair |
+| `POST /refresh`              | The refresh cookie gives a new access token; 401 and the cookie dropped if the token is unknown, expired, or revoked                                  |
+| `POST /logout`               | Revokes the refresh token and drops the cookie; 204 whether or not there was a token                                                                  |
+| `GET /.well-known/jwks.json` | The public key (a JWKS with the `kid` of the tokens), cacheable for 5 minutes, for the services that verify tokens                                    |
+| `GET /health`, `GET /ready`  | Liveness; readiness (answers 503 while the database is down)                                                                                          |
+
+A sign-up writes `UserRegistered` to the outbox in the same transaction. The container `auth-outbox-publisher` (`python -m auth.outbox_publisher`) publishes it to `identity-events` with the Avro schema in `schemas/identity-events/`. Decisions: 0020, 0029, 0030, 0032, 0034.
 
 ## Run and test
 
@@ -28,15 +39,15 @@ Docker: the build fetches the common library from the private repository, so it 
 
 Environment variables with the `AUTH_` prefix, read once into `Settings` (`src/auth/settings.py`). Locally mise loads `.env` (git-ignored); `.env.example` lists every variable.
 
-| Variable            | Meaning                            | Default |
-| ------------------- | ---------------------------------- | ------- |
-| `AUTH_CORS_ORIGINS` | Allowed browser origins, JSON list | `[]`    |
-| `AUTH_DATABASE_URL` | SQLAlchemy URL of the service's Postgres, driver psycopg | required |
-| `AUTH_JWT_PRIVATE_KEY_FILE` | PEM file with the ES256 (P-256) signing key; in Compose a file secret | required |
-| `AUTH_JWT_ISSUER` | `iss` of the access tokens | `mytube-auth` |
-| `AUTH_ACCESS_TOKEN_LIFETIME` | Access token lifetime (seconds or ISO 8601) | 15 minutes |
-| `AUTH_REFRESH_TOKEN_LIFETIME` | Refresh token and cookie lifetime | 30 days |
-| `AUTH_COOKIE_SECURE` | `Secure` flag of the refresh cookie; `false` only for plain-HTTP development | `true` |
+| Variable                      | Meaning                                                                      | Default       |
+| ----------------------------- | ---------------------------------------------------------------------------- | ------------- |
+| `AUTH_CORS_ORIGINS`           | Allowed browser origins, JSON list                                           | `[]`          |
+| `AUTH_DATABASE_URL`           | SQLAlchemy URL of the service's Postgres, driver psycopg                     | required      |
+| `AUTH_JWT_PRIVATE_KEY_FILE`   | PEM file with the ES256 (P-256) signing key; in Compose a file secret        | required      |
+| `AUTH_JWT_ISSUER`             | `iss` of the access tokens                                                   | `mytube-auth` |
+| `AUTH_ACCESS_TOKEN_LIFETIME`  | Access token lifetime (seconds or ISO 8601)                                  | 15 minutes    |
+| `AUTH_REFRESH_TOKEN_LIFETIME` | Refresh token and cookie lifetime                                            | 30 days       |
+| `AUTH_COOKIE_SECURE`          | `Secure` flag of the refresh cookie; `false` only for plain-HTTP development | `true`        |
 
 OpenTelemetry is configured by the standard variables, read by the SDK and not by `Settings`: `OTEL_SERVICE_NAME` (`auth`) and `OTEL_EXPORTER_OTLP_ENDPOINT` (the collector: `http://localhost:4318` when run on the host, `http://otel-collector:4318` in Compose, set in `compose.yml`). The tests set `OTEL_SDK_DISABLED=true`.
 
@@ -53,4 +64,4 @@ Publishes through the outbox: `identity-events` (`UserRegistered` now, `UserEmai
 - `tests/architecture/` checks that the dependency rule really fails: it copies the project, adds a module that breaks the rule, and expects `lint-imports` to fail.
 - The service uses the common library `mytube-common`, pinned to a tag in `pyproject.toml` (`[tool.uv.sources]`). To move to a new version change the tag, then run `uv lock --upgrade-package mytube-common`.
 - The Python version is pinned in three places: `mise.toml`, `Dockerfile`, and `requires-python` in `pyproject.toml`. Change them together.
-- Copying this service as a template: rename the package, `env_prefix`, `root_package` and layers in the import-linter contracts, then run `uv lock`. The `test`, `check`, and `format` tasks in `mise.toml` are copied with it: they are how the root tasks find the project. Also copy `.github/workflows/auth.yml` for the new service (paths, folder, image name) and add its CI badge to the root `README.md`.
+- `auth` has grown past the skeleton (database, signing key, outbox publisher), so it is no longer the template for a new service: copy `user` (still the skeleton) and take the database, migrations, and outbox parts from here when the new service needs them. Rename the package, `env_prefix`, `root_package` and layers in the import-linter contracts, then run `uv lock`. The `test`, `check`, and `format` tasks in `mise.toml` are copied with it: they are how the root tasks find the project. Also copy `.github/workflows/auth.yml` for the new service (paths, folder, image name) and add its CI badge to the root `README.md`.

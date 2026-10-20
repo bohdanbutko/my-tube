@@ -8,7 +8,7 @@ Only infrastructure code — stable and free of business logic:
 
 - the event envelope (id, type, timestamp);
 - pytest plugins with real infrastructure for the integration tests (`mytube_common.testing`, the extra `testing`);
-- the transactional outbox mechanism (the table definition and the relay; each service migrates its own database, 0029);
+- the transactional outbox mechanism (the table definition and the publisher process; each service migrates its own database, 0029);
 - publishing and consuming events with Avro serialization via Schema Registry;
 - OpenTelemetry and structured logging setup (with `trace_id` on every line);
 - trace context propagation through Kafka and RabbitMQ message headers;

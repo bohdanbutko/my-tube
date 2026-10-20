@@ -3,7 +3,7 @@
 Epics, stories, and the phase plan. Architecture and decisions live in `architecture/` and `decisions/`; scenarios live in `flows/`.
 
 - Epics are grouped by service and by cross-cutting concern.
-- Each story is tagged with its phase: **[P1]**…**[P6]**.
+- Each story is tagged with its phase: **[P1]**…**[P7]**.
 - Story format: what to build and the acceptance criterion.
 - Domain logic is written with TDD; every story has tests at its level of the pyramid.
 
@@ -15,6 +15,7 @@ Epics, stories, and the phase plan. Architecture and decisions live in `architec
 4. **P4. Events and reliability:** notifications, processing status in the client, DLQs, end-to-end tracing, metrics.
 5. **P5. Polish:** profiles, avatars, email and password change, password reset.
 6. **P6. Kubernetes:** moving the finished application into a local cluster.
+7. **P7. Hardening:** the gaps and risks found on the way, closed once every story above is done.
 
 ## Stories by phase
 
@@ -26,6 +27,7 @@ Epics, stories, and the phase plan. Architecture and decisions live in `architec
 | P4. Events and reliability | E2-S8…S9, E5-S5, E6-S4, E7-S4, E8-S1…S4, E10-S6…S7, E11 |
 | P5. Polish                 | E3-S6…S8, E6-S5, E8-S5…S6, E9, E10-S8…S9                |
 | P6. Kubernetes             | E12                                                     |
+| P7. Hardening              | E14                                                     |
 
 ---
 
@@ -290,3 +292,28 @@ Done when: several workers process the queue in parallel, and stopping a pod doe
 **E13-S1 Kafka share groups instead of RabbitMQ.** Replacing the job queue outbound adapter in `video_processing`, once the Python client leaves Preview.
 
 **E13-S2 Anonymous viewing.** Streaming and the feed without login.
+
+## E14. Hardening (after everything above)
+
+Gaps and risks found while building `auth` (E3). They are deliberately left to the end: none of them blocks the product, and the work above comes first.
+
+**E14-S1 [P7] Audience of the access token.** An `aud` claim in the access tokens, checked by the services that verify them (E2-S6), so that a token is meant for the services of this application only.
+Done when: a token with another audience is rejected.
+
+**E14-S2 [P7] Personal data in `identity-events`.** The email is in `UserRegistered`, and the topic keeps its messages without a limit, which conflicts with deleting a user's data. Decide and implement: events without the email (the consumers ask `auth`), or compaction with tombstones, or another way.
+Done when: a deleted user's email is no longer readable from the topic.
+
+**E14-S3 [P7] Limits on login, sign-up, and refresh.** A limit on the attempts per address and per account (and a pause or lockout after repeated failures).
+Done when: many failed logins in a row are answered with a refusal that does not depend on the password.
+
+**E14-S4 [P7] Health and backlog of the outbox publisher.** A liveness signal for the `<service>-outbox-publisher` process and the metric "size of the unpublished outbox" (promised in `architecture/observability.md`); an alert when it grows.
+Done when: a stuck publisher is visible in Grafana.
+
+**E14-S5 [P7] Password check outside the transaction.** `Login` keeps a database connection while Argon2 verifies the password.
+Done when: the connection is released before the slow check and the tests still pass.
+
+**E14-S6 [P7] Rotation of the refresh token.** A new refresh token on every refresh, the old one revoked, and a reuse of a revoked token treated as theft (all the tokens of the account revoked).
+Done when: reusing an old refresh token revokes the whole session.
+
+**E14-S7 [P7] Compatibility of changed schemas checked in CI.** A fresh registry in CI knows no earlier versions, so the schemas of `main` are registered first, then those of the pull request; an incompatible change fails the build.
+Done when: a pull request that breaks a schema fails CI.
