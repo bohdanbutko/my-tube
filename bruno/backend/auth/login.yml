@@ -1,0 +1,19 @@
+info:
+  name: login
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{auth_url}}/login"
+  body:
+    type: json
+    data: '{"email": "ada@example.com", "password": "12Password21!"}'
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
