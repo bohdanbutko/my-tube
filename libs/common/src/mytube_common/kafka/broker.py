@@ -22,6 +22,16 @@ class UnknownEventType(Exception):
     """The service has no schema for this event type."""
 
 
+def settle_delivery(future: asyncio.Future[None], error: object) -> None:
+    """Answer the waiting publisher; Kafka may answer after the publisher gave up (it was cancelled on shutdown)."""
+    if future.done():
+        return
+    if error:
+        future.set_exception(KafkaException(error))
+    else:
+        future.set_result(None)
+
+
 class KafkaEventBroker:
     """Publishes an event to Kafka: the attributes as `ce_*` headers, the key as the key, the payload as Avro."""
 
@@ -39,10 +49,7 @@ class KafkaEventBroker:
         delivered = loop.create_future()
 
         def on_delivery(error, _message) -> None:  # runs in the thread of librdkafka
-            if error:
-                loop.call_soon_threadsafe(delivered.set_exception, KafkaException(error))
-            else:
-                loop.call_soon_threadsafe(delivered.set_result, None)
+            loop.call_soon_threadsafe(settle_delivery, delivered, error)
 
         self._producer.produce(
             topic,
