@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from auth.adapters.inbound.http.accounts import create_accounts_router
 from auth.adapters.inbound.http.errors import register_error_handlers
 from auth.adapters.inbound.http.health import router as health_router
+from auth.adapters.inbound.http.jwks import create_jwks_router
 from auth.adapters.inbound.http.login import create_login_router
 from auth.adapters.inbound.http.ready import create_ready_router
 from auth.adapters.outbound.argon2_hasher import Argon2PasswordHasher
@@ -49,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router)
     app.include_router(create_ready_router(lambda: database_is_up(engine)))
     app.include_router(create_accounts_router(register_account))
+    app.include_router(create_jwks_router([access_tokens.public_jwk]))
     app.include_router(create_login_router(login, settings.cookie_secure, settings.refresh_token_lifetime))
 
     # Middlewares

@@ -129,6 +129,7 @@ dependencies = [
 dev = [
     { name = "httpx2" },
     { name = "import-linter" },
+    { name = "joserfc" },
     { name = "mytube-common", extra = ["testing"] },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -153,6 +154,7 @@ requires-dist = [
 dev = [
     { name = "httpx2", specifier = ">=2.13.1" },
     { name = "import-linter", specifier = ">=2.15" },
+    { name = "joserfc", specifier = ">=1.7.5" },
     { name = "mytube-common", extras = ["testing"], git = "ssh://git@github.com/bohdanbutko/my-tube.git?subdirectory=libs%2Fcommon&tag=common-v0.4.0" },
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-asyncio", specifier = ">=1.4.0" },

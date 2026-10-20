@@ -30,6 +30,7 @@ build-backend = "uv_build"
 dev = [
     "httpx2>=2.13.1",
     "import-linter>=2.15",
+    "joserfc>=1.7.5",
     "mytube-common[testing]",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
