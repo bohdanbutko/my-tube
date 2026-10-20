@@ -5,10 +5,10 @@ import { useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate } from "react-router";
 import { z } from "zod";
 
-import { ArrowButton } from "./ArrowButton";
 import { AuthLayout } from "./AuthLayout";
 import { FloatingField } from "./FloatingField";
 import { signUp } from "./session";
+import { SubmitButton } from "./SubmitButton";
 
 const schema = z.object({
   email: z.email("Enter a valid email address."),
@@ -80,9 +80,7 @@ export function SignUpPage() {
             {failure}
           </p>
         )}
-        <div className="flex justify-end">
-          <ArrowButton aria-label="Create account" busy={formState.isSubmitting} />
-        </div>
+        <SubmitButton busy={formState.isSubmitting}>Create account</SubmitButton>
       </form>
       <p className="mt-8 text-center text-sm text-muted-foreground">
         Already have an account?{" "}

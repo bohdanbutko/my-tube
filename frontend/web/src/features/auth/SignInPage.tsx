@@ -1,14 +1,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useRef, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate } from "react-router";
 import { z } from "zod";
 
-import { ArrowButton } from "./ArrowButton";
 import { AuthLayout } from "./AuthLayout";
 import { FloatingField } from "./FloatingField";
 import { logIn } from "./session";
+import { SubmitButton } from "./SubmitButton";
 
 const schema = z.object({
   email: z.email("Enter a valid email address."),
@@ -18,27 +18,27 @@ type Values = z.infer<typeof schema>;
 
 const unavailable = "Something went wrong. Try again in a moment.";
 
-/** Two steps, as on apple.com: the email first, the password appears under it when the email looks right. */
+/** Two steps, as on apple.com: the email first, the password slides in under it once the email looks right. */
 export function SignInPage() {
   const navigate = useNavigate();
-  const [step, setStep] = useState<"email" | "password">("email");
   const [failure, setFailure] = useState<string>();
   const passwordInput = useRef<HTMLInputElement | null>(null);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { email: "", password: "" },
   });
-  const { register, handleSubmit, trigger, setValue, formState } = form;
+  const { register, handleSubmit, trigger, setValue, getValues, control, formState } = form;
+  // the password appears as soon as what the user typed looks like an email
+  const open = schema.shape.email.safeParse(useWatch({ control, name: "email" })).success;
   const passwordField = register("password");
 
-  useEffect(() => {
-    if (step === "password") passwordInput.current?.focus();
-  }, [step]);
-
   async function submit() {
-    if (step === "email") {
-      // no request here: an answer about the email alone would tell which accounts exist
-      if (await trigger("email")) setStep("password");
+    if (!open) {
+      await trigger("email"); // shows what is wrong with the email; no request, see above
+      return;
+    }
+    if (!getValues("password")) {
+      passwordInput.current?.focus(); // Enter in the email field moves on to the password
       return;
     }
     await handleSubmit(async ({ email, password }) => {
@@ -51,7 +51,6 @@ export function SignInPage() {
     })();
   }
 
-  const open = step === "password";
   return (
     <AuthLayout title="Sign in">
       <form
@@ -89,9 +88,7 @@ export function SignInPage() {
             {failure}
           </p>
         )}
-        <div className="flex justify-end">
-          <ArrowButton aria-label={open ? "Sign in" : "Continue"} busy={formState.isSubmitting} />
-        </div>
+        <SubmitButton busy={formState.isSubmitting}>{open ? "Sign in" : "Continue"}</SubmitButton>
       </form>
       <p className="mt-8 text-center text-sm text-muted-foreground">
         New here?{" "}

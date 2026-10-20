@@ -27,10 +27,13 @@ describe("the sign-in page", () => {
     expect(screen.getByLabelText("Password")).not.toBeVisible();
 
     await user.clear(screen.getByLabelText("Email"));
-    await user.type(screen.getByLabelText("Email"), "ada@example.com");
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.type(screen.getByLabelText("Email"), "ada@example");
+    expect(screen.getByLabelText("Password")).not.toBeVisible(); // not an address yet
+    await user.type(screen.getByLabelText("Email"), ".co");
 
     await waitFor(() => expect(screen.getByLabelText("Password")).toBeVisible());
+    expect(screen.getByLabelText("Email")).toHaveFocus(); // the user is still typing the email
+    await user.keyboard("{Enter}");
     expect(screen.getByLabelText("Password")).toHaveFocus();
     expect(asked).toBe(0); // an answer about the email alone would tell which accounts exist
   });
@@ -40,7 +43,7 @@ describe("the sign-in page", () => {
     const { user, router } = renderApp("/login");
 
     await user.type(screen.getByLabelText("Email"), "ada@example.com");
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(screen.getByLabelText("Password")).toBeVisible());
     await user.type(screen.getByLabelText("Password"), "correct horse battery{Enter}");
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
@@ -57,7 +60,7 @@ describe("the sign-in page", () => {
     const { user } = renderApp("/login");
 
     await user.type(screen.getByLabelText("Email"), "ada@example.com");
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(screen.getByLabelText("Password")).toBeVisible());
     await user.type(screen.getByLabelText("Password"), "wrong password here{Enter}");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Invalid email or password.");
@@ -71,7 +74,7 @@ describe("the sign-in page", () => {
     const { user } = renderApp("/login");
 
     await user.type(screen.getByLabelText("Email"), "ada@example.com");
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(screen.getByLabelText("Password")).toBeVisible());
     await user.type(screen.getByLabelText("Password"), "correct horse battery{Enter}");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
