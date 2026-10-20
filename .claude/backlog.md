@@ -33,7 +33,7 @@ Epics, stories, and the phase plan. Architecture and decisions live in `architec
 
 ## E1. Development platform
 
-**Status:** done on 2026-10-14. `common` and its workflow come with E2-S1; the Avro compatibility check in CI comes with the first schemas.
+**Status:** done on 2026-10-14. `common` and its workflow come with E2-S1; the check of changed Avro schemas against `main` in CI is E14-S7.
 
 **E1-S1 [P1] Monorepo skeleton.** Folder structure from `architecture/overview.md`, a root `mise.toml` with Python, uv, Node, and Rust, a README with setup instructions.
 Done when: on a clean machine, `mise install` installs every tool at the right version.
@@ -63,17 +63,19 @@ Done when: a PR with a failing test cannot be merged, and a change in one servic
 
 **E2-S1 [P1] Package and versioning.** A Python package in `libs/common`, releases via `common-vX.Y.Z` git tags, consumed by services as a uv git dependency pinned to a tag and subdirectory.
 Done when: a service built from the template installs a specific version of `common`, and a new tag does not affect it until it is explicitly upgraded.
+**Status:** done on 2026-10-14: `libs/common`, the release workflow, and the services pinned to a tag.
 
 **E2-S2 [P1] Event envelope.** Id, type, creation time, and payload.
 Done when: the envelope is built and parsed the same way in every service.
-**Status:** code done in `libs/common` (`mytube_common.events`); not released until a service uses it (E2-S3).
+**Status:** done on 2026-10-15: `mytube_common.events`, used by `auth` since `common-v0.2.0`.
 
 **E2-S3 [P1] Transactional outbox.** An outbox table, the event written in the same transaction as the data, a separate process publishing to Kafka.
 Done when: an integration test shows the event is delivered after the service crashes between commit and publish.
+**Status:** done on 2026-10-15: `mytube_common.outbox` (the table, `save_event`, `OutboxPublisher`, and the publisher process); used by `auth`.
 
 **E2-S4 [P1] Publishing and consuming via Schema Registry.** A producer and consumer with Avro serialization and `TopicRecordNameStrategy`, skipping unneeded event types.
 Done when: several event types in one topic are published and consumed correctly.
-**Status:** code done in `libs/common` (`mytube_common.kafka`); not released until a service uses it (E3).
+**Status:** done on 2026-10-15: `mytube_common.kafka`, used by `auth`.
 
 **E2-S5 [P1] Basic observability.** OpenTelemetry setup, HTTP traces, structured logs to stdout with `trace_id` and `span_id`.
 Done when: a request to a service appears in Grafana as a trace, and its logs can be found by `trace_id`.
@@ -95,7 +97,7 @@ Done when: publishing and handling an event appear in a single trace.
 
 **E3-S1 [P1] Sign-up.** Email and password, uniqueness check, hashing (argon2 or bcrypt), `UserRegistered` event through the outbox.
 Done when: after sign-up the event appears in `identity-events`.
-**Status:** done on 2026-10-16: sign-up over HTTP, the account and the event in one transaction, the Avro schema, and the `auth-outbox-publisher` container.
+**Status:** done on 2026-10-15: sign-up over HTTP, the account and the event in one transaction, the Avro schema, and the `auth-outbox-publisher` container.
 
 **E3-S2 [P1] Login.** Password check, issuing a short-lived access JWT with an asymmetric signature and a long-lived refresh token.
 Done when: a wrong password and an unknown email return the same response.
@@ -103,11 +105,11 @@ Done when: a wrong password and an unknown email return the same response.
 
 **E3-S3 [P1] Access token refresh.** Exchanging the refresh token for a new access token.
 Done when: a revoked or expired refresh token is rejected.
-**Status:** done on 2026-10-21: `POST /refresh`.
+**Status:** done on 2026-10-20: `POST /refresh`.
 
 **E3-S4 [P1] Logout.** Revoking the refresh token.
 Done when: after logout the refresh token no longer works.
-**Status:** done on 2026-10-21: `POST /logout`.
+**Status:** done on 2026-10-20: `POST /logout`.
 
 **E3-S5 [P1] JWKS endpoint.** Publishing public keys so other services can verify JWTs.
 Done when: a token issued by `auth` is verified by a third-party library using the JWKS keys.
