@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from mytube_common.events import EventEnvelope
 from mytube_common.kafka import KafkaEventConsumer
-from mytube_common.outbox import publish_outbox_until, save_event
+from mytube_common.outbox import OutboxPublisherConfig, publish_outbox_until, save_event
 from mytube_common.testing.kafka import KafkaStack
 
 pytestmark = pytest.mark.integration
@@ -48,11 +48,13 @@ async def test_an_event_saved_in_the_outbox_reaches_kafka_and_the_publisher_stop
     publisher = asyncio.create_task(
         publish_outbox_until(
             stop_publisher,
-            database_url=postgres_url,
-            bootstrap_servers=kafka_stack.bootstrap_servers,
-            registry_url=kafka_stack.registry_url,
-            schemas={EVENT_TYPE: SCHEMA},
-            interval=0.1,
+            OutboxPublisherConfig(
+                database_url=postgres_url,
+                bootstrap_servers=kafka_stack.bootstrap_servers,
+                registry_url=kafka_stack.registry_url,
+                schemas={EVENT_TYPE: SCHEMA},
+                interval=0.1,
+            ),
         )
     )
     consuming = asyncio.create_task(consumer.run(stop_consumer))
