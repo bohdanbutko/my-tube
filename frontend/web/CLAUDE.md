@@ -4,7 +4,7 @@ The web client (epic E10): TypeScript + React on Vite. Principles are in `.claud
 
 ## Status
 
-The skeleton (Vite, React, TanStack Query, React Router, Tailwind, shadcn/ui, oxlint and oxfmt from Oxc, Vitest) and the typed client of `auth` generated from its OpenAPI file (E10-S1). The sign-up, login, and logout screens with the token handling (E10-S2) come next.
+The skeleton (Vite, React, TanStack Query, React Router, Tailwind, shadcn/ui, oxlint and oxfmt from Oxc, Vitest) and the typed client of `auth` generated from its OpenAPI file (E10-S1). The session (E10-S2, part 1): the access token in memory, the renewal of it, and the logic of signing up, logging in, and logging out. The screens (part 2) and an end-to-end test (part 3) come next.
 
 ## Run and test
 
@@ -36,6 +36,13 @@ Variables of the build, read once in `src/config.ts` (a missing one stops the st
 - **Never edit `schema.d.ts`.** After a change of an API: `mise run openapi` in the service, then `mise run generate` here, then the TypeScript compiler lists every place that must follow. `mise run check` fails when the generated types are out of date, and the workflow runs when an `openapi.json` changes.
 - The generator is a project of its own, `tools/openapi/` (its own `package.json` and lock file): `openapi-typescript` needs the JavaScript API of TypeScript 5, which TypeScript 7, the compiler of the client, does not have. Move it back to the client when the generator supports TypeScript 7.
 - The clients keep cookies only for auth (`credentials: "include"`, decision 0034); a later client of another service sends the `Authorization` header and no cookie.
+
+## The session
+
+- `src/features/auth/session-store.ts` (Zustand) holds the status (`loading`, `signed-in`, `guest`) and the access token, **only in memory**; `session.ts` has `startSession`, `logIn`, `signUp`, `logOut` and `refreshSession`. They return a result (`ok`, or a reason: `invalid-credentials`, `email-taken`, `invalid-input` with the fields named by the 422, `unavailable`) and never throw for a refusal.
+- The application starts by asking auth for a token with the refresh cookie (`startSession`): after a reload the token is gone from memory, the cookie is not. Several callers at the same moment share **one** request (React StrictMode starts effects twice, and a page may get several 401 together).
+- `src/api/session-middleware.ts` is for the clients of the **other** services (never for auth itself): it sends `Authorization: Bearer`, and on a 401 renews the token (shared, as above) and repeats the request once with its body, so the user does not notice an expired token. A request whose token was replaced meanwhile is only repeated; a guest's 401 is not retried; a second 401 is the answer, with no loop.
+- Sign-up gives no token (201 only), so `signUp` logs in with the same credentials. A logout forgets the token and clears the cache of the data of the services.
 
 ## Tests
 
