@@ -25,6 +25,8 @@ Names in code, events, and documentation must match this glossary. A new term is
 | Outbox          | A table in a service's database where events are written in the same transaction as the data |
 | Outbox publisher | A separate process of a service that publishes the unpublished rows of the outbox to Kafka |
 | Unit of work   | A port that groups the changes of one use case (repositories and events) into one transaction, committed once |
+| Access token    | A short-lived JWT signed by `auth`; the services verify it with the public key from the JWKS |
+| Refresh token   | A long-lived opaque string; `auth` keeps only its hash; it is exchanged for a new access token and revoked on logout |
 
 ## Video statuses
 
