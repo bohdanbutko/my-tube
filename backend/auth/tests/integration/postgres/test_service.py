@@ -3,6 +3,8 @@ from datetime import UTC, datetime, timedelta
 import jwt
 import pytest
 from fastapi.testclient import TestClient
+from joserfc import jwt as joserfc_jwt
+from joserfc.jwk import KeySet
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -67,3 +69,18 @@ async def test_logging_in_through_the_service_gives_a_token_that_another_service
     assert await count(engine, refresh_tokens) == 1
     assert (wrong_password.status_code, wrong_password.json()) == (unknown_email.status_code, unknown_email.json())
     assert wrong_password.status_code == 401
+
+
+async def test_a_token_of_auth_is_verified_by_another_library_with_the_keys_of_the_jwks(
+    database_url: str, engine: AsyncEngine
+):
+    with TestClient(create_app(Settings(database_url=database_url)), base_url="https://testserver") as client:
+        signed_up = client.post("/accounts", json={"email": "ada@example.com", "password": PASSWORD})
+        token = client.post("/login", json={"email": "ada@example.com", "password": PASSWORD}).json()["access_token"]
+        jwks = client.get("/.well-known/jwks.json").json()
+
+    # PyJWT signed the token; joserfc, a different library, verifies it knowing only the published keys
+    decoded = joserfc_jwt.decode(token, KeySet.import_key_set(jwks), algorithms=["ES256"])
+    assert decoded.claims["sub"] == signed_up.json()["id"]
+    assert decoded.claims["iss"] == "mytube-auth"
+    assert decoded.header["kid"] == jwks["keys"][0]["kid"]

@@ -107,6 +107,7 @@ Done when: after logout the refresh token no longer works.
 
 **E3-S5 [P1] JWKS endpoint.** Publishing public keys so other services can verify JWTs.
 Done when: a token issued by `auth` is verified by a third-party library using the JWKS keys.
+**Status:** done on 2026-10-20: `GET /.well-known/jwks.json`; a test verifies an access token with the published keys using another library (joserfc) than the one that signs (PyJWT).
 
 **E3-S6 [P5] Email and password change.** An email change publishes `UserEmailChanged` to `identity-events` through the outbox.
 Done when: after a password change all refresh tokens are revoked, and after an email change the event appears in the topic.
