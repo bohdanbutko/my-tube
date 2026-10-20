@@ -33,8 +33,8 @@ A learning side project. The product is deliberately simple; the practices mirro
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Backend services          | Python + uv, ruff, ty (FastAPI for all HTTP services)                                                                                                            |
 | Streaming                 | Rust                                                                                                                                                             |
-| Client                    | TypeScript + React, TanStack Query, Zustand                                                                                                                      |
-| Integration events        | Kafka (KRaft mode, no ZooKeeper); Python client confluent-kafka (0032)                                                                                                                                 |
+| Client                    | TypeScript + React (Vite, pnpm), TanStack Query, Zustand, Tailwind + shadcn/ui (0035)                                                                            |
+| Integration events        | Kafka (KRaft mode, no ZooKeeper); Python client confluent-kafka (0032)                                                                                           |
 | Database access           | SQLAlchemy 2 (async) + psycopg 3; Alembic migrations in each service (0029)                                                                                      |
 | Transcoding job queue     | RabbitMQ (inside `video_processing`)                                                                                                                             |
 | Event contracts           | Confluent Schema Registry, Avro schemas                                                                                                                          |

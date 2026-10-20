@@ -74,6 +74,14 @@ Tool versions are defined in [`mise.toml`](mise.toml).
 
    The first run builds the images and takes a few minutes. The build needs the GitHub CLI to be logged in (`gh auth login`): it gives the token that fetches the common library.
 
+3. Optional: run the web client (it is not part of the stack yet):
+
+   ```sh
+   cd frontend/web
+   cp .env.example .env
+   mise run dev
+   ```
+
 Stop it with `mise run stack:down` (the data is kept). `mise run stack:reset` deletes all the data and asks first.
 
 ### What runs where
@@ -89,6 +97,7 @@ Everything listens on `127.0.0.1` only.
 | Kafka, Schema Registry, Kafka REST proxy                                                                     | `localhost:9092`, `8081`, `8082`                   |
 | Object storage (S3 API, web console)                                                                         | `localhost:9000`, `9001`                           |
 | Postgres of `auth`                                                                                           | `localhost:5432`                                   |
+| Web client (dev server)                                                                                      | `localhost:5173`                                   |
 
 To run a service on the host instead of in a container, see the `CLAUDE.md` of the service (for example [`backend/auth/CLAUDE.md`](backend/auth/CLAUDE.md)).
 
@@ -128,5 +137,6 @@ Requests to the storage are signed with AWS Signature V4; the settings are in th
 - **Branches and pull requests.** Every change is a branch off `main` and a pull request, merged with a merge commit (no squash) once CI is green. While the repository is private this is an agreement, not a mechanism (decision 0026).
 - **Commit messages** are `type(scope): short imperative message` with the types `feat`, `fix`, `chore`, `refactor`, `docs`, `test`, `build`, `ci`, `perf`, `style`, `revert` (decision 0021).
 - **The common library** is released by a git tag: raise `version` in `libs/common/pyproject.toml`, merge, tag the merge commit `common-vX.Y.Z`, push the tag. A service moves to a new version only on purpose: change the tag in its `pyproject.toml`, then `uv lock --upgrade-package mytube-common` (see [`libs/common/CLAUDE.md`](libs/common/CLAUDE.md)).
+- **Documentation** is Markdown formatted by oxfmt: `mise run docs-format` (add `-- --check` to only check). The code of each project has its own `format` task.
 - **Decisions and architecture** are in [`.claude/decisions/`](.claude/decisions/README.md) and [`.claude/architecture/`](.claude/architecture/overview.md). A deliberate change of either gets a new decision record first.
 - **Migrations and schemas.** Each service owns its Alembic migrations, and its Avro schemas live in `schemas/<topic>/` (`mise run schemas-register`). A schema change follows the expand/contract rule (decision 0031).

@@ -1,0 +1,45 @@
+name: web
+
+on:
+  pull_request:
+    paths: ["frontend/web/**", ".github/workflows/web.yml"]
+  push:
+    branches: [main]
+    paths: ["frontend/web/**", ".github/workflows/web.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend/web
+    env:
+      # Only node and pnpm are installed below, so mise must not try to install the rest.
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install tools with mise
+        uses: jdx/mise-action@v5
+        with:
+          working_directory: frontend/web
+          install_args: node pnpm
+
+      # The same tasks a developer runs locally; each installs the dependencies from the lock file first (and fails
+      # when the lock file does not match package.json).
+      - name: Check
+        run: mise run check
+
+      - name: Test
+        run: mise run test
+
+      - name: Build
+        run: mise run build

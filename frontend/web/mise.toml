@@ -1,0 +1,34 @@
+[tools]
+node = "24.21.0"
+pnpm = "12.14.0"
+
+# The root tasks `test`, `check`, and `format` find a project by these task names and run them inside the project's folder.
+# `check` only reads and matches CI; `format` only changes files.
+[tasks.install]
+description = "Install the dependencies exactly as pnpm-lock.yaml says"
+run = "pnpm install --frozen-lockfile"
+
+[tasks.dev]
+description = "Run the dev server at http://localhost:5173 (the origin that auth allows)"
+depends = ["install"]
+run = "pnpm exec vite"
+
+[tasks.build]
+description = "Type-check and build the client into dist/"
+depends = ["install"]
+run = "pnpm run build"
+
+[tasks.test]
+description = "Run the tests"
+depends = ["install"]
+run = "pnpm exec vitest run"
+
+[tasks.check]
+description = "Static checks CI runs, nothing is changed: lint with types, format (oxfmt), and the TypeScript compiler"
+depends = ["install"]
+run = ["pnpm exec oxlint --type-aware", "pnpm exec oxfmt --check .", "pnpm exec tsc -b"]
+
+[tasks.format]
+description = "Fix what can be fixed: lint fixes and formatting"
+depends = ["install"]
+run = ["pnpm exec oxlint --type-aware --fix", "pnpm exec oxfmt ."]
