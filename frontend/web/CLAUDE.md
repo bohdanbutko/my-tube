@@ -34,5 +34,5 @@ Variables of the build, read once in `src/config.ts` (a missing one stops the st
 - `src/` holds the code, `tests/` the tests; features live in `src/features/<name>/`.
 - `src/components/ui/` is shadcn/ui: **our code, it may be edited** (add more with `pnpm dlx shadcn@latest add <component>`). The files generated from OpenAPI are the opposite: never edited by hand.
 - The alias `@/` points to `src/` (set in `tsconfig.json`, `tsconfig.app.json`, and `vite.config.ts`).
-- The width of a line is 100 (`.oxfmtrc.json`). Several oxlint rules are off by default and turned on in `.oxlintrc.json`; add a rule there when a mistake is not caught.
+- The width of a line is 100 and the imports are sorted and grouped (`sortImports`, the counterpart of `organizeImports` in Python), both in `.oxfmtrc.json`: the formatter does it, so the editor, `mise run format`, and CI agree. Unused imports are reported by oxlint as errors; the editor can remove them on save with the setting `oxc.fixKind: safe_fix_or_suggestion`. Several oxlint rules are off by default and turned on in `.oxlintrc.json`; add a rule there when a mistake is not caught.
 - The tests bring their own addresses (`test.env` in `vite.config.ts`) and do not read `.env`.

@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "printWidth": 100,
+  "sortImports": true,
   "ignorePatterns": ["pnpm-lock.yaml", "src/api/schema.d.ts"]
 }
