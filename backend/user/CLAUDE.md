@@ -4,7 +4,7 @@ Profile service: profiles, avatars, and later subscriptions (epics E6 and E8 of 
 
 ## Status
 
-Skeleton only: `/health`, `/ready`, `Settings`, CORS. No domain, no database, no events yet. Created from the `auth` template (see `backend/auth/CLAUDE.md`).
+Skeleton only: `/health`, `/ready`, `Settings`, CORS. No domain, no database, no events yet. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
 
 ## Run and test
 
@@ -26,9 +26,9 @@ Docker: the build fetches the common library from the private repository, so it 
 
 Environment variables with the `USER_` prefix, read once into `Settings` (`src/user/settings.py`). Locally mise loads `.env` (git-ignored); `.env.example` lists every variable.
 
-| Variable | Meaning | Default |
-| -------- | ------- | ------- |
-| `USER_CORS_ORIGINS` | Allowed browser origins, JSON list | `[]` |
+| Variable            | Meaning                            | Default |
+| ------------------- | ---------------------------------- | ------- |
+| `USER_CORS_ORIGINS` | Allowed browser origins, JSON list | `[]`    |
 
 ## Topics
 
