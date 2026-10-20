@@ -4,7 +4,7 @@ The web client (epic E10): TypeScript + React on Vite. Principles are in `.claud
 
 ## Status
 
-The skeleton (Vite, React, TanStack Query, React Router, Tailwind, shadcn/ui, oxlint and oxfmt from Oxc, Vitest) and the typed client of `auth` generated from its OpenAPI file (E10-S1). The session (E10-S2, part 1): the access token in memory, the renewal of it, and the logic of signing up, logging in, and logging out. The screens (part 2) and an end-to-end test (part 3) come next.
+The skeleton (Vite, React, TanStack Query, React Router, Tailwind, shadcn/ui, oxlint and oxfmt from Oxc, Vitest) and the typed client of `auth` generated from its OpenAPI file (E10-S1). The session (E10-S2, part 1): the access token in memory, the renewal of it, and the logic of signing up, logging in, and logging out. The screens (E10-S2, part 2): sign-in, sign-up, account, route guards. An end-to-end test (part 3) comes next.
 
 ## Run and test
 
@@ -44,9 +44,17 @@ Variables of the build, read once in `src/config.ts` (a missing one stops the st
 - `src/api/session-middleware.ts` is for the clients of the **other** services (never for auth itself): it sends `Authorization: Bearer`, and on a 401 renews the token (shared, as above) and repeats the request once with its body, so the user does not notice an expired token. A request whose token was replaced meanwhile is only repeated; a guest's 401 is not retried; a second 401 is the answer, with no loop.
 - Sign-up gives no token (201 only), so `signUp` logs in with the same credentials. A logout forgets the token and clears the cache of the data of the services.
 
+## The screens
+
+- Apple-style: a floating label inside the field (`FloatingField`), a round arrow button (`ArrowButton`), `motion` for the animations, the system font stack and the system light/dark theme (`prefers-color-scheme`, no switch).
+- Sign-in has two steps: the email is checked in the browser (no request: an answer about the email alone would tell which accounts exist), the password slides in by itself once the email looks like one (Enter then moves to it), hidden and `inert` before that. A refusal says once "Invalid email or password." (never which of the two), keeps the email, clears the password and focuses it.
+- Sign-up shows the one rule of the password (8 to 128 characters, as the service checks) and ticks it off while the user types; there is no composition rule (decision on passwords in `architecture/security.md`).
+- `src/routes.tsx` lists the routes (the tests render the same list); `RequireUser` and `RequireGuest` render nothing until auth has answered, so a reload does not bounce a signed-in user to the sign-in page.
+
 ## Tests
 
 - Vitest with Testing Library; the network is faked with MSW (`tests/mocks/server.ts`), and a request nobody described fails the test. The fake network starts at the top of `tests/setup.ts`, not in `beforeAll`: `openapi-fetch` keeps the `fetch` it finds when the client is created. MSW 3 renamed the option to `onUnhandledFrame`.
+- `MotionGlobalConfig.skipAnimations` is on in `tests/setup.ts`, so an animation jumps to its end; a step that awaits (`trigger`, a request) still needs `waitFor`/`findBy`. `tests/helpers/render.tsx` renders the real routes at a path. Testing Library does not clean up by itself without Vitest globals, so `setup.ts` calls `cleanup()`.
 - The answers of a fake service are typed with the generated types, so they cannot drift from the real API. A fake network rebuilds the request, so a test of what the client sends hands it its own `fetch` (`createAuthClient(fetch)`).
 
 ## Local specifics
