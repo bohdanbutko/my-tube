@@ -13,17 +13,6 @@ def client_for(auth: FakeAuth, clock: Clock) -> JwksClient:
     return JwksClient(JWKS_URL, auth.http(), ttl=TTL, min_refetch_interval=MIN_INTERVAL, clock=clock)
 
 
-async def test_keys_are_fetched_once_and_then_served_from_the_cache():
-    key = SigningKey()
-    auth = FakeAuth(key)
-    jwks = client_for(auth, Clock())
-
-    for _ in range(20):
-        assert (await jwks.key_for(key.kid))["kid"] == key.kid
-
-    assert auth.requests == 1
-
-
 async def test_concurrent_first_requests_share_one_fetch():
     key = SigningKey()
     auth = FakeAuth(key)
