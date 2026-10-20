@@ -82,28 +82,28 @@ describe("logging in", () => {
     expect(useSession.getState().accessToken).toBeNull();
   });
 
-  it("maps the 422 of the service to the field it names", async () => {
-    server.use(
-      http.post(url("/login"), () =>
-        HttpResponse.json(
-          {
-            detail: [
-              { loc: ["body", "email"], msg: "not a valid email address", type: "invalid_email" },
-            ],
-          },
-          { status: 422 },
+  it.each([
+    { call: () => logIn("nonsense", credentials.password), path: "/login", field: "email" },
+    { call: () => signUp(credentials.email, "short"), path: "/accounts", field: "password" },
+  ] as const)(
+    "maps the 422 of $path to the field it names ($field)",
+    async ({ call, path, field }) => {
+      server.use(
+        http.post(url(path), () =>
+          HttpResponse.json(
+            { detail: [{ loc: ["body", field], msg: "what is wrong", type: "invalid" }] },
+            { status: 422 },
+          ),
         ),
-      ),
-    );
+      );
 
-    const result = await logIn("nonsense", credentials.password);
-
-    expect(result).toEqual({
-      ok: false,
-      reason: "invalid-input",
-      fields: { email: "not a valid email address" },
-    });
-  });
+      expect(await call()).toEqual({
+        ok: false,
+        reason: "invalid-input",
+        fields: { [field]: "what is wrong" },
+      });
+    },
+  );
 
   it("says the service is unavailable when it fails", async () => {
     server.use(http.post(url("/login"), () => new HttpResponse(null, { status: 500 })));
@@ -149,33 +149,6 @@ describe("signing up", () => {
 
     expect(result).toEqual({ ok: false, reason: "email-taken" });
     expect(loginAsked).toBe(false);
-  });
-
-  it("maps the 422 for a password that is too short to the password field", async () => {
-    server.use(
-      http.post(url("/accounts"), () =>
-        HttpResponse.json(
-          {
-            detail: [
-              {
-                loc: ["body", "password"],
-                msg: "a password has 8 to 128 characters",
-                type: "invalid_password",
-              },
-            ],
-          },
-          { status: 422 },
-        ),
-      ),
-    );
-
-    const result = await signUp(credentials.email, "short");
-
-    expect(result).toEqual({
-      ok: false,
-      reason: "invalid-input",
-      fields: { password: "a password has 8 to 128 characters" },
-    });
   });
 });
 
