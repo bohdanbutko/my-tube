@@ -1,5 +1,8 @@
 import "@testing-library/jest-dom/vitest";
-import { afterAll, afterEach } from "vitest";
+import { afterAll, afterEach, beforeEach } from "vitest";
+
+import { useSession } from "@/features/auth/session-store";
+import { queryClient } from "@/lib/query-client";
 
 import { server } from "./mocks/server";
 
@@ -9,3 +12,9 @@ import { server } from "./mocks/server";
 server.listen({ onUnhandledFrame: "error" });
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
+
+// Every test starts as the application does: nobody known yet, nothing loaded.
+beforeEach(() => {
+  useSession.setState({ status: "loading", accessToken: null });
+  queryClient.clear();
+});
