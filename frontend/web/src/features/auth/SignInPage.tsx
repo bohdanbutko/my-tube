@@ -56,7 +56,7 @@ export function SignInPage() {
       <form
         noValidate
         onSubmit={(event) => void (event.preventDefault(), submit())}
-        className="space-y-3"
+        className="flex flex-col"
       >
         <FloatingField
           label="Email"
@@ -69,7 +69,7 @@ export function SignInPage() {
           initial={false}
           animate={{ height: open ? "auto" : 0, opacity: open ? 1 : 0 }}
           transition={{ duration: 0.3, ease: "easeOut" }}
-          className="-m-1 overflow-hidden p-1"
+          className="-mx-1 -mb-1 overflow-hidden px-1 pt-3 pb-1"
           inert={!open}
         >
           <FloatingField
@@ -84,11 +84,13 @@ export function SignInPage() {
           />
         </motion.div>
         {failure && (
-          <p role="alert" className="px-1 text-sm text-destructive">
+          <p role="alert" className="mt-3 px-1 text-sm text-destructive">
             {failure}
           </p>
         )}
-        <SubmitButton busy={formState.isSubmitting}>{open ? "Sign in" : "Continue"}</SubmitButton>
+        <SubmitButton className="mt-3" busy={formState.isSubmitting}>
+          {open ? "Sign in" : "Continue"}
+        </SubmitButton>
       </form>
       <p className="mt-8 text-center text-sm text-muted-foreground">
         New here?{" "}
