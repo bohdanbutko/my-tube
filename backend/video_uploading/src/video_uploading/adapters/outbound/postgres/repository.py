@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from video_uploading.adapters.outbound.postgres.tables import uploads
@@ -28,8 +28,14 @@ class PostgresUploadRepository:
             )
         )
 
-    async def find(self, video_id: UUID) -> Upload | None:
-        row = (await self._session.execute(select(uploads).where(uploads.c.id == video_id))).mappings().first()
+    async def update(self, upload: Upload) -> None:
+        await self._session.execute(update(uploads).where(uploads.c.id == upload.id).values(status=upload.status.value))
+
+    async def find(self, video_id: UUID, lock: bool = False) -> Upload | None:
+        query = select(uploads).where(uploads.c.id == video_id)
+        if lock:
+            query = query.with_for_update()  # FOR UPDATE: held until the transaction ends
+        row = (await self._session.execute(query)).mappings().first()
         if row is None:
             return None
         return Upload(

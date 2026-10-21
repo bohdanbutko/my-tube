@@ -7,7 +7,6 @@ from rustfs import ACCESS_KEY, BUCKET, SECRET_KEY
 
 from video_uploading.adapters.outbound.s3.storage import S3ObjectStorage
 from video_uploading.application.errors import StorageUnavailable, UploadNotFound
-from video_uploading.application.ports import UploadedPart
 
 pytestmark = pytest.mark.integration
 
@@ -29,10 +28,9 @@ async def test_a_part_goes_to_the_storage_with_the_url_and_is_then_listed(storag
     assert httpx.put(last.url, content=b"b" * 1000).status_code == 200
     assert httpx.put(first.url, content=b"a" * 5 * MiB).status_code == 200
 
-    assert await storage.uploaded_parts("v1/source", upload_id) == [
-        UploadedPart(number=1, size=5 * MiB),
-        UploadedPart(number=2, size=1000),
-    ]
+    parts = await storage.uploaded_parts("v1/source", upload_id)
+    assert [(part.number, part.size) for part in parts] == [(1, 5 * MiB), (2, 1000)]
+    assert all(part.etag for part in parts)  # the storage names every part; finishing the upload needs the names
 
 
 async def test_a_part_of_another_length_than_the_url_was_made_for_is_refused_by_the_storage(storage_endpoint: str):
@@ -79,3 +77,20 @@ async def test_a_storage_that_cannot_be_reached_is_unavailable():
         await storage.start_multipart_upload("v6/source", "video/mp4")
     with pytest.raises(StorageUnavailable):
         await storage.uploaded_parts("v6/source", "any")
+
+
+async def test_finishing_an_upload_makes_the_object_and_the_storage_forgets_the_upload(storage_endpoint: str):
+    storage = storage_at(storage_endpoint)
+    upload_id = await storage.start_multipart_upload("v7/source", "video/mp4")
+    assert await storage.object_size("v7/source") is None  # nothing yet
+    for number, length in ((1, 5 * MiB), (2, 1234)):
+        part = storage.sign_part("v7/source", upload_id, number, length, HOUR)
+        assert httpx.put(part.url, content=b"x" * length).status_code == 200
+
+    parts = await storage.uploaded_parts("v7/source", upload_id)
+
+    await storage.complete_multipart_upload("v7/source", upload_id, parts)
+
+    assert await storage.object_size("v7/source") == 5 * MiB + 1234
+    with pytest.raises(UploadNotFound):
+        await storage.uploaded_parts("v7/source", upload_id)

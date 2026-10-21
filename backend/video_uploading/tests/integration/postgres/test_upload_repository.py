@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Callable
 from datetime import UTC, datetime
 from uuid import uuid7
@@ -55,3 +56,34 @@ async def test_leaving_without_a_commit_saves_nothing(
         await uow.uploads.add(an_upload())
 
     assert await rows(engine, uploads) == []
+
+
+async def test_a_confirmed_upload_is_saved_with_its_new_status(unit_of_work: Callable[[], PostgresUnitOfWork]):
+    upload = an_upload()
+    async with unit_of_work() as uow:
+        await uow.uploads.add(upload)
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        await uow.uploads.update(upload.confirm())
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        assert await uow.uploads.find(upload.id) == upload.confirm()
+
+
+async def test_an_upload_that_is_locked_makes_the_next_one_who_asks_for_it_wait(
+    unit_of_work: Callable[[], PostgresUnitOfWork],
+):
+    upload = an_upload()
+    async with unit_of_work() as uow:
+        await uow.uploads.add(upload)
+        await uow.commit()
+
+    async with unit_of_work() as first, unit_of_work() as second:
+        await first.uploads.find(upload.id, lock=True)
+        waiting = asyncio.create_task(second.uploads.find(upload.id, lock=True))
+        await asyncio.sleep(0.5)
+        assert not waiting.done()  # it waits for the first transaction to end
+        await first.commit()
+        assert (await asyncio.wait_for(waiting, timeout=5)) == upload

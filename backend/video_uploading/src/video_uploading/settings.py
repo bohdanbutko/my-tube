@@ -1,4 +1,5 @@
 from datetime import timedelta
+from pathlib import Path
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -29,5 +30,16 @@ class Settings(BaseSettings):
     content_types: list[str] = ["video/mp4", "video/webm", "video/quicktime"]
     max_parts_per_request: int = Field(default=100, ge=1)
     part_url_lifetime: timedelta = timedelta(hours=1)
+
+    model_config = SettingsConfigDict(env_prefix="VIDEO_UPLOADING_")
+
+
+class PublisherSettings(BaseSettings):
+    """The settings of the outbox publisher process, which has no use for CORS and the like."""
+
+    database_url: str
+    kafka_bootstrap_servers: str  # host:port
+    schema_registry_url: str
+    schemas_dir: Path = Path("schemas")  # <topic>/<Record>.avsc, relative to the working directory of the container
 
     model_config = SettingsConfigDict(env_prefix="VIDEO_UPLOADING_")

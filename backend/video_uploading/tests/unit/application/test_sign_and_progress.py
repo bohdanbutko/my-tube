@@ -72,7 +72,10 @@ async def test_somebody_elses_upload_and_an_unknown_one_look_the_same(sign_parts
 
 
 async def test_the_progress_is_what_the_storage_has(get_upload: GetUpload, storage: FakeStorage, video_id):
-    storage.uploaded = [UploadedPart(number=1, size=16 * MiB), UploadedPart(number=3, size=8 * MiB)]
+    storage.uploaded = [
+        UploadedPart(number=1, size=16 * MiB, etag="e1"),
+        UploadedPart(number=3, size=8 * MiB, etag="e3"),
+    ]
 
     progress = await get_upload(AUTHOR, video_id)
 

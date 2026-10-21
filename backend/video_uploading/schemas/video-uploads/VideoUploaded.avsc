@@ -1,0 +1,16 @@
+{
+  "type": "record",
+  "name": "VideoUploaded",
+  "namespace": "mytube.video_uploading",
+  "doc": "The raw file of a video is whole in the storage. Published to video-uploads with the video id as the key.",
+  "fields": [
+    { "name": "video_id", "type": "string", "doc": "The id of the video, a UUID" },
+    { "name": "author_id", "type": "string", "doc": "The id of the account that uploaded the video, a UUID" },
+    { "name": "title", "type": "string" },
+    { "name": "description", "type": "string", "default": "" },
+    { "name": "content_type", "type": "string", "doc": "The media type of the raw file, for example video/mp4" },
+    { "name": "size", "type": "long", "doc": "The size of the raw file in bytes" },
+    { "name": "bucket", "type": "string", "doc": "The bucket of the object storage that holds the raw file" },
+    { "name": "object_key", "type": "string", "doc": "The key of the raw file in the bucket" }
+  ]
+}
