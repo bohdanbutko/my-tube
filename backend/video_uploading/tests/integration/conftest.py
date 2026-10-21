@@ -1,5 +1,5 @@
 import time
-from collections.abc import Iterator
+from collections.abc import AsyncGenerator, Iterator
 
 import boto3
 import httpx
@@ -8,6 +8,9 @@ from alembic import command
 from alembic_support import alembic_config
 from botocore.config import Config
 from rustfs import ACCESS_KEY, BUCKET, SECRET_KEY
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.pool import NullPool
 from testcontainers.core.container import DockerContainer
 
 
@@ -53,3 +56,12 @@ def database_url(postgres_url: str) -> str:
     """The Postgres of the run with the schema made by the real migrations."""
     command.upgrade(alembic_config(postgres_url), "head")
     return postgres_url
+
+
+@pytest.fixture
+async def engine(database_url: str) -> AsyncGenerator[AsyncEngine]:
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    yield engine
+    async with engine.begin() as connection:
+        await connection.execute(text("TRUNCATE uploads, outbox"))
+    await engine.dispose()
