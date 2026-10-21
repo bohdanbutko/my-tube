@@ -1,0 +1,36 @@
+info:
+  name: sign-parts
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{video_uploading_url}}/uploads/{{video_id}}/parts"
+  body:
+    type: json
+    data: '{"numbers": [1, 2]}'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // The URL of the first part. The bytes of a part go straight to the object storage, not through the service
+        // (what the browser does), and the URL is made for exactly this length:
+        //   head -c <part_length> /dev/zero | curl -X PUT --data-binary @- '<part_url>'
+        // Then send the `complete` request.
+        if (res.status === 200) {
+          bru.setVar("part_url", res.body.parts[0].url);
+          bru.setVar("part_length", res.body.parts[0].length);
+        }
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

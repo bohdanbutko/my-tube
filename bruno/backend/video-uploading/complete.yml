@@ -1,0 +1,23 @@
+info:
+  name: complete
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{video_uploading_url}}/uploads/{{video_id}}/complete"
+  auth: inherit
+
+runtime:
+  assertions:
+    # 409 names the missing parts: send them and ask again. Asking again after a 200 gives the same answer.
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

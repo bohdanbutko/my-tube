@@ -10,7 +10,11 @@ export default defineConfig({
     cwd: "../../frontend/web",
     url: web,
     reuseExistingServer: true, // a dev server that is already running is used as it is
-    // The address of auth in the stack (docker-compose publishes it on 8000); the environment wins over .env.
-    env: { VITE_AUTH_URL: "http://localhost:8000" },
+    // The addresses of the services in the stack (docker-compose publishes them on 8000 and 8002); the environment wins
+    // over .env.
+    env: {
+      VITE_AUTH_URL: "http://localhost:8000",
+      VITE_VIDEO_UPLOADING_URL: "http://localhost:8002",
+    },
   },
 });

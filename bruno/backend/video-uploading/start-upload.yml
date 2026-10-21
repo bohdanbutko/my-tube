@@ -1,0 +1,33 @@
+info:
+  name: start-upload
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{video_uploading_url}}/uploads"
+  body:
+    type: json
+    data: '{"title": "Cats on a roof", "description": "Two cats, one roof", "content_type": "video/mp4", "size": {{upload_size}}}'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // The next requests work with this upload. Log in first: the folder sends {{access_token}}.
+        if (res.status === 201) {
+          bru.setVar("video_id", res.body.video_id);
+          bru.setVar("parts_count", res.body.parts_count);
+        }
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

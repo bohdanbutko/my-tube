@@ -7,9 +7,11 @@ cd "$(dirname "$0")/.."
 check=false
 [ "${1:-}" = "--check" ] && check=true
 
-for service in auth; do
+# The folder of the service in backend/ and the folder of its client in src/api/ (the names differ: video_uploading).
+for entry in auth:auth video_uploading:video-uploading; do
+  service="${entry%%:*}"
   spec="$PWD/../../backend/$service/openapi.json"
-  out="$PWD/src/api/$service/schema.d.ts" # absolute: pnpm --dir below changes the folder
+  out="$PWD/src/api/${entry##*:}/schema.d.ts" # absolute: pnpm --dir below changes the folder
   mkdir -p "$(dirname "$out")"
   target="$out"
   if $check; then target="$(mktemp)"; fi
