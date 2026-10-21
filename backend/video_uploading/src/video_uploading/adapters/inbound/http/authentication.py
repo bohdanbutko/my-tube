@@ -1,8 +1,13 @@
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
-from fastapi import Header, HTTPException
-from mytube_common.auth import InvalidToken, JwksUnavailable, JwtVerifier, Principal, bearer_token
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from mytube_common.auth import InvalidToken, JwksUnavailable, JwtVerifier, Principal
+
+# auto_error is off so that a missing token is answered here, the same way as a bad one (401 with WWW-Authenticate).
+# The scheme is also what puts "needs a bearer token" into the OpenAPI document of the service.
+_bearer = HTTPBearer(auto_error=False)
 
 
 def create_current_account(verifier: JwtVerifier) -> Callable[..., Awaitable[Principal]]:
@@ -12,9 +17,13 @@ def create_current_account(verifier: JwtVerifier) -> Callable[..., Awaitable[Pri
     token may be fine, and telling the user to log in again would not help.
     """
 
-    async def current_account(authorization: Annotated[str | None, Header()] = None) -> Principal:
+    async def current_account(
+        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    ) -> Principal:
         try:
-            return await verifier.verify(bearer_token(authorization))
+            if credentials is None:
+                raise InvalidToken("the request has no bearer token")
+            return await verifier.verify(credentials.credentials)
         except InvalidToken as error:
             raise HTTPException(
                 401, "Invalid or missing access token", headers={"WWW-Authenticate": "Bearer"}
