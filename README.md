@@ -96,7 +96,7 @@ Everything listens on `127.0.0.1` only.
 | OpenTelemetry Collector (OTLP gRPC, HTTP)                                                                    | `localhost:4317`, `4318`                           |
 | Kafka, Schema Registry, Kafka REST proxy                                                                     | `localhost:9092`, `8081`, `8082`                   |
 | Object storage (S3 API, web console)                                                                         | `localhost:9000`, `9001`                           |
-| Postgres of `auth`                                                                                           | `localhost:5432`                                   |
+| Postgres of `auth`, of `video-uploading`                                                                     | `localhost:5432`, `5433`                           |
 | Web client (dev server)                                                                                      | `localhost:5173`                                   |
 
 To run a service on the host instead of in a container, see the `CLAUDE.md` of the service (for example [`backend/auth/CLAUDE.md`](backend/auth/CLAUDE.md)).

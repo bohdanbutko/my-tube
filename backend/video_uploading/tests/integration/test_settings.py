@@ -1,4 +1,5 @@
 import pytest
+from pydantic import ValidationError
 from pydantic_settings import SettingsError
 
 from video_uploading.settings import Settings
@@ -30,4 +31,11 @@ def test_cors_origins_must_be_json(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("VIDEO_UPLOADING_CORS_ORIGINS", "http://a.test")
 
     with pytest.raises(SettingsError):
+        Settings()
+
+
+def test_the_database_url_is_required(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("VIDEO_UPLOADING_DATABASE_URL")
+
+    with pytest.raises(ValidationError, match="database_url"):
         Settings()
