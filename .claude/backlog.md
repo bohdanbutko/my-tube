@@ -126,11 +126,11 @@ Done when: the token cannot be reused or used after expiry, and all of the user'
 
 ## E4. Video upload: `video_uploading`
 
-**E4-S1 [P2] Starting an upload.** Accepting the title and description, creating a `video_id`, issuing a presigned URL for object storage. Requires a valid JWT.
-Done when: the client uploads the file directly to object storage with the issued URL.
+**E4-S1 [P2] Starting an upload.** Accepting the title, description, content type, and size, creating a `video_id` and a multipart upload in object storage (0036), signing the URLs of the parts on request, and telling which parts are already uploaded. Requires a valid JWT.
+Done when: the client uploads a file in parts directly to object storage with the issued URLs, and an interrupted upload can be continued.
 
-**E4-S2 [P2] Upload confirmation.** Checking that the file exists in storage, `VideoUploaded` event through the outbox.
-Done when: a confirmation without an uploaded file is rejected, and a repeated confirmation does not produce a second event.
+**E4-S2 [P2] Upload confirmation.** Listing the parts in storage, checking them against the declared size, completing the upload, `VideoUploaded` event through the outbox.
+Done when: a confirmation without all the parts is rejected, and a repeated confirmation does not produce a second event.
 
 ## E5. Video processing: `video_processing`
 
@@ -232,8 +232,8 @@ Done when: after regeneration, a change in a service API is caught by the TypeSc
 **E10-S2 [P1] Sign-up, login, logout.** Token storage and automatic access token refresh.
 Done when: access token expiry is invisible to the user.
 
-**E10-S3 [P2] Video upload.** A form with title and description, upload via the presigned URL with progress.
-Done when: after upload, the video goes into processing.
+**E10-S3 [P2] Video upload.** A form with title and description, upload in parts (0036) with common progress, parallel parts, a retry of a failed part, and a continuation after a reload.
+Done when: after upload, the video goes into processing, and an upload interrupted in the middle is continued from the parts that are already there.
 
 **E10-S4 [P2] Feed and video page.**
 Done when: ready videos are shown with previews.

@@ -4,14 +4,15 @@
 
 ## Steps
 
-1. The client sends the video title and description to `video_uploading` (with a JWT).
-2. `video_uploading` creates a `video_id` and issues a presigned URL.
-3. The client uploads the file directly to object storage, showing progress.
-4. The client confirms that the upload is complete.
-5. `video_uploading` checks that the file exists in storage and publishes `VideoUploaded` (id, author, title, description, raw file path) to `video-uploads` through the outbox.
+1. The client sends the title, description, content type, and size of the file to `video_uploading` (with a JWT).
+2. `video_uploading` creates a `video_id` and a multipart upload in the storage, and answers with the size of a part and the number of parts.
+3. The client asks for presigned URLs of the parts (in batches), cuts the file, and uploads the parts directly to object storage, several at a time, repeating a part that failed and showing progress. After a drop or a reload it asks which parts the storage already has and sends the rest.
+4. The client tells the service that all the parts are uploaded.
+5. `video_uploading` lists the parts in the storage, checks that all are there and that their sizes add up to the declared size, completes the upload, and publishes `VideoUploaded` (id, author, title, description, raw file path) to `video-uploads` through the outbox.
 
 ## Notes
 
 - The file never passes through the service — see `architecture/cloud-ready.md` and `architecture/security.md`.
-- A confirmation without a file is rejected. A repeated confirmation does not produce a second event.
+- Why in parts and how: decision 0036.
+- A confirmation without all the parts is rejected. A repeated confirmation does not produce a second event.
 - Next: `video-processing.md` and `video-catalog.md`.

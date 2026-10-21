@@ -6,7 +6,8 @@ Names in code, events, and documentation must match this glossary. A new term is
 | ---------------- | -------------------------------------------------------------------------------------------------------------------- |
 | Video            | A video as a catalog entity: metadata, author, status                                                                |
 | Author           | The user who uploaded a video                                                                                        |
-| Upload           | The fact that a source file has been uploaded to storage                                                             |
+| Upload           | The sending of a raw file to storage in parts, from its start to its confirmation (`started`, then `confirmed`)      |
+| Part             | A piece of a raw file that is uploaded separately (a part of the multipart upload); the last one may be small        |
 | Raw file         | The uploaded source file before processing                                                                           |
 | Processing       | Turning a raw file into a set of renditions and a preview                                                            |
 | Transcoding job  | A job to transcode one video in the RabbitMQ queue                                                                   |
