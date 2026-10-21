@@ -20,3 +20,5 @@ jobs:
     with:
       folder: backend/video_uploading
       service: video-uploading
+      image_env: |
+        VIDEO_UPLOADING_DB_PASSWORD=ci-video-uploading-db-password
