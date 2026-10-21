@@ -31,13 +31,16 @@ class SigningKey:
         return jwt.encode(claims, self.private, algorithm="ES256", headers={"kid": self.kid})
 
 
-def verifier_with(*keys: SigningKey, down: bool = False) -> JwtVerifier:
-    """A verifier that gets the keys from a fake auth; `down` makes that auth refuse every request."""
+def jwks_http(*keys: SigningKey, down: bool = False) -> httpx.AsyncClient:
+    """An HTTP client with a fake auth behind it, serving the keys; `down` makes that auth refuse every request."""
 
     def handle(_request: httpx.Request) -> httpx.Response:
         if down:
             return httpx.Response(503)
         return httpx.Response(200, json={"keys": [key.jwk for key in keys]})
 
-    http = httpx.AsyncClient(transport=httpx.MockTransport(handle))
-    return JwtVerifier(JwksClient(JWKS_URL, http), issuer=ISSUER)
+    return httpx.AsyncClient(transport=httpx.MockTransport(handle))
+
+
+def verifier_with(*keys: SigningKey, down: bool = False) -> JwtVerifier:
+    return JwtVerifier(JwksClient(JWKS_URL, jwks_http(*keys, down=down)), issuer=ISSUER)

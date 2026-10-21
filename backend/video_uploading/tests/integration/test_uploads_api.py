@@ -1,0 +1,165 @@
+from datetime import timedelta
+from uuid import UUID, uuid4
+
+import pytest
+from fake_auth import SigningKey, verifier_with
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from in_memory import LIMITS, NOW, FakeStorage, InMemoryDatabase, InMemoryUnitOfWork, MiB
+
+from video_uploading.adapters.inbound.http.authentication import create_current_account
+from video_uploading.adapters.inbound.http.errors import register_error_handlers
+from video_uploading.adapters.inbound.http.uploads import create_uploads_router
+from video_uploading.application.get_upload import GetUpload
+from video_uploading.application.ports import UploadedPart
+from video_uploading.application.sign_parts import SignParts
+from video_uploading.application.start_upload import StartUpload
+
+KEY = SigningKey()
+AUTHOR = uuid4()
+BODY = {"title": "Cats on a roof", "description": "Two cats", "content_type": "video/mp4", "size": 40 * MiB}
+
+
+@pytest.fixture
+def database() -> InMemoryDatabase:
+    return InMemoryDatabase()
+
+
+@pytest.fixture
+def storage() -> FakeStorage:
+    return FakeStorage()
+
+
+@pytest.fixture
+def client(database: InMemoryDatabase, storage: FakeStorage) -> TestClient:
+    def unit_of_work() -> InMemoryUnitOfWork:
+        return InMemoryUnitOfWork(database)
+
+    app = FastAPI()
+    register_error_handlers(app)
+    app.include_router(
+        create_uploads_router(
+            create_current_account(verifier_with(KEY)),
+            StartUpload(unit_of_work, storage, lambda: NOW, LIMITS),
+            SignParts(unit_of_work, storage, lambda: NOW, LIMITS),
+            GetUpload(unit_of_work, storage),
+        )
+    )
+    return TestClient(app)
+
+
+def as_author(account_id: UUID = AUTHOR) -> dict[str, str]:
+    return {"Authorization": f"Bearer {KEY.token(account_id)}"}
+
+
+def start(client: TestClient, account_id: UUID = AUTHOR) -> str:
+    return client.post("/uploads", json=BODY, headers=as_author(account_id)).json()["video_id"]
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [("POST", "/uploads"), ("POST", f"/uploads/{uuid4()}/parts"), ("GET", f"/uploads/{uuid4()}")],
+)
+def test_every_endpoint_needs_an_access_token(client: TestClient, method: str, path: str):
+    response = client.request(method, path, json={})
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_starting_an_upload_gives_the_id_of_the_video_and_the_size_and_number_of_parts(
+    client: TestClient, database: InMemoryDatabase
+):
+    response = client.post("/uploads", json=BODY, headers=as_author())
+
+    assert response.status_code == 201
+    body = response.json()
+    assert (body["part_size"], body["parts_count"]) == (16 * MiB, 3)
+    assert database.uploads[UUID(body["video_id"])].author_id == AUTHOR  # the author is whoever the token says
+
+
+@pytest.mark.parametrize(
+    ("changes", "field"),
+    [
+        ({"title": " "}, "title"),
+        ({"description": "x" * 5001}, "description"),
+        ({"content_type": "text/html"}, "content_type"),
+        ({"size": 0}, "size"),
+    ],
+)
+def test_input_that_is_not_acceptable_is_a_422_that_names_the_field(client: TestClient, changes: dict, field: str):
+    response = client.post("/uploads", json=BODY | changes, headers=as_author())
+
+    assert response.status_code == 422
+    (problem,) = response.json()["detail"]
+    assert problem["loc"] == ["body", field]
+
+
+def test_a_body_of_the_wrong_shape_is_a_422(client: TestClient):
+    response = client.post("/uploads", json={"title": "Cats"}, headers=as_author())
+
+    assert response.status_code == 422
+
+
+def test_when_the_storage_is_down_starting_an_upload_is_a_503_and_nothing_is_stored(
+    client: TestClient, storage: FakeStorage, database: InMemoryDatabase
+):
+    storage.down = True
+
+    response = client.post("/uploads", json=BODY, headers=as_author())
+
+    assert response.status_code == 503
+    assert database.uploads == {}
+
+
+def test_the_urls_of_the_parts_come_with_their_lengths_and_the_time_they_expire(client: TestClient):
+    video_id = start(client)
+
+    response = client.post(f"/uploads/{video_id}/parts", json={"numbers": [1, 3]}, headers=as_author())
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [(part["number"], part["length"]) for part in body["parts"]] == [(1, 16 * MiB), (3, 8 * MiB)]
+    assert all(part["url"].startswith("https://storage.test/") for part in body["parts"])
+    assert body["expires_at"] == (NOW + timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+
+
+@pytest.mark.parametrize("numbers", [[], [0], [4], [1, 1]])
+def test_parts_that_cannot_be_asked_for_are_a_422(client: TestClient, numbers: list[int]):
+    video_id = start(client)
+
+    response = client.post(f"/uploads/{video_id}/parts", json={"numbers": numbers}, headers=as_author())
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "numbers"]
+
+
+def test_somebody_elses_upload_and_an_unknown_one_are_both_a_404(client: TestClient):
+    video_id = start(client)
+    other = as_author(uuid4())
+
+    assert client.post(f"/uploads/{video_id}/parts", json={"numbers": [1]}, headers=other).status_code == 404
+    assert client.get(f"/uploads/{video_id}", headers=other).status_code == 404
+    assert client.get(f"/uploads/{uuid4()}", headers=as_author()).status_code == 404
+
+
+def test_the_progress_lists_the_parts_the_storage_has(client: TestClient, storage: FakeStorage):
+    video_id = start(client)
+    storage.uploaded = [UploadedPart(number=1, size=16 * MiB), UploadedPart(number=2, size=16 * MiB)]
+
+    response = client.get(f"/uploads/{video_id}", headers=as_author())
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "started",
+        "part_size": 16 * MiB,
+        "parts_count": 3,
+        "uploaded": [{"number": 1, "size": 16 * MiB}, {"number": 2, "size": 16 * MiB}],
+    }
+
+
+def test_when_the_storage_is_down_the_progress_is_a_503(client: TestClient, storage: FakeStorage):
+    video_id = start(client)
+    storage.down = True
+
+    assert client.get(f"/uploads/{video_id}", headers=as_author()).status_code == 503

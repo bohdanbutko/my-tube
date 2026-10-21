@@ -4,6 +4,8 @@ from collections.abc import Iterator
 import boto3
 import httpx
 import pytest
+from alembic import command
+from alembic_support import alembic_config
 from botocore.config import Config
 from rustfs import ACCESS_KEY, BUCKET, SECRET_KEY
 from testcontainers.core.container import DockerContainer
@@ -44,3 +46,10 @@ def storage_endpoint() -> Iterator[str]:
         )
         client.create_bucket(Bucket=BUCKET)
         yield endpoint
+
+
+@pytest.fixture(scope="session")
+def database_url(postgres_url: str) -> str:
+    """The Postgres of the run with the schema made by the real migrations."""
+    command.upgrade(alembic_config(postgres_url), "head")
+    return postgres_url
