@@ -43,8 +43,11 @@ variables:
     value: http://localhost:8005
     description: ""
   - name: storage_bucket
-    value: videos-raw
+    value: raw-videos
     description: ""
+  - name: upload_size
+    value: "20000000"
+    description: The size in bytes of the file the start-upload request declares (two parts of 16 MiB or less).
   - name: user_email
     value: ada@example.com
     description: The test user. The sign-up request replaces it with a new address on every send.

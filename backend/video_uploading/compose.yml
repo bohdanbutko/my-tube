@@ -20,6 +20,8 @@ services:
     # the parts are signed for localhost:9000, the address the browser uses; the calls of the service go to `storage`.
     # The keys of the storage are the root keys of the local RustFS; a key limited to one bucket is E14.
     environment:
+      OTEL_SERVICE_NAME: video-uploading
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       VIDEO_UPLOADING_DATABASE_URL: postgresql+psycopg://uploading:${VIDEO_UPLOADING_DB_PASSWORD:?set VIDEO_UPLOADING_DB_PASSWORD in .env}@video-uploading-db:5432/uploading
       VIDEO_UPLOADING_JWKS_URL: http://auth:8000/.well-known/jwks.json
       VIDEO_UPLOADING_STORAGE_ENDPOINT: http://storage:9000

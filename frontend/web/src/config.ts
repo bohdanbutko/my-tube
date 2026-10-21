@@ -9,4 +9,5 @@ function required(name: keyof ImportMetaEnv): string {
 
 export const config = {
   authUrl: required("VITE_AUTH_URL"),
+  videoUploadingUrl: required("VITE_VIDEO_UPLOADING_URL"),
 };

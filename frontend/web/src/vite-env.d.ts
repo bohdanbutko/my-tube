@@ -2,6 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_AUTH_URL: string;
+  readonly VITE_VIDEO_UPLOADING_URL: string;
 }
 
 interface ImportMeta {

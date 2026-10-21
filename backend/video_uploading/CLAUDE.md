@@ -21,6 +21,8 @@ How it works:
 - The storage is started first and the record second: if the database fails in between, what is left is an upload nobody uses, which the lifecycle rule of the bucket aborts after a day (`mise run storage-buckets` at the root sets the rule and the CORS of the bucket).
 - The URLs are signed for `STORAGE_PUBLIC_ENDPOINT`, the address of the browser (a signature covers the host); the calls of the service go to `STORAGE_ENDPOINT`. In Compose that is `localhost:9000` and `storage:9000`.
 - `boto3` runs in threads (`asyncio.to_thread`) in one adapter, `adapters/outbound/s3/storage.py` (`aioboto3` was measured and rejected, 0036).
+- Observability as in `auth`: `setup_observability(app)` (traces to the collector, JSON logs with `trace_id`), `OTEL_SERVICE_NAME` and `OTEL_EXPORTER_OTLP_ENDPOINT` in `compose.yml`; the tests set `OTEL_SDK_DISABLED=true`. The publisher sets up its logs itself.
+- The OpenAPI document says the endpoints need a bearer token (`HTTPBearer`), so the generated client has no `authorization` parameter to fill in. The Bruno requests are in `bruno/backend/video-uploading/` (log in first: the folder sends `{{access_token}}`).
 - Confirming does not trust the client with etags: the parts and their names come from `ListParts`. The storage forgets an upload when it is finished, so if the database fails after that, the next try finds no upload in the storage but finds the object of the right size (`HeadObject`) and goes on to confirm. Two calls at the same moment both finish the upload, but the row of the upload is read `FOR UPDATE` and only the first one writes the event.
 - Not here yet: a key of the storage that is limited to one bucket (E14), and cleaning the records of uploads that were never completed (E14).
 
@@ -33,6 +35,7 @@ uv sync
 uv run uvicorn --factory video_uploading.bootstrap:create_app --reload
 mise run test      # pytest (the integration tests start Postgres and RustFS in containers, so Docker must run)
 mise run migrate   # apply the Alembic migrations to the database of VIDEO_UPLOADING_DATABASE_URL
+mise run openapi   # write openapi.json (the web client is generated from it; a test fails when it is stale)
 mise run check     # static checks CI runs: ruff check, ruff format --check, ty check, lint-imports (changes nothing)
 mise run format    # ruff check --fix and ruff format (changes files)
 ```

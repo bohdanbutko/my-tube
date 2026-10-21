@@ -12,6 +12,6 @@ export default defineConfig({
     environment: "jsdom",
     include: ["tests/**/*.test.{ts,tsx}"],
     setupFiles: ["tests/setup.ts"],
-    env: { VITE_AUTH_URL: "http://auth.test" },
+    env: { VITE_AUTH_URL: "http://auth.test", VITE_VIDEO_UPLOADING_URL: "http://uploading.test" },
   },
 });
