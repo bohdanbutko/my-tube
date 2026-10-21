@@ -10,6 +10,7 @@ from in_memory import LIMITS, NOW, FakeStorage, InMemoryDatabase, InMemoryUnitOf
 from video_uploading.adapters.inbound.http.authentication import create_current_account
 from video_uploading.adapters.inbound.http.errors import register_error_handlers
 from video_uploading.adapters.inbound.http.uploads import create_uploads_router
+from video_uploading.application.complete_upload import CompleteUpload
 from video_uploading.application.get_upload import GetUpload
 from video_uploading.application.ports import UploadedPart
 from video_uploading.application.sign_parts import SignParts
@@ -43,6 +44,7 @@ def client(database: InMemoryDatabase, storage: FakeStorage) -> TestClient:
             StartUpload(unit_of_work, storage, lambda: NOW, LIMITS),
             SignParts(unit_of_work, storage, lambda: NOW, LIMITS),
             GetUpload(unit_of_work, storage),
+            CompleteUpload(unit_of_work, storage),
         )
     )
     return TestClient(app)
@@ -58,7 +60,12 @@ def start(client: TestClient, account_id: UUID = AUTHOR) -> str:
 
 @pytest.mark.parametrize(
     ("method", "path"),
-    [("POST", "/uploads"), ("POST", f"/uploads/{uuid4()}/parts"), ("GET", f"/uploads/{uuid4()}")],
+    [
+        ("POST", "/uploads"),
+        ("POST", f"/uploads/{uuid4()}/parts"),
+        ("GET", f"/uploads/{uuid4()}"),
+        ("POST", f"/uploads/{uuid4()}/complete"),
+    ],
 )
 def test_every_endpoint_needs_an_access_token(client: TestClient, method: str, path: str):
     response = client.request(method, path, json={})
@@ -166,3 +173,74 @@ def test_when_the_storage_is_down_the_progress_is_a_503(client: TestClient, stor
     storage.down = True
 
     assert client.get(f"/uploads/{video_id}", headers=as_author()).status_code == 503
+
+
+FULL = [
+    UploadedPart(number=1, size=16 * MiB, etag="e1"),
+    UploadedPart(number=2, size=16 * MiB, etag="e2"),
+    UploadedPart(number=3, size=8 * MiB, etag="e3"),
+]
+
+
+def test_a_complete_upload_is_confirmed_and_the_event_is_written(
+    client: TestClient, storage: FakeStorage, database: InMemoryDatabase
+):
+    video_id = start(client)
+    storage.uploaded = FULL
+
+    response = client.post(f"/uploads/{video_id}/complete", headers=as_author())
+
+    assert response.status_code == 200
+    assert response.json() == {"video_id": video_id, "status": "confirmed"}
+    assert len(database.events) == 1
+
+
+def test_confirming_again_gives_the_same_answer_and_no_second_event(
+    client: TestClient, storage: FakeStorage, database: InMemoryDatabase
+):
+    video_id = start(client)
+    storage.uploaded = FULL
+    first = client.post(f"/uploads/{video_id}/complete", headers=as_author())
+
+    again = client.post(f"/uploads/{video_id}/complete", headers=as_author())
+
+    assert (again.status_code, again.json()) == (first.status_code, first.json())
+    assert len(database.events) == 1
+
+
+def test_an_upload_with_parts_missing_is_a_409_that_names_them(
+    client: TestClient, storage: FakeStorage, database: InMemoryDatabase
+):
+    video_id = start(client)
+    storage.uploaded = [FULL[0], FULL[2]]
+
+    response = client.post(f"/uploads/{video_id}/complete", headers=as_author())
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == {"message": "Some parts are not uploaded", "missing_parts": [2]}
+    assert database.events == []
+
+
+def test_somebody_elses_upload_cannot_be_confirmed(client: TestClient, storage: FakeStorage):
+    video_id = start(client)
+    storage.uploaded = FULL
+
+    assert client.post(f"/uploads/{video_id}/complete", headers=as_author(uuid4())).status_code == 404
+
+
+def test_when_the_storage_is_down_confirming_is_a_503(client: TestClient, storage: FakeStorage):
+    video_id = start(client)
+    storage.down = True
+
+    assert client.post(f"/uploads/{video_id}/complete", headers=as_author()).status_code == 503
+
+
+def test_the_progress_of_a_confirmed_upload_says_so(client: TestClient, storage: FakeStorage):
+    video_id = start(client)
+    storage.uploaded = FULL
+    client.post(f"/uploads/{video_id}/complete", headers=as_author())
+
+    body = client.get(f"/uploads/{video_id}", headers=as_author()).json()
+
+    assert body["status"] == "confirmed"
+    assert [part["number"] for part in body["uploaded"]] == [1, 2, 3]

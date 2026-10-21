@@ -3,15 +3,14 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from mytube_common.auth import Principal
 from pydantic import BaseModel
 
-from video_uploading.application.errors import StorageUnavailable, UploadNotFound
+from video_uploading.application.complete_upload import CompleteUpload
 from video_uploading.application.get_upload import GetUpload
 from video_uploading.application.sign_parts import SignParts
 from video_uploading.application.start_upload import StartUpload
-from video_uploading.domain.errors import InvalidParts, InvalidUpload
 
 
 class StartUploadRequest(BaseModel):
@@ -48,7 +47,7 @@ class UploadedPartResponse(BaseModel):
 
 
 class UploadProgressResponse(BaseModel):
-    status: Literal["started"]
+    status: Literal["started", "confirmed"]
     part_size: int
     parts_count: int
     uploaded: list[UploadedPartResponse]
@@ -57,10 +56,9 @@ class UploadProgressResponse(BaseModel):
 Responses = dict[int | str, dict[str, Any]]
 
 
-def _invalid(field: str, error: Exception) -> HTTPException:
-    # the same shape as the validation errors of FastAPI itself, so a client handles one kind of 422
-    detail = [{"loc": ["body", field], "msg": str(error), "type": f"invalid_{field}"}]
-    return HTTPException(status_code=422, detail=detail)
+class UploadConfirmed(BaseModel):
+    video_id: UUID
+    status: Literal["confirmed"]
 
 
 def create_uploads_router(
@@ -68,48 +66,41 @@ def create_uploads_router(
     start_upload: StartUpload,
     sign_parts: SignParts,
     get_upload: GetUpload,
+    complete_upload: CompleteUpload,
 ) -> APIRouter:
     router = APIRouter(prefix="/uploads")
     Account = Annotated[Principal, Depends(current_account)]  # noqa: N806
     not_found: Responses = {404: {"description": "No such upload, or it is somebody else's"}}
     storage_down: Responses = {503: {"description": "The object storage is not available"}}
+    incomplete: Responses = {409: {"description": "Some parts are not uploaded; send them and ask again"}}
 
     @router.post("", status_code=201, responses=storage_down)
     async def start(request: StartUploadRequest, account: Account) -> UploadStarted:
-        try:
-            started = await start_upload(
-                account.account_id, request.title, request.description, request.content_type, request.size
-            )
-        except InvalidUpload as error:
-            raise _invalid(error.field, error) from error
-        except StorageUnavailable as error:
-            raise HTTPException(status_code=503, detail="The storage is not available") from error
+        started = await start_upload(
+            account.account_id, request.title, request.description, request.content_type, request.size
+        )
         return UploadStarted(video_id=started.video_id, part_size=started.part_size, parts_count=started.parts_count)
 
     @router.post("/{video_id}/parts", responses=not_found)
     async def sign(video_id: UUID, request: SignPartsRequest, account: Account) -> PartsSigned:
-        try:
-            signed = await sign_parts(account.account_id, video_id, request.numbers)
-        except InvalidParts as error:
-            raise _invalid("numbers", error) from error
-        except UploadNotFound as error:
-            raise HTTPException(status_code=404, detail="No such upload") from error
+        signed = await sign_parts(account.account_id, video_id, request.numbers)
         parts = [SignedPartResponse(number=part.number, url=part.url, length=part.length) for part in signed.parts]
         return PartsSigned(parts=parts, expires_at=signed.expires_at)
 
     @router.get("/{video_id}", responses=not_found | storage_down)
     async def progress(video_id: UUID, account: Account) -> UploadProgressResponse:
-        try:
-            progress = await get_upload(account.account_id, video_id)
-        except UploadNotFound as error:
-            raise HTTPException(status_code=404, detail="No such upload") from error
-        except StorageUnavailable as error:
-            raise HTTPException(status_code=503, detail="The storage is not available") from error
+        progress = await get_upload(account.account_id, video_id)
         return UploadProgressResponse(
             status=progress.status.value,
             part_size=progress.part_size,
             parts_count=progress.parts_count,
             uploaded=[UploadedPartResponse(number=part.number, size=part.size) for part in progress.uploaded],
         )
+
+    @router.post("/{video_id}/complete", responses=not_found | storage_down | incomplete)
+    async def complete(video_id: UUID, account: Account) -> UploadConfirmed:
+        """Confirms the upload. Asking again after it was confirmed gives the same answer and tells nobody twice."""
+        await complete_upload(account.account_id, video_id)
+        return UploadConfirmed(video_id=video_id, status="confirmed")
 
     return router

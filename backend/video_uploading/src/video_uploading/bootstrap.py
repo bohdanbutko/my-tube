@@ -16,6 +16,7 @@ from video_uploading.adapters.inbound.http.uploads import create_uploads_router
 from video_uploading.adapters.outbound.postgres.readiness import database_is_up
 from video_uploading.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
 from video_uploading.adapters.outbound.s3.storage import S3ObjectStorage
+from video_uploading.application.complete_upload import CompleteUpload
 from video_uploading.application.get_upload import GetUpload
 from video_uploading.application.limits import UploadLimits
 from video_uploading.application.sign_parts import SignParts
@@ -72,6 +73,7 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
             StartUpload(unit_of_work, storage, _now, limits),
             SignParts(unit_of_work, storage, _now, limits),
             GetUpload(unit_of_work, storage),
+            CompleteUpload(unit_of_work, storage),
         )
     )
 
