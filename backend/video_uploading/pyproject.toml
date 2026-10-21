@@ -30,6 +30,7 @@ dev = [
     "import-linter>=2.15",
     "mytube-common[testing]",
     "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
     "ruff>=0.16.10",
     "ty>=0.0.84",
 ]
@@ -52,6 +53,7 @@ select = ["E", "F", "I", "B", "UP", "C901", "PLR0912", "PLR0915", "PLR2004"]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 markers = ["integration: tests against real infrastructure"]
+asyncio_mode = "auto"
 
 [tool.importlinter]
 root_package = "video_uploading"
