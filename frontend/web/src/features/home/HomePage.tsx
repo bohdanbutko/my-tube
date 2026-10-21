@@ -11,9 +11,14 @@ export function HomePage() {
       {status === "signed-in" && (
         <>
           <p>You're signed in.</p>
-          <Link to="/account" className="text-primary hover:underline">
-            Account
-          </Link>
+          <nav className="flex gap-6">
+            <Link to="/upload" className="text-primary hover:underline">
+              Upload a video
+            </Link>
+            <Link to="/account" className="text-primary hover:underline">
+              Account
+            </Link>
+          </nav>
         </>
       )}
       {status === "guest" && (
