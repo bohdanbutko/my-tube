@@ -1,3 +1,8 @@
 buckets:
   - name: loki
   - name: tempo
+  # The raw files of the uploads (0036). The browser sends the parts here with presigned URLs, so the bucket allows
+  # the origin of the web client to PUT; an upload that was never completed is aborted after a day.
+  - name: raw-videos
+    cors_origins: ["http://localhost:5173"]
+    abort_incomplete_uploads_after_days: 1
