@@ -1,0 +1,46 @@
+from uuid import UUID
+
+from sqlalchemy import insert, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from video_uploading.adapters.outbound.postgres.tables import uploads
+from video_uploading.domain.details import Description, Title
+from video_uploading.domain.upload import Upload, UploadStatus
+
+
+class PostgresUploadRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, upload: Upload) -> None:
+        await self._session.execute(
+            insert(uploads).values(
+                id=upload.id,
+                author_id=upload.author_id,
+                title=upload.title.value,
+                description=upload.description.value,
+                content_type=upload.content_type,
+                size=upload.size,
+                part_size=upload.part_size,
+                storage_upload_id=upload.storage_upload_id,
+                status=upload.status.value,
+                created_at=upload.created_at,
+            )
+        )
+
+    async def find(self, video_id: UUID) -> Upload | None:
+        row = (await self._session.execute(select(uploads).where(uploads.c.id == video_id))).mappings().first()
+        if row is None:
+            return None
+        return Upload(
+            id=row["id"],
+            author_id=row["author_id"],
+            title=Title(row["title"]),
+            description=Description(row["description"]),
+            content_type=row["content_type"],
+            size=row["size"],
+            part_size=row["part_size"],
+            storage_upload_id=row["storage_upload_id"],
+            status=UploadStatus(row["status"]),
+            created_at=row["created_at"],
+        )
