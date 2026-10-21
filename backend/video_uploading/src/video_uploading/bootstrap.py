@@ -1,35 +1,91 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
+import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy.ext.asyncio import create_async_engine
+from mytube_common.auth import JwksClient, JwtVerifier
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from video_uploading.adapters.inbound.http.authentication import create_current_account
+from video_uploading.adapters.inbound.http.errors import register_error_handlers
 from video_uploading.adapters.inbound.http.health import router as health_router
 from video_uploading.adapters.inbound.http.ready import create_ready_router
+from video_uploading.adapters.inbound.http.uploads import create_uploads_router
 from video_uploading.adapters.outbound.postgres.readiness import database_is_up
+from video_uploading.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
+from video_uploading.adapters.outbound.s3.storage import S3ObjectStorage
+from video_uploading.application.get_upload import GetUpload
+from video_uploading.application.limits import UploadLimits
+from video_uploading.application.sign_parts import SignParts
+from video_uploading.application.start_upload import StartUpload
 from video_uploading.settings import Settings
 
 DATABASE_CONNECT_TIMEOUT = 3  # seconds; a readiness check must not hang on a database that is down
+JWKS_TIMEOUT = 3  # seconds; a request must not wait long for the keys of auth
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | None = None) -> FastAPI:
+    """`jwks_http` is the HTTP client that fetches the keys of auth; the tests give one with a fake auth behind it."""
     settings = settings or Settings()
 
+    # Adapters and use cases (the only place that knows both)
     engine = create_async_engine(settings.database_url, connect_args={"connect_timeout": DATABASE_CONNECT_TIMEOUT})
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+    def unit_of_work() -> PostgresUnitOfWork:
+        return PostgresUnitOfWork(sessions)
+
+    storage = S3ObjectStorage(
+        settings.storage_endpoint,
+        settings.storage_public_endpoint or settings.storage_endpoint,
+        settings.storage_access_key,
+        settings.storage_secret_key.get_secret_value(),
+        settings.storage_bucket,
+    )
+    limits = UploadLimits(
+        max_size=settings.max_upload_size,
+        preferred_part_size=settings.part_size,
+        content_types=frozenset(settings.content_types),
+        max_parts_per_request=settings.max_parts_per_request,
+        part_url_lifetime=settings.part_url_lifetime,
+    )
+    http = jwks_http or httpx.AsyncClient(timeout=JWKS_TIMEOUT)
+    verifier = JwtVerifier(JwksClient(settings.jwks_url, http), settings.jwt_issuer)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         yield
+        await http.aclose()
         await engine.dispose()
 
     app = FastAPI(lifespan=lifespan)
+    register_error_handlers(app)
 
     # Routers
     app.include_router(health_router)
     app.include_router(create_ready_router(lambda: database_is_up(engine)))
+    app.include_router(
+        create_uploads_router(
+            create_current_account(verifier),
+            StartUpload(unit_of_work, storage, _now, limits),
+            SignParts(unit_of_work, storage, _now, limits),
+            GetUpload(unit_of_work, storage),
+        )
+    )
 
     # Middlewares
-    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins)
+    # the browser calls this service with an Authorization header, so it needs the preflight for POST and the header
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "Authorization"],
+    )
 
     return app
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)

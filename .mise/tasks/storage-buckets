@@ -30,10 +30,46 @@ s3 = boto3.client(
 )
 
 with open("infra/storage/buckets.yml") as file:
-    buckets = [bucket["name"] for bucket in yaml.safe_load(file)["buckets"]]
+    buckets = yaml.safe_load(file)["buckets"]
+
+
+def configure(bucket: dict) -> None:
+    """The settings of a bucket are put again every time: the call replaces them, so rerunning changes nothing."""
+    if origins := bucket.get("cors_origins"):
+        s3.put_bucket_cors(
+            Bucket=bucket["name"],
+            CORSConfiguration={
+                "CORSRules": [
+                    {
+                        "AllowedOrigins": origins,
+                        "AllowedMethods": ["GET", "PUT", "POST", "HEAD"],
+                        "AllowedHeaders": ["*"],
+                        "ExposeHeaders": ["ETag"],
+                    }
+                ]
+            },
+        )
+        print(f"cors:    {bucket['name']} {origins}")
+    if days := bucket.get("abort_incomplete_uploads_after_days"):
+        s3.put_bucket_lifecycle_configuration(
+            Bucket=bucket["name"],
+            LifecycleConfiguration={
+                "Rules": [
+                    {
+                        "ID": "abort-incomplete-uploads",
+                        "Status": "Enabled",
+                        "Filter": {"Prefix": ""},
+                        "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": days},
+                    }
+                ]
+            },
+        )
+        print(f"abort incomplete uploads after {days} day(s): {bucket['name']}")
+
 
 try:
-    for name in buckets:
+    for bucket in buckets:
+        name = bucket["name"]
         try:
             s3.head_bucket(Bucket=name)
             print(f"exists:  {name}")
@@ -47,6 +83,7 @@ try:
                 raise
             s3.create_bucket(Bucket=name)
             print(f"created: {name}")
+        configure(bucket)
 except EndpointConnectionError:
     sys.exit(
         "the storage is not reachable: run `docker compose up -d --wait storage` first"

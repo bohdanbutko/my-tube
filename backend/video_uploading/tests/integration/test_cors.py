@@ -81,3 +81,21 @@ def test_preflight_from_other_origin_is_rejected():
 
     assert response.status_code == 400
     assert ALLOW_ORIGIN not in response.headers
+
+
+def test_the_browser_may_send_the_access_token_when_it_posts_from_the_allowed_origin():
+    client = _make_client(["http://allowed.test"])
+
+    # what a browser asks before a POST with a JSON body and the Authorization header
+    response = client.options(
+        "/uploads",
+        headers={
+            "Origin": "http://allowed.test",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type,authorization",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers[ALLOW_ORIGIN] == "http://allowed.test"
+    assert "authorization" in response.headers["access-control-allow-headers"].lower()
