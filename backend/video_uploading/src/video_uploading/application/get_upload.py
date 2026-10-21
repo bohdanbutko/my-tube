@@ -25,5 +25,9 @@ class GetUpload:
             upload = await unit_of_work.uploads.find(video_id)
         if upload is None or upload.author_id != author_id:
             raise UploadNotFound
+        if upload.status == UploadStatus.CONFIRMED:
+            # the storage forgot the upload when it was finished; every part is in the object
+            whole = [UploadedPart(n, upload.length_of_part(n), "") for n in range(1, upload.parts_count + 1)]
+            return UploadProgress(upload.status, upload.part_size, upload.parts_count, whole)
         uploaded = await self._storage.uploaded_parts(upload.object_key, upload.storage_upload_id)
         return UploadProgress(upload.status, upload.part_size, upload.parts_count, uploaded)

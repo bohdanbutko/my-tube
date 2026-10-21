@@ -5,9 +5,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Self
 from uuid import UUID
 
-from video_uploading.application.errors import StorageUnavailable
+from video_uploading.application.errors import StorageUnavailable, UploadNotFound
 from video_uploading.application.limits import UploadLimits
 from video_uploading.application.ports import SignedPart, UploadedPart
+from video_uploading.domain.events import DomainEvent
 from video_uploading.domain.upload import Upload
 
 NOW = datetime(2026, 10, 21, 12, 0, 0, tzinfo=UTC)
@@ -26,6 +27,7 @@ class InMemoryDatabase:
     """What is committed."""
 
     uploads: dict[UUID, Upload] = field(default_factory=dict)
+    events: list[DomainEvent] = field(default_factory=list)
 
 
 class InMemoryUploads:
@@ -36,16 +38,29 @@ class InMemoryUploads:
     async def add(self, upload: Upload) -> None:
         self.staged[upload.id] = upload
 
-    async def find(self, video_id: UUID) -> Upload | None:
+    async def find(self, video_id: UUID, lock: bool = False) -> Upload | None:
         return {**self._database.uploads, **self.staged}.get(video_id)
+
+    async def update(self, upload: Upload) -> None:
+        self.staged[upload.id] = upload
+
+
+class InMemoryEvents:
+    def __init__(self) -> None:
+        self.staged: list[DomainEvent] = []
+
+    def add(self, event: DomainEvent) -> None:
+        self.staged.append(event)
 
 
 class InMemoryUnitOfWork:
     """Changes become visible in the database only on commit; leaving without a commit drops them."""
 
-    def __init__(self, database: InMemoryDatabase) -> None:
+    def __init__(self, database: InMemoryDatabase, commit_fails: bool = False) -> None:
         self._database = database
+        self._commit_fails = commit_fails
         self.uploads = InMemoryUploads(database)
+        self.events = InMemoryEvents()
 
     async def __aenter__(self) -> Self:
         return self
@@ -54,15 +69,23 @@ class InMemoryUnitOfWork:
         return None
 
     async def commit(self) -> None:
+        if self._commit_fails:
+            raise ConnectionError("the database is gone")
         self._database.uploads.update(self.uploads.staged)
+        self._database.events.extend(self.events.staged)
 
 
 class FakeStorage:
-    """Remembers what it was asked; `down` makes the calls that go over the network fail."""
+    """Remembers what it was asked; `down` makes the calls that go over the network fail.
+
+    Like S3, it forgets the upload when it is completed: the parts can no longer be listed, the object exists.
+    """
 
     def __init__(self) -> None:
         self.started: list[tuple[str, str]] = []  # (key, content type)
         self.uploaded: list[UploadedPart] = []
+        self.completed_with: list[list[UploadedPart]] = []
+        self.objects: dict[str, int] = {}  # key -> size
         self.down = False
 
     async def start_multipart_upload(self, key: str, content_type: str) -> str:
@@ -81,4 +104,19 @@ class FakeStorage:
     async def uploaded_parts(self, key: str, storage_upload_id: str) -> list[UploadedPart]:
         if self.down:
             raise StorageUnavailable
+        if key in self.objects:
+            raise UploadNotFound
         return self.uploaded
+
+    async def complete_multipart_upload(self, key: str, storage_upload_id: str, parts: list[UploadedPart]) -> None:
+        if self.down:
+            raise StorageUnavailable
+        if key in self.objects:
+            raise UploadNotFound
+        self.completed_with.append(parts)
+        self.objects[key] = sum(part.size for part in parts)
+
+    async def object_size(self, key: str) -> int | None:
+        if self.down:
+            raise StorageUnavailable
+        return self.objects.get(key)

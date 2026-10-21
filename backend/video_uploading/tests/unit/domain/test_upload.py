@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import uuid7
 
@@ -5,6 +6,7 @@ import pytest
 
 from video_uploading.domain.details import Description, Title
 from video_uploading.domain.errors import InvalidParts
+from video_uploading.domain.events import VideoUploaded
 from video_uploading.domain.upload import MAX_PARTS, MIN_PART_SIZE, Upload, UploadStatus, part_size_for
 
 MiB = 1024 * 1024
@@ -79,3 +81,29 @@ def test_the_object_of_an_upload_is_named_by_the_id_of_the_video_only():
     upload = make(size=1)
 
     assert upload.object_key == f"{upload.id}/source"
+
+
+def test_confirming_an_upload_gives_the_same_upload_with_the_new_status():
+    upload = make(size=1)
+
+    confirmed = upload.confirm()
+
+    assert confirmed.status == UploadStatus.CONFIRMED
+    assert replace(confirmed, status=UploadStatus.STARTED) == upload  # nothing else changed
+    assert upload.status == UploadStatus.STARTED  # the upload is a value: the old one is as it was
+
+
+def test_the_event_of_an_upload_has_what_the_next_services_need():
+    upload = make(size=40 * MiB)
+
+    event = VideoUploaded.of(upload)
+
+    assert event == VideoUploaded(
+        video_id=upload.id,
+        author_id=upload.author_id,
+        title="Cats",
+        description="",
+        content_type="video/mp4",
+        size=40 * MiB,
+        object_key=f"{upload.id}/source",
+    )

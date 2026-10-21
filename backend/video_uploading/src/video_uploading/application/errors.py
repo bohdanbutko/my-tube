@@ -4,3 +4,11 @@ class UploadNotFound(Exception):
 
 class StorageUnavailable(Exception):
     """The object storage did not answer or refused. Not the fault of the user."""
+
+
+class UploadIncomplete(Exception):
+    """The upload cannot be finished yet: these parts are not in the storage (or not whole). Send them and ask again."""
+
+    def __init__(self, missing: list[int]):
+        super().__init__(f"parts missing: {missing}")
+        self.missing = missing

@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
@@ -12,6 +12,7 @@ MAX_PARTS = 10_000  # S3: an upload has at most 10,000 parts
 
 class UploadStatus(StrEnum):
     STARTED = "started"
+    CONFIRMED = "confirmed"  # the file is whole in the storage and the next services were told
 
 
 def part_size_for(size: int, preferred: int) -> int:
@@ -42,6 +43,9 @@ class Upload:
     @property
     def parts_count(self) -> int:
         return -(-self.size // self.part_size)
+
+    def confirm(self) -> Upload:
+        return replace(self, status=UploadStatus.CONFIRMED)
 
     def length_of_part(self, number: int) -> int:
         """The exact length of a part: the storage is told to accept no other, and the last part has what is left."""

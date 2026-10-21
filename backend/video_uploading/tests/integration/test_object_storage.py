@@ -30,8 +30,8 @@ async def test_a_part_goes_to_the_storage_with_the_url_and_is_then_listed(storag
     assert httpx.put(first.url, content=b"a" * 5 * MiB).status_code == 200
 
     assert await storage.uploaded_parts("v1/source", upload_id) == [
-        UploadedPart(number=1, size=5 * MiB),
-        UploadedPart(number=2, size=1000),
+        UploadedPart(number=1, size=5 * MiB, etag="e1"),
+        UploadedPart(number=2, size=1000, etag="e2"),
     ]
 
 

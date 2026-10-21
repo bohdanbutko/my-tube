@@ -145,7 +145,10 @@ def test_somebody_elses_upload_and_an_unknown_one_are_both_a_404(client: TestCli
 
 def test_the_progress_lists_the_parts_the_storage_has(client: TestClient, storage: FakeStorage):
     video_id = start(client)
-    storage.uploaded = [UploadedPart(number=1, size=16 * MiB), UploadedPart(number=2, size=16 * MiB)]
+    storage.uploaded = [
+        UploadedPart(number=1, size=16 * MiB, etag="e1"),
+        UploadedPart(number=2, size=16 * MiB, etag="e2"),
+    ]
 
     response = client.get(f"/uploads/{video_id}", headers=as_author())
 

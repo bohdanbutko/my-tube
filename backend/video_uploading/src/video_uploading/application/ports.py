@@ -3,6 +3,7 @@ from datetime import timedelta
 from typing import Protocol, Self
 from uuid import UUID
 
+from video_uploading.domain.events import DomainEvent
 from video_uploading.domain.upload import Upload
 
 
@@ -17,6 +18,7 @@ class SignedPart:
 class UploadedPart:
     number: int
     size: int
+    etag: str  # what the storage calls the part; finishing the upload names the parts by it
 
 
 class ObjectStorage(Protocol):
@@ -29,13 +31,36 @@ class ObjectStorage(Protocol):
         ...
 
     async def uploaded_parts(self, key: str, storage_upload_id: str) -> list[UploadedPart]:
-        """The parts the storage has, in the order of their numbers: the source of truth about the progress."""
+        """The parts the storage has, in the order of their numbers: the source of truth about the progress.
+
+        Raises `UploadNotFound` when the storage no longer has the upload (it was finished, aborted, or expired).
+        """
+        ...
+
+    async def complete_multipart_upload(self, key: str, storage_upload_id: str, parts: list[UploadedPart]) -> None:
+        """Makes the object of the parts. Raises `UploadNotFound` when the storage no longer has the upload."""
+        ...
+
+    async def object_size(self, key: str) -> int | None:
+        """The size of the object, or None when there is no such object."""
         ...
 
 
 class UploadRepository(Protocol):
     async def add(self, upload: Upload) -> None: ...
-    async def find(self, video_id: UUID) -> Upload | None: ...
+    async def find(self, video_id: UUID, lock: bool = False) -> Upload | None:
+        """`lock` holds the row until the end of the transaction: who asks next waits for this one."""
+        ...
+
+    async def update(self, upload: Upload) -> None:
+        """Saves the status of an upload that exists (the only thing about an upload that changes)."""
+        ...
+
+
+class Events(Protocol):
+    """The events of the unit of work; they are saved together with its data (the outbox)."""
+
+    def add(self, event: DomainEvent) -> None: ...
 
 
 class UnitOfWork(Protocol):
@@ -43,6 +68,9 @@ class UnitOfWork(Protocol):
 
     @property
     def uploads(self) -> UploadRepository: ...
+
+    @property
+    def events(self) -> Events: ...
 
     async def __aenter__(self) -> Self: ...
     async def __aexit__(self, *exception) -> None: ...
