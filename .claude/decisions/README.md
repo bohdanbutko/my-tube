@@ -60,3 +60,4 @@ Short records of significant decisions: context, options, decision, consequences
 | [0033](0033-observability-in-common.md)                | Observability in common: explicit OpenTelemetry setup, structlog to stdout                     | accepted                               |
 | [0034](0034-auth-tokens.md)                            | Auth tokens: ES256 access JWT, opaque refresh token in an httpOnly cookie, the key from a file | accepted                               |
 | [0035](0035-web-client-stack.md)                       | The web client: Vite, React, TypeScript, oxlint, shadcn/ui                                     | accepted                               |
+| [0036](0036-multipart-video-upload.md)                 | Video upload in parts: S3 multipart with presigned part URLs                                   | accepted                               |
