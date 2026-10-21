@@ -35,7 +35,7 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
     sessions = async_sessionmaker(engine, expire_on_commit=False)
 
     def unit_of_work() -> PostgresUnitOfWork:
-        return PostgresUnitOfWork(sessions)
+        return PostgresUnitOfWork(sessions, settings.storage_bucket)
 
     storage = S3ObjectStorage(
         settings.storage_endpoint,

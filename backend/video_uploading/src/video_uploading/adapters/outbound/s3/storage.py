@@ -13,6 +13,10 @@ CONNECT_TIMEOUT = 3  # seconds
 READ_TIMEOUT = 10
 
 
+class ObjectNotFound(Exception):
+    """There is no such object in the bucket (inside this adapter: `object_size` turns it into None)."""
+
+
 class S3ObjectStorage:
     """The object storage over the S3 API (RustFS locally, S3-compatible storage elsewhere, 0036).
 
@@ -69,16 +73,39 @@ class S3ObjectStorage:
             pages = self._client.get_paginator("list_parts").paginate(
                 Bucket=self._bucket, Key=key, UploadId=storage_upload_id
             )
-            return [UploadedPart(part["PartNumber"], part["Size"]) for page in pages for part in page.get("Parts", [])]
+            return [
+                UploadedPart(part["PartNumber"], part["Size"], part["ETag"])
+                for page in pages
+                for part in page.get("Parts", [])
+            ]
 
         return await self._call(list_all)
+
+    async def complete_multipart_upload(self, key: str, storage_upload_id: str, parts: list[UploadedPart]) -> None:
+        await self._call(
+            self._client.complete_multipart_upload,
+            Bucket=self._bucket,
+            Key=key,
+            UploadId=storage_upload_id,
+            MultipartUpload={"Parts": [{"PartNumber": part.number, "ETag": part.etag} for part in parts]},
+        )
+
+    async def object_size(self, key: str) -> int | None:
+        try:
+            head = await self._call(self._client.head_object, Bucket=self._bucket, Key=key)
+        except ObjectNotFound:
+            return None
+        return head["ContentLength"]
 
     async def _call(self, function: Any, **arguments: Any) -> Any:
         try:
             return await asyncio.to_thread(function, **arguments)
         except ClientError as error:
-            if error.response.get("Error", {}).get("Code") == "NoSuchUpload":
-                raise UploadNotFound from error  # aborted, or removed by the lifecycle rule of the bucket
+            code = error.response.get("Error", {}).get("Code")
+            if code == "NoSuchUpload":
+                raise UploadNotFound from error  # finished, aborted, or removed by the lifecycle rule of the bucket
+            if code in ("404", "NoSuchKey", "NotFound"):
+                raise ObjectNotFound from error
             raise StorageUnavailable from error
         except BotoCoreError as error:
             raise StorageUnavailable from error

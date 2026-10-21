@@ -1,3 +1,4 @@
+from mytube_common.outbox import outbox_table
 from sqlalchemy import BigInteger, Column, DateTime, Integer, MetaData, Table, Text, Uuid
 
 metadata = MetaData()
@@ -17,3 +18,6 @@ uploads = Table(
     Column("status", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
 )
+
+# The events of the service wait here until the outbox publisher sends them (0030).
+outbox = outbox_table(metadata)
