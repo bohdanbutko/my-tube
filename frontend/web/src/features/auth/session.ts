@@ -1,10 +1,11 @@
 import { authClient } from "@/api/auth/client";
-import type { components } from "@/api/auth/schema";
+import { fieldErrors } from "@/api/validation-errors";
 import { queryClient } from "@/lib/query-client";
 
 import { useSession } from "./session-store";
 
-type Field = "email" | "password";
+const FIELDS = ["email", "password"] as const;
+type Field = (typeof FIELDS)[number];
 
 export type AuthResult =
   | { ok: true }
@@ -85,17 +86,7 @@ export async function logOut(): Promise<void> {
 function refusal(status: number, error: unknown): AuthResult {
   if (status === 401) return { ok: false, reason: "invalid-credentials" };
   if (status === 409) return { ok: false, reason: "email-taken" };
-  if (status === 422) return { ok: false, reason: "invalid-input", fields: fieldsOf(error) };
+  if (status === 422)
+    return { ok: false, reason: "invalid-input", fields: fieldErrors(error, FIELDS) };
   return { ok: false, reason: "unavailable" };
-}
-
-/** The 422 of the services names the field in `loc` (["body", "email"]) and says what is wrong in `msg`. */
-function fieldsOf(error: unknown): Partial<Record<Field, string>> {
-  const { detail } = (error ?? {}) as Partial<components["schemas"]["HTTPValidationError"]>;
-  const fields: Partial<Record<Field, string>> = {};
-  for (const problem of detail ?? []) {
-    const name = problem.loc[1];
-    if (name === "email" || name === "password") fields[name] ??= problem.msg;
-  }
-  return fields;
 }
