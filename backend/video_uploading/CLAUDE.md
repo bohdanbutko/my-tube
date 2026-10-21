@@ -4,14 +4,15 @@ Ingestion service: issues presigned URLs for direct uploads, confirms an upload,
 
 ## Status
 
-E4-S1 is done: an upload in parts (decision 0036). E4-S2, the confirmation and the `VideoUploaded` event, comes next. The flow is in `flows/video-upload.md`. Every endpoint needs an access token (`Authorization: Bearer`): a missing, expired, or forged one is a **401** with `WWW-Authenticate: Bearer`; when the keys of `auth` cannot be had at all it is a **503** (`adapters/inbound/http/authentication.py`, built on `mytube_common.auth`).
+E4 is done: an upload in parts (E4-S1) and its confirmation with the `VideoUploaded` event (E4-S2), decision 0036. The flow is in `flows/video-upload.md`. Every endpoint needs an access token (`Authorization: Bearer`): a missing, expired, or forged one is a **401** with `WWW-Authenticate: Bearer`; when the keys of `auth` cannot be had at all it is a **503** (`adapters/inbound/http/authentication.py`, built on `mytube_common.auth`).
 
-| Endpoint                    | What it does                                                                                                                                                                         |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `POST /uploads`             | `{title, description, content_type, size}` -> 201 `{video_id, part_size, parts_count}`. Starts the multipart upload in the storage and keeps the record. 422 names the field         |
-| `POST /uploads/{id}/parts`  | `{numbers}` -> the presigned URLs of those parts (at most 100 at a time), each made for the exact length of its part, and the time they expire. 404 for an unknown or foreign upload |
-| `GET /uploads/{id}`         | The status and the parts the storage already has (`ListParts` is the source of truth): how an interrupted upload continues                                                           |
-| `GET /health`, `GET /ready` | Liveness; readiness (503 while the database is down)                                                                                                                                 |
+| Endpoint                      | What it does                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /uploads`               | `{title, description, content_type, size}` -> 201 `{video_id, part_size, parts_count}`. Starts the multipart upload in the storage and keeps the record. 422 names the field                                                                                                                                                                                                                 |
+| `POST /uploads/{id}/parts`    | `{numbers}` -> the presigned URLs of those parts (at most 100 at a time), each made for the exact length of its part, and the time they expire. 404 for an unknown or foreign upload                                                                                                                                                                                                         |
+| `GET /uploads/{id}`           | The status and the parts the storage already has (`ListParts` is the source of truth): how an interrupted upload continues                                                                                                                                                                                                                                                                   |
+| `POST /uploads/{id}/complete` | The client says it sent every part (no body). The service lists the parts itself and checks that every one is there with the length it was signed for: otherwise **409** with `missing_parts`. Then it finishes the upload in the storage and, in one transaction, marks the upload `confirmed` and writes `VideoUploaded` to the outbox. Asking again gives the same 200 and writes nothing |
+| `GET /health`, `GET /ready`   | Liveness; readiness (503 while the database is down)                                                                                                                                                                                                                                                                                                                                         |
 
 How it works:
 
@@ -20,7 +21,8 @@ How it works:
 - The storage is started first and the record second: if the database fails in between, what is left is an upload nobody uses, which the lifecycle rule of the bucket aborts after a day (`mise run storage-buckets` at the root sets the rule and the CORS of the bucket).
 - The URLs are signed for `STORAGE_PUBLIC_ENDPOINT`, the address of the browser (a signature covers the host); the calls of the service go to `STORAGE_ENDPOINT`. In Compose that is `localhost:9000` and `storage:9000`.
 - `boto3` runs in threads (`asyncio.to_thread`) in one adapter, `adapters/outbound/s3/storage.py` (`aioboto3` was measured and rejected, 0036).
-- Not here yet: the confirmation, the event, a key of the storage that is limited to one bucket (E14), and cleaning the records of uploads that were never completed (E14).
+- Confirming does not trust the client with etags: the parts and their names come from `ListParts`. The storage forgets an upload when it is finished, so if the database fails after that, the next try finds no upload in the storage but finds the object of the right size (`HeadObject`) and goes on to confirm. Two calls at the same moment both finish the upload, but the row of the upload is read `FOR UPDATE` and only the first one writes the event.
+- Not here yet: a key of the storage that is limited to one bucket (E14), and cleaning the records of uploads that were never completed (E14).
 
 ## Run and test
 
@@ -64,7 +66,7 @@ The password of the database is `VIDEO_UPLOADING_DB_PASSWORD` in the `.env` at t
 
 ## Topics
 
-Publishes (planned with E4-S2, through the outbox): `video-uploads` (`VideoUploaded`). Consumes nothing.
+Publishes through the outbox: `video-uploads` (`VideoUploaded`, key `video_id`; the schema is `schemas/video-uploads/VideoUploaded.avsc`, registered by `mise run schemas-register` from the root). Consumes nothing. The container `video-uploading-outbox-publisher` (`python -m video_uploading.outbox_publisher`, the same image) publishes the outbox; it has its own settings, `PublisherSettings`: `VIDEO_UPLOADING_DATABASE_URL`, `VIDEO_UPLOADING_KAFKA_BOOTSTRAP_SERVERS`, `VIDEO_UPLOADING_SCHEMA_REGISTRY_URL`, and `VIDEO_UPLOADING_SCHEMAS_DIR` (default `schemas`). The bucket of the raw file is added to the message by the outbox adapter: it is a matter of the deployment, not of the domain.
 
 ## Local specifics
 

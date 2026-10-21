@@ -60,6 +60,24 @@ services:
         condition: service_healthy
     restart: "no"
 
+  # Publishes the events of the outbox to Kafka (0030). The image of the service, another command. Kafka and Schema
+  # Registry come from the root Compose file; until they are up, it logs the failure and tries again.
+  video-uploading-outbox-publisher:
+    logging: *logging
+    build:
+      context: .
+      secrets:
+        - github_token
+    command: ["python", "-m", "video_uploading.outbox_publisher"]
+    environment:
+      OTEL_SERVICE_NAME: video-uploading-outbox-publisher
+      VIDEO_UPLOADING_DATABASE_URL: postgresql+psycopg://uploading:${VIDEO_UPLOADING_DB_PASSWORD:?set VIDEO_UPLOADING_DB_PASSWORD in .env}@video-uploading-db:5432/uploading
+      VIDEO_UPLOADING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      VIDEO_UPLOADING_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+    depends_on:
+      video-uploading-migrate:
+        condition: service_completed_successfully
+
   video-uploading-db:
     logging: *logging
     image: postgres:18-alpine

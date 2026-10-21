@@ -4,78 +4,18 @@ confirmation makes the object, tells the next services once, and refuses an uplo
 """
 
 import asyncio
-from collections.abc import AsyncGenerator
-from uuid import uuid4
 
 import httpx
 import pytest
 from db_helpers import rows
-from fake_auth import SigningKey, jwks_http
-from fastapi import FastAPI
+from flow_support import SIZE, MiB, send_parts, start
 from rustfs import ACCESS_KEY, BUCKET, SECRET_KEY
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from video_uploading.adapters.outbound.postgres.tables import outbox, uploads
 from video_uploading.adapters.outbound.s3.storage import S3ObjectStorage
-from video_uploading.bootstrap import create_app
-from video_uploading.settings import Settings
 
 pytestmark = pytest.mark.integration
-
-MiB = 1024 * 1024
-SIZE = 10 * MiB + 1234  # 5 MiB + 5 MiB + 1234 bytes with the parts of 5 MiB
-
-
-@pytest.fixture
-def public_endpoint(storage_endpoint: str) -> str:
-    """Another address of the same storage: the service calls it at one, and tells the browser to use the other."""
-    swapped = storage_endpoint.replace("localhost", "127.0.0.1")
-    return swapped if swapped != storage_endpoint else storage_endpoint.replace("127.0.0.1", "localhost")
-
-
-@pytest.fixture
-def app(database_url: str, storage_endpoint: str, public_endpoint: str, engine: AsyncEngine) -> FastAPI:
-    assert public_endpoint != storage_endpoint
-    key = SigningKey()
-    app = create_app(
-        Settings(
-            database_url=database_url,
-            storage_endpoint=storage_endpoint,
-            storage_public_endpoint=public_endpoint,
-            storage_access_key=ACCESS_KEY,
-            storage_secret_key=SECRET_KEY,
-            storage_bucket=BUCKET,
-            part_size=5 * MiB,  # the smallest the storage accepts, so the test sends little
-        ),
-        jwks_http=jwks_http(key),
-    )
-    app.state.token = key.token(uuid4())
-    return app
-
-
-@pytest.fixture
-async def client(app: FastAPI) -> AsyncGenerator[httpx.AsyncClient]:
-    headers = {"Authorization": f"Bearer {app.state.token}"}
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://service", headers=headers
-    ) as c:
-        yield c
-
-
-async def start(client: httpx.AsyncClient) -> dict:
-    response = await client.post(
-        "/uploads", json={"title": "Cats", "description": "", "content_type": "video/mp4", "size": SIZE}
-    )
-    assert response.status_code == 201
-    return response.json()
-
-
-async def send_parts(client: httpx.AsyncClient, video_id: str, numbers: list[int]) -> None:
-    """What the browser does: asks for the URLs, then a PUT of the bytes of each part to its URL, nothing else."""
-    signed = (await client.post(f"/uploads/{video_id}/parts", json={"numbers": numbers})).json()["parts"]
-    async with httpx.AsyncClient() as storage:
-        for part in signed:
-            assert (await storage.put(part["url"], content=b"x" * part["length"])).status_code == 200
 
 
 async def test_a_file_goes_to_the_storage_in_parts_with_the_urls_the_service_issued_and_an_interruption_costs_one_part(
