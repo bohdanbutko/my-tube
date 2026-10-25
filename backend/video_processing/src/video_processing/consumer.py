@@ -1,7 +1,6 @@
 """The main of the `video-processing-consumer` container: python -m video_processing.consumer."""
 
 import asyncio
-import logging
 import signal
 from datetime import UTC, datetime
 
@@ -19,10 +18,7 @@ from video_processing.adapters.outbound.postgres.unit_of_work import PostgresUni
 from video_processing.adapters.outbound.rabbitmq.job_queue import RabbitMqJobQueue
 from video_processing.application.enqueue_transcoding import EnqueueTranscoding
 from video_processing.settings import ConsumerSettings
-
-log = logging.getLogger(__name__)
-
-RETRY_PAUSE = 5  # seconds before the consumer starts again after it stopped on an error
+from video_processing.supervision import keep_running
 
 
 async def run_consumer(settings: ConsumerSettings, stop: asyncio.Event) -> None:
@@ -43,15 +39,7 @@ async def run_consumer(settings: ConsumerSettings, stop: asyncio.Event) -> None:
         reader_schemas={EVENT_TYPE: READER_SCHEMA},
     )
     try:
-        while not stop.is_set():
-            try:
-                await consumer.run(stop)
-            except Exception:
-                log.exception("the consumer stopped on an error; it starts again in %s seconds", RETRY_PAUSE)
-                try:
-                    await asyncio.wait_for(stop.wait(), timeout=RETRY_PAUSE)
-                except TimeoutError:
-                    pass
+        await keep_running(lambda: consumer.run(stop), stop, "the consumer")
     finally:
         await queue.close()
         await engine.dispose()
