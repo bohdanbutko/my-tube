@@ -23,9 +23,10 @@ services:
       VIDEO_PROCESSING_DATABASE_URL: postgresql+psycopg://processing:${VIDEO_PROCESSING_DB_PASSWORD:?set VIDEO_PROCESSING_DB_PASSWORD in .env}@video-processing-db:5432/processing
       VIDEO_PROCESSING_RABBITMQ_URL: amqp://${RABBITMQ_USER:?set RABBITMQ_USER in .env}:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}@rabbitmq:5672/
     # The broker is in the root Compose file: the service tells /ready while it is not there, so it does not wait for it.
+    # The schema is made before the service starts (one-shot job below), not by the service itself.
     depends_on:
-      video-processing-db:
-        condition: service_healthy
+      video-processing-migrate:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:8003:8000"
     healthcheck:
@@ -39,6 +40,43 @@ services:
       retries: 3
       start_period: 5s
     # uvicorn waits up to 20s for in-flight requests (Dockerfile); the grace period must be longer
+    stop_grace_period: 30s
+
+  # Applies the migrations of the service to its database and exits (0029). It is the image of the service.
+  video-processing-migrate:
+    logging: *logging
+    build:
+      context: .
+      secrets:
+        - github_token
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      VIDEO_PROCESSING_DATABASE_URL: postgresql+psycopg://processing:${VIDEO_PROCESSING_DB_PASSWORD:?set VIDEO_PROCESSING_DB_PASSWORD in .env}@video-processing-db:5432/processing
+    depends_on:
+      video-processing-db:
+        condition: service_healthy
+    restart: "no"
+
+  # Reads video-uploads and puts a job for every uploaded video in the queue of the workers (E5-S1). The image of the
+  # service, another command. Kafka, Schema Registry, and RabbitMQ come from the root Compose file; until they are up it
+  # logs the failure and tries again.
+  video-processing-consumer:
+    logging: *logging
+    build:
+      context: .
+      secrets:
+        - github_token
+    command: ["python", "-m", "video_processing.consumer"]
+    environment:
+      OTEL_SERVICE_NAME: video-processing-consumer
+      VIDEO_PROCESSING_DATABASE_URL: postgresql+psycopg://processing:${VIDEO_PROCESSING_DB_PASSWORD:?set VIDEO_PROCESSING_DB_PASSWORD in .env}@video-processing-db:5432/processing
+      VIDEO_PROCESSING_RABBITMQ_URL: amqp://${RABBITMQ_USER:?set RABBITMQ_USER in .env}:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}@rabbitmq:5672/
+      VIDEO_PROCESSING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      VIDEO_PROCESSING_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+    depends_on:
+      video-processing-migrate:
+        condition: service_completed_successfully
+    # a signal stops the consumer after the event it is handling
     stop_grace_period: 30s
 
   video-processing-db:

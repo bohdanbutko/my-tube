@@ -7,3 +7,15 @@ class Settings(BaseSettings):
     rabbitmq_url: str  # amqp://user:password@host:5672/
 
     model_config = SettingsConfigDict(env_prefix="VIDEO_PROCESSING_")
+
+
+class ConsumerSettings(BaseSettings):
+    """The settings of the process that reads `video-uploads`, which has no use for CORS and the like."""
+
+    database_url: str
+    rabbitmq_url: str
+    kafka_bootstrap_servers: str  # host:port
+    schema_registry_url: str
+    consumer_group: str = "video-processing"
+
+    model_config = SettingsConfigDict(env_prefix="VIDEO_PROCESSING_")

@@ -1,0 +1,113 @@
+import asyncio
+import json
+from collections.abc import Callable
+from uuid import uuid7
+
+import pytest
+from db_helpers import rows
+from mytube_common.events import EventEnvelope
+from mytube_common.kafka import KafkaEventBroker
+from mytube_common.testing.kafka import KafkaStack
+from rabbit import drain
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from video_processing.adapters.outbound.postgres.tables import processing_jobs
+from video_processing.consumer import run_consumer
+from video_processing.settings import ConsumerSettings
+
+pytestmark = pytest.mark.integration
+
+TOPIC = "video-uploads"
+TYPE = "mytube.video_uploading.VideoUploaded"
+# The schema of the publisher (video_uploading) as a test fixture: this service never imports the code of another one.
+WRITER_SCHEMA = json.dumps(
+    {
+        "type": "record",
+        "name": "VideoUploaded",
+        "namespace": "mytube.video_uploading",
+        "fields": [
+            {"name": "video_id", "type": "string"},
+            {"name": "author_id", "type": "string"},
+            {"name": "title", "type": "string"},
+            {"name": "description", "type": "string", "default": ""},
+            {"name": "content_type", "type": "string"},
+            {"name": "size", "type": "long"},
+            {"name": "bucket", "type": "string"},
+            {"name": "object_key", "type": "string"},
+        ],
+    }
+)
+
+
+def uploaded(video_id: str) -> EventEnvelope:
+    return EventEnvelope.create(
+        TYPE,
+        "video_uploading",
+        video_id,
+        {
+            "video_id": video_id,
+            "author_id": str(uuid7()),
+            "title": "Cats",
+            "description": "",
+            "content_type": "video/mp4",
+            "size": 40 * 1024 * 1024 * 1024,
+            "bucket": "raw-videos",
+            "object_key": f"{video_id}/source",
+        },
+    )
+
+
+async def until(condition: Callable[[], object], timeout: float = 60) -> None:
+    async with asyncio.timeout(timeout):
+        while not await _truthy(condition()):
+            await asyncio.sleep(0.1)
+
+
+async def _truthy(value: object) -> bool:
+    return bool(await value) if asyncio.iscoroutine(value) else bool(value)
+
+
+async def test_an_uploaded_video_gets_one_job_in_the_queue_however_many_times_the_event_arrives(
+    kafka_stack: KafkaStack, database_url: str, engine: AsyncEngine, rabbitmq_url: str
+):
+    kafka_stack.create_topic(TOPIC)
+    kafka_stack.register_schema(f"{TOPIC}-{TYPE}", WRITER_SCHEMA)
+    settings = ConsumerSettings(
+        database_url=database_url,
+        rabbitmq_url=rabbitmq_url,
+        kafka_bootstrap_servers=kafka_stack.bootstrap_servers,
+        schema_registry_url=kafka_stack.registry_url,
+    )
+    video_id = str(uuid7())
+    stop = asyncio.Event()
+    consumer = asyncio.create_task(run_consumer(settings, stop))
+    broker = KafkaEventBroker(kafka_stack.bootstrap_servers, kafka_stack.registry_url, {TYPE: WRITER_SCHEMA})
+    try:
+        await broker.publish(TOPIC, uploaded(video_id))
+        await broker.publish(TOPIC, uploaded(video_id))  # delivered twice: the same video
+        other = str(uuid7())
+        await broker.publish(TOPIC, uploaded(other))  # a marker: when its job exists, the two above are handled
+        await until(lambda: _row_of(engine, other))
+    finally:
+        await broker.close()
+        stop.set()
+        await asyncio.wait_for(consumer, timeout=30)
+
+    jobs = {str(row["video_id"]): row for row in await rows(engine, processing_jobs)}
+    assert set(jobs) == {video_id, other}  # one job per video
+    job = jobs[video_id]
+    assert (job["bucket"], job["object_key"], job["content_type"], job["size"], job["status"]) == (
+        "raw-videos",
+        f"{video_id}/source",
+        "video/mp4",
+        40 * 1024 * 1024 * 1024,
+        "queued",
+    )
+    assert job["enqueued_at"] is not None
+    messages = [json.loads(message.body)["video_id"] for message in await drain(rabbitmq_url)]
+    assert sorted(messages) == sorted([video_id, other])  # one message per video, not one per event
+
+
+async def _row_of(engine: AsyncEngine, video_id: str) -> bool:
+    # its job is saved and the queue took it: the two events of the other video came before, so they are handled
+    return any(str(r["video_id"]) == video_id and r["enqueued_at"] for r in await rows(engine, processing_jobs))
