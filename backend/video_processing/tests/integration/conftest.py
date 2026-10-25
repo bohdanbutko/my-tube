@@ -1,9 +1,11 @@
 import time
 from collections.abc import AsyncGenerator, Iterator
 
+import httpx
 import pytest
 from alembic import command
 from alembic_support import alembic_config
+from rustfs import PROCESSED_BUCKET, RAW_BUCKET, STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY, s3_client
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -43,3 +45,34 @@ async def engine(database_url: str) -> AsyncGenerator[AsyncEngine]:
     async with engine.begin() as connection:
         await connection.execute(text("TRUNCATE processing_jobs, outbox"))
     await engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def storage_endpoint() -> Iterator[str]:
+    """One real RustFS (the object storage of the stack) for the whole run, with the buckets of the videos."""
+    container = (
+        DockerContainer("rustfs/rustfs:1.0.1")
+        .with_exposed_ports(9000)
+        .with_env("RUSTFS_ADDRESS", ":9000")
+        .with_env("RUSTFS_VOLUMES", "/data")
+        .with_env("RUSTFS_ACCESS_KEY", STORAGE_ACCESS_KEY)
+        .with_env("RUSTFS_SECRET_KEY", STORAGE_SECRET_KEY)
+        # the image runs as 10001, which cannot write into a fresh /data; a container of a test may run as root
+        .with_kwargs(user="root")
+    )
+    with container:
+        endpoint = f"http://{container.get_container_host_ip()}:{container.get_exposed_port(9000)}"
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                if httpx.get(f"{endpoint}/health").status_code == 200:
+                    break
+            except httpx.HTTPError:
+                pass
+            if time.monotonic() > deadline:
+                raise TimeoutError("the storage did not start")
+            time.sleep(0.5)
+        client = s3_client(endpoint)
+        for bucket in (RAW_BUCKET, PROCESSED_BUCKET):
+            client.create_bucket(Bucket=bucket)
+        yield endpoint
