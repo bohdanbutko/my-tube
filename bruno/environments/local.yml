@@ -18,6 +18,15 @@ variables:
   - secret: true
     name: storage_secret_key
     description: ""
+  - name: rabbitmq_url
+    value: http://localhost:15672
+    description: The management API of RabbitMQ
+  - secret: true
+    name: rabbitmq_user
+    description: RABBITMQ_USER from the .env at the root of the repository. Enter it yourself, it is not stored in the repository.
+  - secret: true
+    name: rabbitmq_password
+    description: RABBITMQ_PASSWORD from the .env at the root of the repository. Enter it yourself, it is not stored in the repository.
   - name: kafka_rest_url
     value: http://localhost:8082
     description: ""
