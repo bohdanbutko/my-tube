@@ -17,11 +17,8 @@ CONTENT_TYPES = {".m3u8": "application/vnd.apple.mpegurl", ".ts": "video/mp2t", 
 
 
 class S3ObjectStorage:
-    """The object storage over the S3 API (RustFS locally, S3-compatible storage elsewhere).
-
-    boto3 is blocking, so the calls run in a thread (`asyncio.to_thread`). Files go to and from the disk in pieces: a
-    raw video may be many gigabytes and never sits in memory.
-    """
+    """The object storage over the S3 API. boto3 is blocking, so its calls run in a thread; files go to and from the
+    disk in pieces, as a raw video may be many gigabytes."""
 
     def __init__(self, endpoint: str, access_key: str, secret_key: str):
         self._client: Any = boto3.client(

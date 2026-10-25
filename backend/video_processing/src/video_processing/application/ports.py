@@ -21,9 +21,7 @@ class JobRepository(Protocol):
         """`lock` holds the row until the end of the transaction: who asks next waits for this one."""
         ...
 
-    async def update(self, job: TranscodingJob) -> None:
-        """Saves the state of a job that exists."""
-        ...
+    async def update(self, job: TranscodingJob) -> None: ...
 
 
 class Events(Protocol):
@@ -81,13 +79,13 @@ class Transcoded:
 
 class MediaToolkit(Protocol):
     async def probe(self, path: Path) -> MediaInfo:
-        """Looks at the file. Raises `UnplayableMedia` when it is not a video that can be processed."""
+        """Raises `UnplayableMedia` when the file is not a video that can be processed."""
         ...
 
     async def transcode(self, source: Path, info: MediaInfo, output: Path) -> Transcoded:
         """Makes the HLS renditions and the preview in `output`. Raises `UnplayableMedia` when the file cannot be done.
 
-        When the task that runs it is cancelled it stops what it started (a process of ffmpeg, for one).
+        A cancelled task stops what it started (a process of ffmpeg, for one).
         """
         ...
 

@@ -3,8 +3,7 @@ from sqlalchemy import BigInteger, Column, DateTime, MetaData, Table, Text, Uuid
 
 metadata = MetaData()
 
-# The work of transcoding the raw file of a video: one row per video, the id of the video is the key, which makes a
-# repeated event harmless. The raw file is as the event of the upload described it.
+# One row per video: the id of the video is the key, which makes a repeated event harmless.
 processing_jobs = Table(
     "processing_jobs",
     metadata,

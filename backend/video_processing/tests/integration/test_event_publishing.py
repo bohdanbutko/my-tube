@@ -52,10 +52,11 @@ async def test_the_events_of_the_result_reach_video_processing_through_the_outbo
     )
     consuming = asyncio.create_task(consumer.run(stop))
     ready, failed = uuid7(), uuid7()
-    async with PostgresUnitOfWork(async_sessionmaker(engine, expire_on_commit=False), "processed-videos") as uow:
+    async with PostgresUnitOfWork(async_sessionmaker(engine, expire_on_commit=False)) as uow:
         uow.events.add(
             VideoReady(
                 ready,
+                "processed-videos",
                 f"{ready}/hls/master.m3u8",
                 f"{ready}/preview.jpg",
                 12.5,

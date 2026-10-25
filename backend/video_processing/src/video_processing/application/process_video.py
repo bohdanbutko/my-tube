@@ -30,14 +30,10 @@ class ProcessVideo:
     """The work of a worker on one message of the queue: take the job, make the renditions and the preview, store
     them, and tell the result (E5-S2…S4).
 
-    - A job is taken once. A second message of a job that a worker is busy with is answered and left alone; a message
-      that comes back (`redelivered`) for a job in process means the worker that had it is gone: the job is taken over.
-    - A file that cannot be made into a video fails the job with a reason (`VideoFailed`) and the message is answered:
-      trying again would not help, and the job must not hang.
-    - Anything else (the storage, the database, a stop of the worker) is not the fault of the video: the job goes back
-      to the queue and the message is to be tried again. If even that cannot be written down, the job stays in process,
-      and the message that comes back takes it over.
-    - The files of the video live in a directory that is removed in every case.
+    - A job is taken once; a message that comes back (`redelivered`) for a job in process takes it over.
+    - A file that cannot be made into a video fails the job (`VideoFailed`) and the message is answered: trying again
+      would not help.
+    - Anything else (the storage, the database, a stop) is not the fault of the video: the job goes back to the queue.
     """
 
     def __init__(
@@ -111,6 +107,7 @@ class ProcessVideo:
             await self._storage.upload_directory(self._processed_bucket, prefix, output)
         return VideoReady(
             video_id=job.video_id,
+            bucket=self._processed_bucket,
             master_playlist_key=prefix + transcoded.master_playlist,
             preview_key=prefix + transcoded.preview,
             duration_seconds=info.duration_seconds,

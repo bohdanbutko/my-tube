@@ -36,7 +36,7 @@ class PostgresJobRepository:
     async def find(self, video_id: UUID, lock: bool = False) -> TranscodingJob | None:
         query = select(processing_jobs).where(processing_jobs.c.video_id == video_id)
         if lock:
-            query = query.with_for_update()  # FOR UPDATE: held until the transaction ends
+            query = query.with_for_update()
         row = (await self._session.execute(query)).mappings().first()
         if row is None:
             return None

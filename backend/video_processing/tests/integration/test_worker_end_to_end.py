@@ -48,7 +48,7 @@ async def a_job_in_the_queue(
         s3_client(storage_endpoint).put_object(Bucket=RAW_BUCKET, Key=key, Body=raw)
     job = TranscodingJob.new(video_id, RawFile(RAW_BUCKET, key, "video/mp4", 12), datetime.now(UTC))
     uow: Callable[[], PostgresUnitOfWork] = lambda: PostgresUnitOfWork(  # noqa: E731
-        async_sessionmaker(engine, expire_on_commit=False), PROCESSED_BUCKET
+        async_sessionmaker(engine, expire_on_commit=False)
     )
     async with uow() as unit_of_work:
         await unit_of_work.jobs.add_if_absent(job)
