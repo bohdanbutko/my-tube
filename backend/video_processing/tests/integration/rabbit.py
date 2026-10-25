@@ -1,4 +1,5 @@
 import aio_pika
+
 from video_processing.adapters.outbound.rabbitmq.topology import QUEUE, declare_queues
 
 

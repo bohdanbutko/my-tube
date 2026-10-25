@@ -12,12 +12,12 @@ from in_memory import FakeMedia
 from rabbit import drain
 from rustfs import PROCESSED_BUCKET, RAW_BUCKET, STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY, s3_client
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
-from video_processing.adapters.outbound.rabbitmq.topology import DEAD_LETTER_QUEUE
 
 from video_processing.adapters.outbound.ffmpeg.toolkit import FfmpegToolkit
 from video_processing.adapters.outbound.postgres.tables import outbox, processing_jobs
 from video_processing.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
 from video_processing.adapters.outbound.rabbitmq.job_queue import RabbitMqJobQueue
+from video_processing.adapters.outbound.rabbitmq.topology import DEAD_LETTER_QUEUE
 from video_processing.application.errors import UnplayableMedia
 from video_processing.domain.job import RawFile, TranscodingJob
 from video_processing.settings import WorkerSettings

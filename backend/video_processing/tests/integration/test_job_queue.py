@@ -4,9 +4,9 @@ from uuid import uuid7
 import aio_pika
 import pytest
 from rabbit import drain
-from video_processing.adapters.outbound.rabbitmq.topology import QUEUE, declare_queues
 
 from video_processing.adapters.outbound.rabbitmq.job_queue import RabbitMqJobQueue
+from video_processing.adapters.outbound.rabbitmq.topology import QUEUE, declare_queues
 from video_processing.application.errors import QueueUnavailable
 
 pytestmark = pytest.mark.integration

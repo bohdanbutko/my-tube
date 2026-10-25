@@ -4,6 +4,7 @@ from uuid import uuid7
 import aio_pika
 import pytest
 from rabbit import drain
+
 from video_processing.adapters.outbound.rabbitmq.topology import (
     DEAD_LETTER_QUEUE,
     QUEUE,
