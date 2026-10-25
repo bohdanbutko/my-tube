@@ -56,7 +56,9 @@ services:
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      # As the user of the broker: `docker exec` runs as root, and a check that comes before the broker has made its
+      # Erlang cookie makes the cookie itself, owned by root, which the broker then cannot read (eacces, exit 1).
+      test: ["CMD", "su-exec", "rabbitmq", "rabbitmq-diagnostics", "-q", "check_running"]
       interval: 10s
       timeout: 10s
       retries: 5
