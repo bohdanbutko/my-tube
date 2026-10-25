@@ -1,5 +1,7 @@
 [tools]
 python = "3.14.8"
+# the tests make their videos with ffmpeg and the toolkit runs it; the same build locally and in CI (conda-forge, with x264)
+"conda:ffmpeg" = "7.1.1"
 
 [settings]
 python.uv_venv_auto = true

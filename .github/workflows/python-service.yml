@@ -14,8 +14,8 @@ on:
         description: The name of the service in its compose.yml, for example video-processing
         type: string
         required: true
-      apt_packages:
-        description: Packages the tests need on the runner (apt), for example ffmpeg
+      mise_tools:
+        description: Tools of the service that its mise.toml asks for besides python and uv, for example conda:ffmpeg
         type: string
         default: ""
       image_env:
@@ -38,7 +38,8 @@ jobs:
       run:
         working-directory: ${{ inputs.folder }}
     env:
-      # Only python and uv are installed below, so mise must not try to install node, rust, and the rest.
+      # Only python, uv, and what the service asks for (mise_tools) are installed below, so mise must not try to install
+      # node, rust, and the rest.
       MISE_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@v7
@@ -47,7 +48,7 @@ jobs:
         uses: jdx/mise-action@v5
         with:
           working_directory: ${{ inputs.folder }}
-          install_args: python uv
+          install_args: python uv ${{ inputs.mise_tools }}
 
       - name: Check that tool versions match the Dockerfile
         run: |
@@ -59,16 +60,6 @@ jobs:
           echo "uv: mise=$uv_mise dockerfile=$uv_docker"
           test -n "$py_mise" -a "$py_mise" = "$py_docker"
           test -n "$uv_mise" -a "$uv_mise" = "$uv_docker"
-
-      # The mirror of apt is sometimes slow: short timeouts with retries, and a limit on the step, so that a stuck mirror
-      # fails in minutes (re-run it) instead of using the whole budget of the job.
-      - name: Install system packages
-        if: inputs.apt_packages != ''
-        timeout-minutes: 5
-        run: |
-          apt_options="-o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20"
-          sudo apt-get $apt_options update
-          sudo apt-get $apt_options install -y --no-install-recommends ${{ inputs.apt_packages }}
 
       # The common library lives in this private repository: git reads it with the workflow token instead of an ssh key.
       - name: Let git read the private repository
