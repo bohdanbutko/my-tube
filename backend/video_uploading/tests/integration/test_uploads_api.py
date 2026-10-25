@@ -18,6 +18,9 @@ from video_uploading.application.start_upload import StartUpload
 
 KEY = SigningKey()
 AUTHOR = uuid4()
+# Not uuid4() in the parameters of a test: they would be new on every import, and the test would get a new id each time.
+# VS Code (like pytest-xdist) asks for the tests it found by their ids, and a test whose id has changed is not found.
+SOME_VIDEO = UUID("0191a0de-0000-7000-8000-000000000001")
 BODY = {"title": "Cats on a roof", "description": "Two cats", "content_type": "video/mp4", "size": 40 * MiB}
 
 
@@ -62,9 +65,9 @@ def start(client: TestClient, account_id: UUID = AUTHOR) -> str:
     ("method", "path"),
     [
         ("POST", "/uploads"),
-        ("POST", f"/uploads/{uuid4()}/parts"),
-        ("GET", f"/uploads/{uuid4()}"),
-        ("POST", f"/uploads/{uuid4()}/complete"),
+        ("POST", f"/uploads/{SOME_VIDEO}/parts"),
+        ("GET", f"/uploads/{SOME_VIDEO}"),
+        ("POST", f"/uploads/{SOME_VIDEO}/complete"),
     ],
 )
 def test_every_endpoint_needs_an_access_token(client: TestClient, method: str, path: str):
