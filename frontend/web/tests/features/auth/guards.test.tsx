@@ -16,8 +16,9 @@ describe("who may see which page", () => {
 
     useSession.getState().setGuest();
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
-    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    // the page itself, not the address in the router: React shows it a moment after the router has moved
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/login");
   });
 
   it("sends a signed-in user away from the sign-in page", async () => {
