@@ -41,6 +41,28 @@ services:
       start_period: 10s
       start_interval: 2s
 
+  # The queue of the jobs of video-processing (0003): transcoding. Not a contract between services.
+  rabbitmq:
+    logging: *logging
+    image: rabbitmq:4.3.7-management-alpine
+    # The data directory is named after the host name: a fixed one keeps the queues when the container is recreated.
+    hostname: rabbitmq
+    ports:
+      - "127.0.0.1:5672:5672" # AMQP
+      - "127.0.0.1:15672:15672" # the management console and API
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?set RABBITMQ_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+      start_interval: 2s
+
   kafka:
     logging: *logging
     image: apache/kafka:4.3.1
@@ -287,6 +309,7 @@ services:
 
 volumes:
   storage_data:
+  rabbitmq_data:
   kafka_data:
   loki_data:
   tempo_data:

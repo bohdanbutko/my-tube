@@ -1,0 +1,10 @@
+info:
+  name: rabbitmq
+  type: folder
+  seq: 6
+
+request:
+  auth:
+    type: basic
+    username: "{{rabbitmq_user}}"
+    password: "{{rabbitmq_password}}"
