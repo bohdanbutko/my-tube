@@ -47,6 +47,6 @@ def to_message(event: DomainEvent) -> tuple[str, EventEnvelope]:
                 type="mytube.video_processing.VideoFailed",
                 source=SOURCE,
                 key=str(event.video_id),
-                payload={"video_id": str(event.video_id), "reason": event.reason, "message": event.message},
+                payload={"video_id": str(event.video_id), "reason": event.reason.value, "message": event.message},
             )
     return TOPIC, envelope

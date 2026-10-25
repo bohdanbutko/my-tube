@@ -20,7 +20,7 @@ pytestmark = pytest.mark.integration
 class Process:
     """Stands for ProcessVideo: remembers what it was asked and answers as a test says."""
 
-    def __init__(self, *outcomes: Outcome, hold: asyncio.Event | None = None) -> None:
+    def __init__(self, *outcomes: Outcome | Exception, hold: asyncio.Event | None = None) -> None:
         self.outcomes = list(outcomes)
         self.asked: list[tuple[UUID, bool]] = []
         self.times: list[float] = []
@@ -38,7 +38,10 @@ class Process:
             except asyncio.CancelledError:
                 self.cancelled = True
                 raise
-        return self.outcomes.pop(0) if self.outcomes else Outcome.DONE
+        outcome = self.outcomes.pop(0) if self.outcomes else Outcome.DONE
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
 
 
 def worker_for(
@@ -144,6 +147,21 @@ async def test_when_the_retry_queue_does_not_take_the_job_it_goes_back_to_the_wo
         await asyncio.wait_for(run, timeout=15)
 
     assert process.asked[1] == (video_id, True)
+
+
+async def test_a_job_that_blew_up_in_a_way_nobody_expected_comes_back_at_once_as_redelivered(rabbitmq_url: str):
+    """Its state is not known (it may be in process), so the message must be the one that lets a worker take it over."""
+    video_id = uuid7()
+    process = Process(RuntimeError("nobody expected this"), Outcome.DONE)
+    await put_in_queue(rabbitmq_url, video_id)
+
+    stop, run = await running(worker_for(rabbitmq_url, process, retry_delay=30))
+    await until(lambda: len(process.asked) == 2)
+    stop.set()
+    await asyncio.wait_for(run, timeout=15)
+
+    assert process.asked == [(video_id, False), (video_id, True)]
+    assert await drain(rabbitmq_url) == []
 
 
 async def test_a_busy_worker_does_not_hoard_jobs_that_another_worker_could_do(rabbitmq_url: str):

@@ -37,17 +37,16 @@ class TranscodingWorker:
         self._process = process
         self._grace = grace_seconds
         self._retry_delay = retry_delay
-        self._channel: AbstractChannel | None = None
 
     async def run(self, stop: asyncio.Event) -> None:
         connection = await aio_pika.connect_robust(self._url, timeout=CONNECT_TIMEOUT)
         async with connection:
-            self._channel = await connection.channel()
-            await self._channel.set_qos(prefetch_count=1)  # one job at a time; the broker keeps the rest for others
-            queue = await declare_queues(self._channel)
+            channel = await connection.channel()
+            await channel.set_qos(prefetch_count=1)  # one job at a time; the broker keeps the rest for others
+            queue = await declare_queues(channel)
             async with queue.iterator() as messages:
                 while (message := await self._next(messages, stop)) is not None:
-                    await self._handle(message, stop)
+                    await self._handle(channel, message, stop)
 
     @staticmethod
     async def _next(messages: AbstractQueueIterator, stop: asyncio.Event) -> AbstractIncomingMessage | None:
@@ -62,7 +61,7 @@ class TranscodingWorker:
             return None
         return message
 
-    async def _handle(self, message: AbstractIncomingMessage, stop: asyncio.Event) -> None:
+    async def _handle(self, channel: AbstractChannel, message: AbstractIncomingMessage, stop: asyncio.Event) -> None:
         try:
             video_id = UUID(json.loads(message.body)["video_id"])
         except ValueError, KeyError, TypeError:
@@ -73,15 +72,14 @@ class TranscodingWorker:
             case Outcome.DONE:
                 await message.ack()
             case Outcome.RETRY:
-                await self._delay(message)
+                await self._delay(channel, message)
             case Outcome.DEAD:
                 await message.reject(requeue=False)  # the dead letter exchange of the queue moves it
-            case _:  # REQUEUE, or None: the stop cut the job short
+            case Outcome.REQUEUE | None:  # None: the stop cut the job short
                 await message.nack(requeue=True)
 
-    async def _delay(self, message: AbstractIncomingMessage) -> None:
+    async def _delay(self, channel: AbstractChannel, message: AbstractIncomingMessage) -> None:
         """Puts the job in the retry queue (it comes back to the work queue when its delay is over) and answers."""
-        assert self._channel is not None
         retry = aio_pika.Message(
             body=message.body,
             content_type=message.content_type,
@@ -90,7 +88,7 @@ class TranscodingWorker:
             expiration=self._retry_delay,
         )
         try:
-            confirmation = await self._channel.default_exchange.publish(retry, routing_key=RETRY_QUEUE, mandatory=True)
+            confirmation = await channel.default_exchange.publish(retry, routing_key=RETRY_QUEUE, mandatory=True)
         except AMQPError, OSError:
             log.exception("the job could not be put in the retry queue; it goes back to the queue at once")
             await message.nack(requeue=True)
@@ -115,7 +113,7 @@ class TranscodingWorker:
             return work.result()
         except Exception:
             log.exception("the job of the video %s failed in a way nobody expected", video_id)
-            return Outcome.RETRY
+            return Outcome.REQUEUE  # its state is not known: only a redelivered message lets a worker take it over
 
 
 async def _finished_before_stop(task: asyncio.Future, stop: asyncio.Event) -> bool:

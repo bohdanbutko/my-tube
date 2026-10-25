@@ -11,7 +11,7 @@ from in_memory import INFO, NOW, RAW, FakeMedia, FakeStorage, InMemoryDatabase, 
 
 from video_processing.application.errors import UnplayableMedia
 from video_processing.application.process_video import Outcome, ProcessingLimits, ProcessVideo
-from video_processing.domain.events import Rendition, VideoFailed, VideoReady
+from video_processing.domain.events import FailureReason, Rendition, VideoFailed, VideoReady
 from video_processing.domain.job import JobStatus, TranscodingJob
 
 PROCESSED = "processed-videos"
@@ -94,8 +94,8 @@ async def test_a_video_is_transcoded_its_files_are_stored_and_the_result_is_told
 @pytest.mark.parametrize(
     ("what", "reason"),
     [
-        (UnplayableMedia("not_a_video", "the file has no video stream"), "not_a_video"),
-        (UnplayableMedia("transcoding_failed", "ffmpeg could not read the file"), "transcoding_failed"),
+        (UnplayableMedia(FailureReason.NOT_A_VIDEO, "the file has no video stream"), "not_a_video"),
+        (UnplayableMedia(FailureReason.TRANSCODING_FAILED, "ffmpeg could not read the file"), "transcoding_failed"),
     ],
 )
 async def test_a_file_that_cannot_be_turned_into_a_video_fails_the_job_with_the_reason_instead_of_hanging(
@@ -165,7 +165,7 @@ async def test_a_message_for_a_job_that_is_over_is_answered_and_nothing_is_done(
 ):
     video_id = a_queued_job(database, storage)
     started = database.jobs[video_id].start(NOW)
-    database.jobs[video_id] = started.finish(NOW) if over == "ready" else started.fail("x", NOW)
+    database.jobs[video_id] = started.finish(NOW) if over == "ready" else started.fail(FailureReason.NOT_A_VIDEO, NOW)
 
     for redelivered in (False, True):
         assert await process()(video_id, redelivered=redelivered) == Outcome.DONE

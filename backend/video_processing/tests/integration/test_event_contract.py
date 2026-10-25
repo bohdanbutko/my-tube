@@ -7,7 +7,7 @@ from fastavro import parse_schema, validate
 from mytube_common.kafka import load_schemas
 
 from video_processing.adapters.outbound.postgres.events import to_message
-from video_processing.domain.events import DomainEvent, Rendition, VideoFailed, VideoReady
+from video_processing.domain.events import DomainEvent, FailureReason, Rendition, VideoFailed, VideoReady
 
 SCHEMAS = Path(__file__).parents[2] / "schemas" / "video-processing"
 
@@ -23,7 +23,7 @@ EVENTS: list[DomainEvent] = [
             Rendition("360p", 640, 360, 800_000, "a/hls/360p/index.m3u8"),
         ),
     ),
-    VideoFailed(video_id=uuid7(), reason="not_a_video", message="the file has no video stream"),
+    VideoFailed(video_id=uuid7(), reason=FailureReason.NOT_A_VIDEO, message="the file has no video stream"),
 ]
 
 

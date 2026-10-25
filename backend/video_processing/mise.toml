@@ -1,5 +1,7 @@
 [tools]
 python = "3.14.8"
+# the tests make their videos with ffmpeg and the toolkit runs it; the same build locally and in CI (conda-forge, with x264)
+"conda:ffmpeg" = "7.1.1"
 
 [settings]
 python.uv_venv_auto = true
@@ -16,8 +18,8 @@ run = "uv run pytest"
 [tasks.check]
 description = "Static checks CI runs, nothing is changed: lint, format, types and the dependency rule"
 run = [
-  "uv run ruff check",
-  "uv run ruff format --check",
+  "uv run ruff check --no-cache",
+  "uv run ruff format --check --no-cache",
   "uv run ty check",
   "uv run lint-imports",
 ]
@@ -29,6 +31,6 @@ run = "uv run alembic upgrade head"
 [tasks.format]
 description = "Fix what can be fixed: lint fixes (including import order) and formatting"
 run = [
-  "uv run ruff check --fix",
-  "uv run ruff format",
+  "uv run ruff check --fix --no-cache",
+  "uv run ruff format --no-cache",
 ]

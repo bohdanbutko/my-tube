@@ -33,7 +33,7 @@ class WorkerSettings(BaseSettings):
     storage_access_key: str
     storage_secret_key: SecretStr
     processed_bucket: str = "processed-videos"
-    max_duration_minutes: float = 30  # a longer video fails with "too_long"
+    max_duration_minutes: float = 30  # a longer video fails with the reason too_long
     # How long a stop lets the job in hand go on before it is given back. It must be shorter than the grace period of
     # the container (stop_grace_period in Compose), or the container is killed in the middle of the give-back.
     grace_seconds: float = 25

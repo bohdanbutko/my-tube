@@ -7,7 +7,7 @@ from test_job_repository import NOW, a_job
 
 from video_processing.adapters.outbound.postgres.tables import outbox, processing_jobs
 from video_processing.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
-from video_processing.domain.events import Rendition, VideoFailed, VideoReady
+from video_processing.domain.events import FailureReason, Rendition, VideoFailed, VideoReady
 
 pytestmark = pytest.mark.integration
 
@@ -72,8 +72,8 @@ async def test_leaving_without_a_commit_saves_neither_the_result_nor_the_event(
         await uow.commit()
 
     async with unit_of_work() as uow:
-        await uow.jobs.update(job.start(NOW).fail("not_a_video", NOW))
-        uow.events.add(VideoFailed(job.video_id, "not_a_video", "no video stream"))
+        await uow.jobs.update(job.start(NOW).fail(FailureReason.NOT_A_VIDEO, NOW))
+        uow.events.add(VideoFailed(job.video_id, FailureReason.NOT_A_VIDEO, "no video stream"))
 
     (row,) = await rows(engine, processing_jobs)
     assert row["status"] == "queued"

@@ -4,6 +4,7 @@ from enum import StrEnum
 from uuid import UUID
 
 from video_processing.domain.errors import InvalidTransition
+from video_processing.domain.events import FailureReason
 
 
 class JobStatus(StrEnum):
@@ -39,7 +40,7 @@ class TranscodingJob:
     enqueued_at: datetime | None  # when the queue of the workers took the job; None while it is only known here
     started_at: datetime | None = None
     finished_at: datetime | None = None
-    failure_reason: str | None = None
+    failure_reason: FailureReason | None = None
     attempts: int = 0  # the attempts that failed
 
     @classmethod
@@ -71,7 +72,7 @@ class TranscodingJob:
         self._expect(JobStatus.PROCESSING)
         return replace(self, status=JobStatus.READY, finished_at=at)
 
-    def fail(self, reason: str, at: datetime) -> TranscodingJob:
+    def fail(self, reason: FailureReason, at: datetime) -> TranscodingJob:
         self._expect(JobStatus.PROCESSING)
         return replace(self, status=JobStatus.FAILED, finished_at=at, failure_reason=reason)
 
@@ -84,7 +85,11 @@ class TranscodingJob:
         if attempts < max_attempts:
             return replace(self, attempts=attempts)
         return replace(
-            self, status=JobStatus.FAILED, finished_at=at, failure_reason="retries_exhausted", attempts=attempts
+            self,
+            status=JobStatus.FAILED,
+            finished_at=at,
+            failure_reason=FailureReason.RETRIES_EXHAUSTED,
+            attempts=attempts,
         )
 
     def _expect(self, status: JobStatus) -> None:

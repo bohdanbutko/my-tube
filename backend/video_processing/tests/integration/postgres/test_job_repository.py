@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from video_processing.adapters.outbound.postgres.tables import processing_jobs
 from video_processing.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
+from video_processing.domain.events import FailureReason
 from video_processing.domain.job import JobStatus, TranscodingJob
 
 pytestmark = pytest.mark.integration
@@ -99,7 +100,7 @@ async def test_a_job_that_changed_is_saved_with_all_its_new_state(unit_of_work: 
         await uow.commit()
     started = job.start(NOW + timedelta(seconds=5))
     retried = started.attempt_failed(NOW + timedelta(seconds=7), max_attempts=3)  # an attempt is counted
-    failed = started.fail("not_a_video", NOW + timedelta(seconds=9))
+    failed = started.fail(FailureReason.NOT_A_VIDEO, NOW + timedelta(seconds=9))
 
     for state in (started, retried, failed):
         async with unit_of_work() as uow:

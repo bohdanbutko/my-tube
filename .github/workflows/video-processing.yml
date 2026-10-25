@@ -20,7 +20,7 @@ jobs:
     with:
       folder: backend/video_processing
       service: video-processing
-      apt_packages: ffmpeg
+      mise_tools: conda:ffmpeg
       image_env: |
         VIDEO_PROCESSING_DB_PASSWORD=ci-video-processing-db-password
         RABBITMQ_USER=ci-rabbitmq-user

@@ -6,6 +6,7 @@ import pytest
 from in_memory import NOW, RAW
 
 from video_processing.domain.errors import InvalidTransition
+from video_processing.domain.events import FailureReason
 from video_processing.domain.job import JobStatus, TranscodingJob
 
 
@@ -30,7 +31,7 @@ def test_a_job_that_is_done_is_ready_and_remembers_when():
 
 
 def test_a_job_that_cannot_be_done_is_failed_and_remembers_why():
-    job = processing().fail("not_a_video", NOW + timedelta(minutes=1))
+    job = processing().fail(FailureReason.NOT_A_VIDEO, NOW + timedelta(minutes=1))
 
     assert (job.status, job.finished_at, job.failure_reason) == (
         JobStatus.FAILED,
@@ -93,7 +94,7 @@ def test_a_job_cannot_make_a_move_that_its_state_does_not_allow(action: str, fro
         "take_over": (NOW, 3),
         "attempt_failed": (NOW, 3),
         "finish": (NOW,),
-        "fail": ("x", NOW),
+        "fail": (FailureReason.NOT_A_VIDEO, NOW),
         "release": (),
     }[action]
 
@@ -103,7 +104,7 @@ def test_a_job_cannot_make_a_move_that_its_state_does_not_allow(action: str, fro
 
 @pytest.mark.parametrize("final", ["ready", "failed"])
 def test_a_job_that_is_over_stays_over(final: str):
-    job = processing().finish(NOW) if final == "ready" else processing().fail("x", NOW)
+    job = processing().finish(NOW) if final == "ready" else processing().fail(FailureReason.NOT_A_VIDEO, NOW)
 
     moves = (
         lambda: job.start(NOW),
