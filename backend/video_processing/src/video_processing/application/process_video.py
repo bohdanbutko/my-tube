@@ -10,7 +10,7 @@ from uuid import UUID
 
 from video_processing.application.errors import ObjectNotFound, UnplayableMedia
 from video_processing.application.ports import MediaToolkit, ObjectStorage, UnitOfWork
-from video_processing.domain.events import Rendition, VideoFailed, VideoReady
+from video_processing.domain.events import FailureReason, Rendition, VideoFailed, VideoReady
 from video_processing.domain.job import JobStatus, TranscodingJob
 
 log = logging.getLogger(__name__)
@@ -99,7 +99,7 @@ class ProcessVideo:
         except UnplayableMedia as failure:
             result = VideoFailed(job.video_id, failure.reason, failure.message)
         except ObjectNotFound:
-            result = VideoFailed(job.video_id, "source_missing", "the raw file is not in the storage")
+            result = VideoFailed(job.video_id, FailureReason.SOURCE_MISSING, "the raw file is not in the storage")
         await self._finish(job.video_id, result)
 
     async def _transcode(self, job: TranscodingJob) -> VideoReady:
@@ -110,7 +110,7 @@ class ProcessVideo:
             info = await self._media.probe(source)
             if info.duration_seconds > self._limits.max_duration_seconds:
                 limit = self._limits.max_duration_seconds / 60
-                raise UnplayableMedia("too_long", f"the video is longer than {limit:g} minutes")
+                raise UnplayableMedia(FailureReason.TOO_LONG, f"the video is longer than {limit:g} minutes")
             transcoded = await self._media.transcode(source, info, output)
             prefix = f"{job.video_id}/"
             await self._storage.upload_directory(self._processed_bucket, prefix, output)
@@ -167,7 +167,7 @@ class ProcessVideo:
 
     @staticmethod
     def _exhausted(job: TranscodingJob, why: str) -> VideoFailed:
-        return VideoFailed(job.video_id, "retries_exhausted", f"{job.attempts} attempts failed; {why}")
+        return VideoFailed(job.video_id, FailureReason.RETRIES_EXHAUSTED, f"{job.attempts} attempts failed; {why}")
 
 
 def _describe(error: Exception) -> str:

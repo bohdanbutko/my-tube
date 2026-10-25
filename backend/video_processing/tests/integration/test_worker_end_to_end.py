@@ -19,6 +19,7 @@ from video_processing.adapters.outbound.postgres.unit_of_work import PostgresUni
 from video_processing.adapters.outbound.rabbitmq.job_queue import RabbitMqJobQueue
 from video_processing.adapters.outbound.rabbitmq.topology import DEAD_LETTER_QUEUE
 from video_processing.application.errors import UnplayableMedia
+from video_processing.domain.events import FailureReason
 from video_processing.domain.job import RawFile, TranscodingJob
 from video_processing.settings import WorkerSettings
 from video_processing.worker import run_worker
@@ -136,7 +137,7 @@ async def test_a_job_that_cannot_be_done_fails_with_a_reason_and_is_answered_ins
     missing = what == "the raw file is missing"
     video_id = await a_job_in_the_queue(engine, rabbitmq_url, storage_endpoint, raw=None if missing else b"junk")
     media = FakeMedia()
-    media.info = UnplayableMedia("not_a_video", "the file has no video stream")
+    media.info = UnplayableMedia(FailureReason.NOT_A_VIDEO, "the file has no video stream")
     stop = asyncio.Event()
     worker = asyncio.create_task(run_worker(settings, media, stop))
     try:

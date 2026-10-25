@@ -6,6 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from video_processing.adapters.outbound.postgres.tables import processing_jobs
+from video_processing.domain.events import FailureReason
 from video_processing.domain.job import JobStatus, RawFile, TranscodingJob
 
 
@@ -48,7 +49,7 @@ class PostgresJobRepository:
             enqueued_at=row["enqueued_at"],
             started_at=row["started_at"],
             finished_at=row["finished_at"],
-            failure_reason=row["failure_reason"],
+            failure_reason=FailureReason(row["failure_reason"]) if row["failure_reason"] else None,
             attempts=row["attempts"],
         )
 
@@ -60,7 +61,7 @@ class PostgresJobRepository:
                 status=job.status.value,
                 started_at=job.started_at,
                 finished_at=job.finished_at,
-                failure_reason=job.failure_reason,
+                failure_reason=job.failure_reason.value if job.failure_reason else None,
                 attempts=job.attempts,
             )
         )

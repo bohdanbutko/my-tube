@@ -1,3 +1,6 @@
+from video_processing.domain.events import FailureReason
+
+
 class QueueUnavailable(Exception):
     """The queue of jobs did not take the job. Not the fault of the event: it is delivered again."""
 
@@ -13,7 +16,7 @@ class ObjectNotFound(Exception):
 class UnplayableMedia(Exception):
     """The file cannot be turned into a video that can be watched. `reason` is the name the event will carry."""
 
-    def __init__(self, reason: str, message: str):
+    def __init__(self, reason: FailureReason, message: str):
         super().__init__(message)
         self.reason = reason
         self.message = message

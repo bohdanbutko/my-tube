@@ -7,6 +7,7 @@ from pathlib import Path
 
 from video_processing.application.errors import UnplayableMedia
 from video_processing.application.ports import MediaInfo, RenditionFile, Transcoded
+from video_processing.domain.events import FailureReason
 
 SEGMENT_SECONDS = 6
 AUDIO_BITRATE = 128_000
@@ -42,10 +43,10 @@ class FfmpegToolkit:
         command = [self._ffprobe, "-v", "error", "-print_format", "json", "-show_format", "-show_streams"]
         code, out, _ = await self._run(*command, *LOCAL_FILES_ONLY, str(path))
         if code != 0:
-            raise UnplayableMedia("not_a_video", "the file is not a media file")
+            raise UnplayableMedia(FailureReason.NOT_A_VIDEO, "the file is not a media file")
         info = _media_info(out)
         if info is None:
-            raise UnplayableMedia("not_a_video", "the file has no video that can be played")
+            raise UnplayableMedia(FailureReason.NOT_A_VIDEO, "the file has no video that can be played")
         return info
 
     async def transcode(self, source: Path, info: MediaInfo, output: Path) -> Transcoded:
@@ -83,7 +84,7 @@ class FfmpegToolkit:
     async def _ffmpeg_must_succeed(self, *arguments: str) -> None:
         code, _, error = await self._run(self._ffmpeg, "-nostdin", "-v", "error", "-y", *LOCAL_FILES_ONLY, *arguments)
         if code != 0:
-            raise UnplayableMedia("transcoding_failed", f"ffmpeg failed: {error.strip()[-500:]}")
+            raise UnplayableMedia(FailureReason.TRANSCODING_FAILED, f"ffmpeg failed: {error.strip()[-500:]}")
 
     @staticmethod
     async def _run(*command: str) -> tuple[int, str, str]:

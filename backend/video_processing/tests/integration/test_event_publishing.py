@@ -10,7 +10,7 @@ from mytube_common.testing.kafka import KafkaStack
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from video_processing.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
-from video_processing.domain.events import Rendition, VideoFailed, VideoReady
+from video_processing.domain.events import FailureReason, Rendition, VideoFailed, VideoReady
 
 pytestmark = pytest.mark.integration
 
@@ -63,7 +63,7 @@ async def test_the_events_of_the_result_reach_video_processing_through_the_outbo
                 (Rendition("1080p", 1920, 1080, 5_000_000, f"{ready}/hls/1080p/index.m3u8"),),
             )
         )
-        uow.events.add(VideoFailed(failed, "not_a_video", "the file has no video stream"))
+        uow.events.add(VideoFailed(failed, FailureReason.NOT_A_VIDEO, "the file has no video stream"))
         await uow.commit()
 
     async with asyncio.timeout(60):

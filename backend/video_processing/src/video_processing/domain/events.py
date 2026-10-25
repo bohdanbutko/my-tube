@@ -1,5 +1,16 @@
 from dataclasses import dataclass
+from enum import StrEnum
 from uuid import UUID
+
+
+class FailureReason(StrEnum):
+    """Why a video failed: a name a program can act on (the `reason` of `VideoFailed`)."""
+
+    NOT_A_VIDEO = "not_a_video"
+    TRANSCODING_FAILED = "transcoding_failed"
+    TOO_LONG = "too_long"
+    SOURCE_MISSING = "source_missing"
+    RETRIES_EXHAUSTED = "retries_exhausted"
 
 
 @dataclass(frozen=True)
@@ -27,10 +38,10 @@ class VideoReady:
 
 @dataclass(frozen=True)
 class VideoFailed:
-    """The video cannot be processed. `reason` is a name a program can act on, `message` is for people."""
+    """The video cannot be processed. `message` is for people."""
 
     video_id: UUID
-    reason: str  # not_a_video, too_long, transcoding_failed, source_missing
+    reason: FailureReason
     message: str
 
 
