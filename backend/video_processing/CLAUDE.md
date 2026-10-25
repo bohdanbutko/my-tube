@@ -14,6 +14,18 @@ How E5-S1 works (`flows/video-processing.md`):
 - When the queue or the database is down the handler fails, the consumer stops, waits 5 seconds, and starts again; the event is delivered again. A broken event (a poison message) would stop the consumer for good until the retries and the DLQ of the Kafka consumers are done (E2-S8).
 - The job statuses are `queued`, `processing`, `ready`, `failed`; only `queued` is used yet.
 
+E5-S2…S4, the worker, are in two steps. **Step one, done:** the mechanics of the worker, with the work of ffmpeg behind a port (`MediaToolkit`) and tested with a fake. **Step two, next:** `FfmpegToolkit` (ffprobe, the HLS renditions, the preview) and the container `video-processing-worker`; until then no worker runs in Compose, only the code and its tests.
+
+How a job is done (`application/process_video.py`, `adapters/inbound/rabbitmq/worker.py`):
+
+- The worker takes **one job at a time** (prefetch 1) from the queue `transcoding`, so the other workers get the others. The state of the job is in the database: `queued -> processing -> ready | failed`, and the moves are the methods of the job (`start`, `take_over`, `finish`, `fail`, `release`); a job that is over stays over.
+- **A job is taken once.** The row is read `FOR UPDATE`. A second message of a job that a worker is busy with is answered and left alone. A message that comes back (`redelivered` is the broker's own mark) for a job still in process means that the worker that had it died without answering: the job is **taken over**. The unanswered message is the lease; there is no heartbeat.
+- The raw file is downloaded to a directory of its own, looked at (`probe`), transcoded, and the files are uploaded to the bucket `processed-videos` under `{video_id}/` (the playlists last). The directory is removed in every case.
+- **The result** (`VideoReady` or `VideoFailed`) is written to the outbox in the same transaction as the state of the job, and the container `video-processing-outbox-publisher` publishes it to `video-processing` (the schemas are in `schemas/video-processing/`). Only the worker that finds the job still in process tells the result, so a slow worker that is taken over does not tell it twice.
+- **A file that cannot be made into a video** (`not_a_video`, `transcoding_failed`, `too_long` over `VIDEO_PROCESSING_MAX_DURATION_MINUTES`, `source_missing`) fails the job with that reason and the message is acked: trying again would not help, and the job must not hang.
+- **Anything else** (the storage, the database, a stop) is not the fault of the video: the job goes back to `queued`, and the message goes back to the queue after `VIDEO_PROCESSING_RETRY_PAUSE_SECONDS` (delayed retries and the DLQ are E5-S5). If even the give-back cannot be written, the job stays `processing` and the message that comes back takes it over.
+- **On a stop** the worker takes no new job, lets the one in hand go on for `VIDEO_PROCESSING_GRACE_SECONDS` (it must be shorter than the `stop_grace_period` of the container), and then cancels it (which stops its ffmpeg and gives the job back) and puts the message back. A job is never lost.
+
 ## Run and test
 
 From `backend/video_processing` (mise activates the `.venv`):
@@ -41,13 +53,15 @@ Environment variables with the `VIDEO_PROCESSING_` prefix, read once into `Setti
 | `VIDEO_PROCESSING_DATABASE_URL` | SQLAlchemy URL of the service's Postgres, driver psycopg   | required |
 | `VIDEO_PROCESSING_RABBITMQ_URL` | AMQP URL of the broker (`amqp://user:password@host:5672/`) | required |
 
+The worker has its own settings, `WorkerSettings`: `VIDEO_PROCESSING_DATABASE_URL`, `VIDEO_PROCESSING_RABBITMQ_URL`, `VIDEO_PROCESSING_STORAGE_ENDPOINT`, `VIDEO_PROCESSING_STORAGE_ACCESS_KEY`, `VIDEO_PROCESSING_STORAGE_SECRET_KEY`, `VIDEO_PROCESSING_PROCESSED_BUCKET` (default `processed-videos`), `VIDEO_PROCESSING_MAX_DURATION_MINUTES` (30), `VIDEO_PROCESSING_GRACE_SECONDS` (25), `VIDEO_PROCESSING_RETRY_PAUSE_SECONDS` (5), and `VIDEO_PROCESSING_WORK_DIR` (the temp folder if not set). The outbox publisher has `PublisherSettings`: `VIDEO_PROCESSING_DATABASE_URL`, `VIDEO_PROCESSING_KAFKA_BOOTSTRAP_SERVERS`, `VIDEO_PROCESSING_SCHEMA_REGISTRY_URL`, and `VIDEO_PROCESSING_SCHEMAS_DIR`.
+
 The consumer has its own settings, `ConsumerSettings`: `VIDEO_PROCESSING_DATABASE_URL`, `VIDEO_PROCESSING_RABBITMQ_URL`, `VIDEO_PROCESSING_KAFKA_BOOTSTRAP_SERVERS`, `VIDEO_PROCESSING_SCHEMA_REGISTRY_URL`, and `VIDEO_PROCESSING_CONSUMER_GROUP` (default `video-processing`).
 
 The password of the database is `VIDEO_PROCESSING_DB_PASSWORD`, and the login of the broker is `RABBITMQ_USER` and `RABBITMQ_PASSWORD`, all in the `.env` at the root of the repository (Compose reads them). The Postgres is published on `localhost:5434`; RabbitMQ on `localhost:5672` (AMQP) and `localhost:15672` (the management console, with the same login). RabbitMQ has a fixed host name in Compose: its data directory is named after it, and the queues must outlive the container.
 
 ## Topics
 
-Publishes (planned, through the outbox): `video-processing` (`VideoReady`, `VideoFailed`). Consumes `video-uploads` (`VideoUploaded`).
+Publishes through the outbox: `video-processing` (`VideoReady`, `VideoFailed`, key `video_id`; the schemas are `schemas/video-processing/*.avsc`, registered by `mise run schemas-register`). Consumes `video-uploads` (`VideoUploaded`).
 
 ## Local specifics
 

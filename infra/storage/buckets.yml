@@ -6,3 +6,6 @@ buckets:
   - name: raw-videos
     cors_origins: ["http://localhost:5173"]
     abort_incomplete_uploads_after_days: 1
+  # The HLS renditions and the previews that video-processing makes (E5). Read by the services that show the videos
+  # (not by the browser directly), so it has no CORS rule.
+  - name: processed-videos

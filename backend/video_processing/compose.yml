@@ -79,6 +79,25 @@ services:
     # a signal stops the consumer after the event it is handling
     stop_grace_period: 30s
 
+  # Publishes the events of the outbox (VideoReady, VideoFailed) to Kafka (0030). The image of the service, another
+  # command. Kafka and Schema Registry come from the root Compose file; until they are up, it logs the failure and
+  # tries again.
+  video-processing-outbox-publisher:
+    logging: *logging
+    build:
+      context: .
+      secrets:
+        - github_token
+    command: ["python", "-m", "video_processing.outbox_publisher"]
+    environment:
+      OTEL_SERVICE_NAME: video-processing-outbox-publisher
+      VIDEO_PROCESSING_DATABASE_URL: postgresql+psycopg://processing:${VIDEO_PROCESSING_DB_PASSWORD:?set VIDEO_PROCESSING_DB_PASSWORD in .env}@video-processing-db:5432/processing
+      VIDEO_PROCESSING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      VIDEO_PROCESSING_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+    depends_on:
+      video-processing-migrate:
+        condition: service_completed_successfully
+
   video-processing-db:
     logging: *logging
     image: postgres:18-alpine

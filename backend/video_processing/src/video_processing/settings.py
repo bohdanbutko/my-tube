@@ -44,3 +44,14 @@ class WorkerSettings(BaseSettings):
     work_dir: Path | None = None  # where the files of a video are put while it is done (the temp folder if not set)
 
     model_config = SettingsConfigDict(env_prefix="VIDEO_PROCESSING_")
+
+
+class PublisherSettings(BaseSettings):
+    """The settings of the outbox publisher process, which has no use for CORS and the like."""
+
+    database_url: str
+    kafka_bootstrap_servers: str  # host:port
+    schema_registry_url: str
+    schemas_dir: Path = Path("schemas")  # <topic>/<Record>.avsc, relative to the working directory of the container
+
+    model_config = SettingsConfigDict(env_prefix="VIDEO_PROCESSING_")
