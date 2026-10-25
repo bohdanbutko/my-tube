@@ -18,12 +18,16 @@ log = logging.getLogger(__name__)
 
 class Outcome(StrEnum):
     DONE = "done"  # the message of the job is answered (acked): nothing more is to be done with it
-    RETRY = "retry"  # the job could not be done now: the message goes back to the queue
+    RETRY = "retry"  # an attempt failed, the job is queued again: the message waits in the retry queue
+    DEAD = "dead"  # the job failed for good: the message goes to the dead letter queue
+    REQUEUE = "requeue"  # the state of the job could not be written: the message comes back at once, as redelivered
 
 
 @dataclass(frozen=True)
 class ProcessingLimits:
-    max_duration_seconds: float
+    max_duration_seconds: float  # of a video
+    job_timeout_seconds: float  # of one attempt
+    max_attempts: int
 
 
 class ProcessVideo:
@@ -33,7 +37,9 @@ class ProcessVideo:
     - A job is taken once; a message that comes back (`redelivered`) for a job in process takes it over.
     - A file that cannot be made into a video fails the job (`VideoFailed`) and the message is answered: trying again
       would not help.
-    - Anything else (the storage, the database, a stop) is not the fault of the video: the job goes back to the queue.
+    - Anything else (the storage, the database, a timeout) is not the fault of the video: the attempt is counted and the
+      job goes back to the queue, or fails for good when the attempts are over (0037).
+    - A worker that is stopped gives the job back without counting an attempt.
     """
 
     def __init__(
@@ -55,34 +61,37 @@ class ProcessVideo:
         self._work_dir = work_dir
 
     async def __call__(self, video_id: UUID, redelivered: bool) -> Outcome:
-        job = await self._claim(video_id, redelivered)
-        if job is None:
-            return Outcome.DONE
+        claimed = await self._claim(video_id, redelivered)
+        if isinstance(claimed, Outcome):
+            return claimed
         try:
-            await self._work(job)
+            async with asyncio.timeout(self._limits.job_timeout_seconds):
+                await self._work(claimed)
         except asyncio.CancelledError:
             await asyncio.shield(self._give_back(video_id))  # the worker is stopping and must leave nothing behind
             raise
-        except Exception:
-            log.exception("the job of the video %s could not be done now; it goes back to the queue", video_id)
-            await self._give_back(video_id)
-            return Outcome.RETRY
+        except Exception as error:
+            log.exception("an attempt at the job of the video %s failed", video_id)
+            return await self._attempt_failed(video_id, error)
         return Outcome.DONE
 
-    async def _claim(self, video_id: UUID, redelivered: bool) -> TranscodingJob | None:
+    async def _claim(self, video_id: UUID, redelivered: bool) -> TranscodingJob | Outcome:
+        """The job to work on, or what to do with the message when there is nothing to work on."""
         async with self._unit_of_work() as unit_of_work:
             job = await unit_of_work.jobs.find(video_id, lock=True)
             if job is None:
-                return None
+                return Outcome.DONE
             if job.status == JobStatus.QUEUED:
                 job = job.start(self._now())
             elif job.status == JobStatus.PROCESSING and redelivered:
-                job = job.take_over(self._now())
+                job = job.take_over(self._now(), self._limits.max_attempts)
             else:
-                return None  # a worker has it, or it is over
+                return Outcome.DONE  # a worker has it, or it is over
             await unit_of_work.jobs.update(job)
+            if job.status == JobStatus.FAILED:  # the workers that had it kept dying: it is not run again
+                unit_of_work.events.add(self._exhausted(job, "the workers that had the job died"))
             await unit_of_work.commit()
-            return job
+            return Outcome.DEAD if job.status == JobStatus.FAILED else job
 
     async def _work(self, job: TranscodingJob) -> None:
         try:
@@ -130,6 +139,22 @@ class ProcessVideo:
             unit_of_work.events.add(result)
             await unit_of_work.commit()
 
+    async def _attempt_failed(self, video_id: UUID, error: Exception) -> Outcome:
+        try:
+            async with self._unit_of_work() as unit_of_work:
+                job = await unit_of_work.jobs.find(video_id, lock=True)
+                if job is None or job.status != JobStatus.PROCESSING:
+                    return Outcome.DONE  # another worker has taken it over and gone on
+                job = job.attempt_failed(self._now(), self._limits.max_attempts)
+                await unit_of_work.jobs.update(job)
+                if job.status == JobStatus.FAILED:
+                    unit_of_work.events.add(self._exhausted(job, f"the last attempt failed with {_describe(error)}"))
+                await unit_of_work.commit()
+                return Outcome.DEAD if job.status == JobStatus.FAILED else Outcome.RETRY
+        except Exception:
+            log.exception("the job of the video %s could not be marked; the message will take it over", video_id)
+            return Outcome.REQUEUE
+
     async def _give_back(self, video_id: UUID) -> None:
         try:
             async with self._unit_of_work() as unit_of_work:
@@ -139,3 +164,11 @@ class ProcessVideo:
                     await unit_of_work.commit()
         except Exception:
             log.exception("the job of the video %s could not be given back; the message will take it over", video_id)
+
+    @staticmethod
+    def _exhausted(job: TranscodingJob, why: str) -> VideoFailed:
+        return VideoFailed(job.video_id, "retries_exhausted", f"{job.attempts} attempts failed; {why}")
+
+
+def _describe(error: Exception) -> str:
+    return f"{type(error).__name__}: {error}" if str(error) else type(error).__name__

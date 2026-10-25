@@ -6,9 +6,9 @@ import aio_pika
 from aio_pika.abc import AbstractChannel, AbstractRobustConnection
 from aio_pika.exceptions import AMQPError
 
+from video_processing.adapters.outbound.rabbitmq.topology import QUEUE, declare_queues
 from video_processing.application.errors import QueueUnavailable
 
-QUEUE = "transcoding"  # the jobs of the workers; RabbitMQ is an internal detail of this service, not a contract (0003)
 CONNECT_TIMEOUT = 3  # seconds
 PUBLISH_TIMEOUT = 5
 
@@ -49,5 +49,5 @@ class RabbitMqJobQueue:
             if self._channel is None or self._channel.is_closed:
                 self._connection = await aio_pika.connect_robust(self._url, timeout=CONNECT_TIMEOUT)
                 self._channel = await self._connection.channel()  # with publisher confirms
-                await self._channel.declare_queue(QUEUE, durable=True)
+                await declare_queues(self._channel)
         return self._channel

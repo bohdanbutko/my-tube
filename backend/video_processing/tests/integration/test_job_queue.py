@@ -4,8 +4,9 @@ from uuid import uuid7
 import aio_pika
 import pytest
 from rabbit import drain
+from video_processing.adapters.outbound.rabbitmq.topology import QUEUE, declare_queues
 
-from video_processing.adapters.outbound.rabbitmq.job_queue import QUEUE, RabbitMqJobQueue
+from video_processing.adapters.outbound.rabbitmq.job_queue import RabbitMqJobQueue
 from video_processing.application.errors import QueueUnavailable
 
 pytestmark = pytest.mark.integration
@@ -38,7 +39,8 @@ async def test_the_queue_is_durable(rabbitmq_url: str):
     async with connection:
         channel = await connection.channel()
         # declaring it again with other properties would fail: the properties are those of the real queue
-        await channel.declare_queue(QUEUE, durable=True)
+        await declare_queues(channel)
+        assert (await channel.get_queue(QUEUE, ensure=True)).name == QUEUE
     await drain(rabbitmq_url)
 
 

@@ -98,9 +98,10 @@ async def test_a_job_that_changed_is_saved_with_all_its_new_state(unit_of_work: 
         await uow.jobs.add_if_absent(job)
         await uow.commit()
     started = job.start(NOW + timedelta(seconds=5))
+    retried = started.attempt_failed(NOW + timedelta(seconds=7), max_attempts=3)  # an attempt is counted
     failed = started.fail("not_a_video", NOW + timedelta(seconds=9))
 
-    for state in (started, failed):
+    for state in (started, retried, failed):
         async with unit_of_work() as uow:
             await uow.jobs.update(state)
             await uow.commit()

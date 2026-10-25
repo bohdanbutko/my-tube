@@ -27,11 +27,15 @@ async def run_worker(settings: WorkerSettings, media: MediaToolkit, stop: asynci
         ),
         media,
         lambda: datetime.now(UTC),
-        ProcessingLimits(max_duration_seconds=settings.max_duration_minutes * 60),
+        ProcessingLimits(
+            max_duration_seconds=settings.max_duration_minutes * 60,
+            job_timeout_seconds=settings.job_timeout_minutes * 60,
+            max_attempts=settings.max_attempts,
+        ),
         settings.processed_bucket,
         lambda: temporary_directory(settings.work_dir),
     )
-    worker = TranscodingWorker(settings.rabbitmq_url, process, settings.grace_seconds, settings.retry_pause_seconds)
+    worker = TranscodingWorker(settings.rabbitmq_url, process, settings.grace_seconds, settings.retry_delay_seconds)
     try:
         await keep_running(lambda: worker.run(stop), stop, "the worker")
     finally:

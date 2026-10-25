@@ -1,5 +1,6 @@
 import asyncio
 import json
+import time
 from collections.abc import Callable, Coroutine
 from typing import Any
 from uuid import UUID, uuid7
@@ -9,7 +10,8 @@ import pytest
 from rabbit import drain
 
 from video_processing.adapters.inbound.rabbitmq.worker import TranscodingWorker
-from video_processing.adapters.outbound.rabbitmq.job_queue import QUEUE, RabbitMqJobQueue
+from video_processing.adapters.outbound.rabbitmq.job_queue import RabbitMqJobQueue
+from video_processing.adapters.outbound.rabbitmq.topology import DEAD_LETTER_QUEUE, QUEUE, RETRY_QUEUE, declare_queues
 from video_processing.application.process_video import Outcome
 
 pytestmark = pytest.mark.integration
@@ -21,12 +23,14 @@ class Process:
     def __init__(self, *outcomes: Outcome, hold: asyncio.Event | None = None) -> None:
         self.outcomes = list(outcomes)
         self.asked: list[tuple[UUID, bool]] = []
+        self.times: list[float] = []
         self.entered = asyncio.Event()
         self.hold = hold
         self.cancelled = False
 
     async def __call__(self, video_id: UUID, redelivered: bool) -> Outcome:
         self.asked.append((video_id, redelivered))
+        self.times.append(time.monotonic())
         self.entered.set()
         if self.hold is not None:
             try:
@@ -38,9 +42,12 @@ class Process:
 
 
 def worker_for(
-    url: str, process: Callable[[UUID, bool], Coroutine[Any, Any, Outcome]], grace: float = 5.0
+    url: str,
+    process: Callable[[UUID, bool], Coroutine[Any, Any, Outcome]],
+    grace: float = 5.0,
+    retry_delay: float = 0.1,
 ) -> TranscodingWorker:
-    return TranscodingWorker(url, process, grace_seconds=grace, retry_pause=0.1)
+    return TranscodingWorker(url, process, grace_seconds=grace, retry_delay=retry_delay)
 
 
 async def put_in_queue(url: str, *ids: UUID) -> None:
@@ -77,20 +84,66 @@ async def test_a_job_is_taken_from_the_queue_processed_and_answered(rabbitmq_url
     assert await drain(rabbitmq_url) == []  # acked: nothing is left to be delivered again
 
 
-async def test_a_job_that_could_not_be_done_now_comes_back_after_a_pause_and_is_marked_as_delivered_again(
-    rabbitmq_url: str,
-):
+async def test_a_job_that_could_not_be_done_now_comes_back_once_the_retry_delay_is_over(rabbitmq_url: str):
     video_id = uuid7()
     process = Process(Outcome.RETRY, Outcome.DONE)
     await put_in_queue(rabbitmq_url, video_id)
 
-    stop, run = await running(worker_for(rabbitmq_url, process))
+    stop, run = await running(worker_for(rabbitmq_url, process, retry_delay=1))
     await until(lambda: len(process.asked) == 2)
     stop.set()
     await asyncio.wait_for(run, timeout=15)
 
-    assert process.asked == [(video_id, False), (video_id, True)]  # the second time the broker says: redelivered
+    assert process.asked == [(video_id, False), (video_id, False)]  # a new delivery: nobody died with the first
+    assert process.times[1] - process.times[0] >= 0.9
     assert await drain(rabbitmq_url) == []
+
+
+async def test_a_worker_that_waits_for_a_retry_takes_the_next_job_meanwhile(rabbitmq_url: str):
+    first, second = uuid7(), uuid7()
+    process = Process(Outcome.RETRY)
+    await put_in_queue(rabbitmq_url, first, second)
+
+    stop, run = await running(worker_for(rabbitmq_url, process, retry_delay=5))
+    await until(lambda: len(process.asked) == 2)
+    stop.set()
+    await asyncio.wait_for(run, timeout=15)
+
+    assert [video_id for video_id, _ in process.asked] == [first, second]  # no sleeping in the worker
+    await drain(rabbitmq_url, RETRY_QUEUE)
+
+
+async def test_a_job_that_is_over_for_good_goes_to_the_dead_letter_queue(rabbitmq_url: str):
+    video_id = uuid7()
+    process = Process(Outcome.DEAD)
+    await put_in_queue(rabbitmq_url, video_id)
+
+    stop, run = await running(worker_for(rabbitmq_url, process))
+    await until(lambda: process.asked)
+    await asyncio.sleep(0.5)
+    stop.set()
+    await asyncio.wait_for(run, timeout=15)
+
+    assert [json.loads(m.body)["video_id"] for m in await drain(rabbitmq_url, DEAD_LETTER_QUEUE)] == [str(video_id)]
+    assert await drain(rabbitmq_url) == []
+
+
+async def test_when_the_retry_queue_does_not_take_the_job_it_goes_back_to_the_work_queue_at_once(rabbitmq_url: str):
+    video_id = uuid7()
+    process = Process(Outcome.RETRY, Outcome.DONE)
+    connection = await aio_pika.connect(rabbitmq_url)
+    async with connection:
+        stop, run = await running(worker_for(rabbitmq_url, process, retry_delay=30))
+        await asyncio.sleep(0.5)  # the worker has declared the queues
+        channel = await connection.channel()
+        await (await channel.get_queue(RETRY_QUEUE)).delete()  # a publish to it finds no queue
+        body = json.dumps({"video_id": str(video_id)}).encode()  # not by RabbitMqJobQueue: it declares the queues again
+        await channel.default_exchange.publish(aio_pika.Message(body), routing_key=QUEUE)
+        await until(lambda: len(process.asked) == 2)  # not after 30 seconds
+        stop.set()
+        await asyncio.wait_for(run, timeout=15)
+
+    assert process.asked[1] == (video_id, True)
 
 
 async def test_a_busy_worker_does_not_hoard_jobs_that_another_worker_could_do(rabbitmq_url: str):
@@ -159,13 +212,13 @@ async def test_a_worker_that_is_stopped_gives_the_job_back_to_the_queue_when_it_
     assert message.redelivered
 
 
-async def test_a_message_that_is_not_a_job_is_dropped_and_the_next_one_is_done(rabbitmq_url: str):
+async def test_a_message_that_is_not_a_job_goes_to_the_dead_letter_queue_and_the_next_one_is_done(rabbitmq_url: str):
     video_id = uuid7()
     process = Process()
     connection = await aio_pika.connect(rabbitmq_url)
     async with connection:
         channel = await connection.channel()
-        await channel.declare_queue(QUEUE, durable=True)
+        await declare_queues(channel)
         for body in (b"not json", b'{"video_id": "not-a-uuid"}', b"{}"):
             await channel.default_exchange.publish(aio_pika.Message(body), routing_key=QUEUE)
     await put_in_queue(rabbitmq_url, video_id)
@@ -177,3 +230,4 @@ async def test_a_message_that_is_not_a_job_is_dropped_and_the_next_one_is_done(r
 
     assert process.asked == [(video_id, False)]
     assert await drain(rabbitmq_url) == []  # the broken ones are not delivered for ever
+    assert len(await drain(rabbitmq_url, DEAD_LETTER_QUEUE)) == 3  # but kept, for someone to look at

@@ -1,4 +1,5 @@
 import asyncio
+import json
 import subprocess
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -11,6 +12,7 @@ from in_memory import FakeMedia
 from rabbit import drain
 from rustfs import PROCESSED_BUCKET, RAW_BUCKET, STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY, s3_client
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+from video_processing.adapters.outbound.rabbitmq.topology import DEAD_LETTER_QUEUE
 
 from video_processing.adapters.outbound.ffmpeg.toolkit import FfmpegToolkit
 from video_processing.adapters.outbound.postgres.tables import outbox, processing_jobs
@@ -34,7 +36,8 @@ def settings(database_url: str, rabbitmq_url: str, storage_endpoint: str, tmp_pa
         storage_secret_key=STORAGE_SECRET_KEY,
         processed_bucket=PROCESSED_BUCKET,
         work_dir=tmp_path,
-        retry_pause_seconds=0.1,
+        retry_delay_seconds=0.2,
+        max_attempts=2,
     )
 
 
@@ -146,4 +149,32 @@ async def test_a_job_that_cannot_be_done_fails_with_a_reason_and_is_answered_ins
     assert (row["status"], row["failure_reason"]) == ("failed", reason)
     (event,) = [e for e in await rows(engine, outbox) if e["key"] == str(video_id)]
     assert (event["type"], event["payload"]["reason"]) == ("mytube.video_processing.VideoFailed", reason)
+    assert await drain(rabbitmq_url) == []
+
+
+class FailingMedia(FakeMedia):
+    async def probe(self, path: Path):
+        await super().probe(path)
+        raise OSError("the disk is full")
+
+
+async def test_a_job_that_fails_every_attempt_ends_failed_in_the_dead_letter_queue_and_tells_the_video(
+    settings: WorkerSettings, engine: AsyncEngine, rabbitmq_url: str, storage_endpoint: str
+):
+    video_id = await a_job_in_the_queue(engine, rabbitmq_url, storage_endpoint)
+    media = FailingMedia()
+    stop = asyncio.Event()
+    worker = asyncio.create_task(run_worker(settings, media, stop))
+    try:
+        row = await until_over(engine, video_id)
+        await asyncio.sleep(0.5)  # the broker moves the message to the dead letter queue
+    finally:
+        stop.set()
+        await asyncio.wait_for(worker, timeout=30)
+
+    assert (row["status"], row["failure_reason"], row["attempts"]) == ("failed", "retries_exhausted", 2)
+    assert media.probed == 2
+    (event,) = [e for e in await rows(engine, outbox) if e["key"] == str(video_id)]
+    assert (event["type"], event["payload"]["reason"]) == ("mytube.video_processing.VideoFailed", "retries_exhausted")
+    assert [json.loads(m.body)["video_id"] for m in await drain(rabbitmq_url, DEAD_LETTER_QUEUE)] == [str(video_id)]
     assert await drain(rabbitmq_url) == []

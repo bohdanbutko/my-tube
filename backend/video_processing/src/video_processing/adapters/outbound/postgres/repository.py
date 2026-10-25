@@ -49,6 +49,7 @@ class PostgresJobRepository:
             started_at=row["started_at"],
             finished_at=row["finished_at"],
             failure_reason=row["failure_reason"],
+            attempts=row["attempts"],
         )
 
     async def update(self, job: TranscodingJob) -> None:
@@ -60,6 +61,7 @@ class PostgresJobRepository:
                 started_at=job.started_at,
                 finished_at=job.finished_at,
                 failure_reason=job.failure_reason,
+                attempts=job.attempts,
             )
         )
 
