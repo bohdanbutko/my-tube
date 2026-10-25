@@ -1,11 +1,15 @@
-"""The transcoding worker: takes the jobs from the queue and has them done (E5-S2…S4)."""
+"""The main of the `video-processing-worker` container (python -m video_processing.worker): takes the jobs
+from the queue and has them done (E5-S2…S4)."""
 
 import asyncio
+import signal
 from datetime import UTC, datetime
 
+from mytube_common.observability import setup_logging
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from video_processing.adapters.inbound.rabbitmq.worker import TranscodingWorker
+from video_processing.adapters.outbound.ffmpeg.toolkit import FfmpegToolkit
 from video_processing.adapters.outbound.local_files import temporary_directory
 from video_processing.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
 from video_processing.adapters.outbound.s3.storage import S3ObjectStorage
@@ -19,9 +23,6 @@ async def run_worker(settings: WorkerSettings, media: MediaToolkit, stop: asynci
     """Works until `stop` is set; the job in hand is finished or given back first (see `TranscodingWorker`)."""
     engine = create_async_engine(settings.database_url)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
-    S3ObjectStorage(
-        settings.storage_endpoint, settings.storage_access_key, settings.storage_secret_key.get_secret_value()
-    )
     process = ProcessVideo(
         lambda: PostgresUnitOfWork(sessions, settings.processed_bucket),
         S3ObjectStorage(
@@ -38,3 +39,20 @@ async def run_worker(settings: WorkerSettings, media: MediaToolkit, stop: asynci
         await keep_running(lambda: worker.run(stop), stop, "the worker")
     finally:
         await engine.dispose()
+
+
+async def _main() -> None:
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for signal_number in (signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(signal_number, stop.set)
+    await run_worker(WorkerSettings(), FfmpegToolkit(), stop)
+
+
+def main() -> None:
+    setup_logging()
+    asyncio.run(_main())
+
+
+if __name__ == "__main__":
+    main()

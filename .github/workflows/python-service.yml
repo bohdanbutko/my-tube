@@ -14,6 +14,10 @@ on:
         description: The name of the service in its compose.yml, for example video-processing
         type: string
         required: true
+      apt_packages:
+        description: Packages the tests need on the runner (apt), for example ffmpeg
+        type: string
+        default: ""
       image_env:
         description: Lines NAME=value for the environment of the image job (throwaway values for the compose file)
         type: string
@@ -55,6 +59,10 @@ jobs:
           echo "uv: mise=$uv_mise dockerfile=$uv_docker"
           test -n "$py_mise" -a "$py_mise" = "$py_docker"
           test -n "$uv_mise" -a "$uv_mise" = "$uv_docker"
+
+      - name: Install system packages
+        if: inputs.apt_packages != ''
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ${{ inputs.apt_packages }}
 
       # The common library lives in this private repository: git reads it with the workflow token instead of an ssh key.
       - name: Let git read the private repository

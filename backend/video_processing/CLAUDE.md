@@ -4,7 +4,7 @@ Media processing service: consumes `VideoUploaded`, queues transcoding jobs in i
 
 ## Status
 
-E5-S1 is done: an uploaded video gets a transcoding job, once, however many times the event arrives. The worker that takes the jobs (ffmpeg, HLS, the preview, `VideoReady` and `VideoFailed`) is E5-S2…S4. `/health`, `/ready` (503 until the database **and** the broker accept a connection), CORS, and observability as in `auth`. Uses `common-v0.6.0`.
+E5-S1…S4 are done: an uploaded video gets a transcoding job, once, however many times the event arrives, and a worker turns it into HLS renditions and a preview and tells `VideoReady` or `VideoFailed`. Retries with delay and the DLQ (E5-S5) are next. `/health`, `/ready` (503 until the database **and** the broker accept a connection), CORS, and observability as in `auth`. Uses `common-v0.6.0`.
 
 How E5-S1 works (`flows/video-processing.md`):
 
@@ -14,7 +14,12 @@ How E5-S1 works (`flows/video-processing.md`):
 - When the queue or the database is down the handler fails, the consumer stops, waits 5 seconds, and starts again; the event is delivered again. A broken event (a poison message) would stop the consumer for good until the retries and the DLQ of the Kafka consumers are done (E2-S8).
 - The job statuses are `queued`, `processing`, `ready`, `failed`; only `queued` is used yet.
 
-E5-S2…S4, the worker, are in two steps. **Step one, done:** the mechanics of the worker, with the work of ffmpeg behind a port (`MediaToolkit`) and tested with a fake. **Step two, next:** `FfmpegToolkit` (ffprobe, the HLS renditions, the preview) and the container `video-processing-worker`; until then no worker runs in Compose, only the code and its tests.
+E5-S2…S4, the worker, are done: the container `video-processing-worker` (`python -m video_processing.worker`, the same image, which has ffmpeg). Its work with ffmpeg is `FfmpegToolkit` (`adapters/outbound/ffmpeg/toolkit.py`), behind the port `MediaToolkit`:
+
+- **`probe`** runs ffprobe. The file must be in a container of an allow-list (mp4/mov, matroska/webm, avi, mpegts, flv, asf, ogg…), have a video stream (not a cover picture), and a duration; otherwise `not_a_video`. The allow-list is on purpose: a playlist or a list of files to join makes ffmpeg read other files, and the file is from a stranger. Both binaries also run with `-protocol_whitelist file`.
+- **`transcode`** runs ffmpeg once per rendition (H.264 + AAC, 6 s segments): the ladder is 1080p, 720p, 480p, 360p **without upscaling** (a video smaller than 360p gets one rendition of its own size). The output is `hls/master.m3u8`, `hls/{name}/index.m3u8` with the segments, and `preview.jpg` (a frame at 10% of the duration). A failed ffmpeg is `transcoding_failed`. A cancelled task kills the process of ffmpeg and waits for it.
+- One ffmpeg per rendition is slower than one run with all of them, but the audio may be absent, the master playlist is written by the toolkit itself, and a failed rendition is easy to name.
+- The tests make their videos with ffmpeg itself (`lavfi` test sources), so **ffmpeg must be installed** to run them (`brew install ffmpeg`; CI installs it by the `apt_packages` input of `python-service.yml`). A stand-in script plays the failed and the endless ffmpeg.
 
 How a job is done (`application/process_video.py`, `adapters/inbound/rabbitmq/worker.py`):
 
@@ -33,7 +38,7 @@ From `backend/video_processing` (mise activates the `.venv`):
 ```sh
 uv sync
 uv run uvicorn --factory video_processing.bootstrap:create_app --reload
-mise run test      # pytest (the integration tests start Postgres, RabbitMQ, and Kafka in containers, so Docker must run)
+mise run test      # pytest (the integration tests start Postgres, RabbitMQ, RustFS, and Kafka in containers, so Docker must run, and need ffmpeg installed)
 mise run migrate   # apply the Alembic migrations to the database of VIDEO_PROCESSING_DATABASE_URL
 mise run check     # static checks CI runs: ruff check, ruff format --check, ty check, lint-imports (changes nothing)
 mise run format    # ruff check --fix and ruff format (changes files)
