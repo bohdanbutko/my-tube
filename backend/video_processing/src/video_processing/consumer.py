@@ -31,7 +31,9 @@ async def run_consumer(settings: ConsumerSettings, stop: asyncio.Event) -> None:
     engine = create_async_engine(settings.database_url)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     queue = RabbitMqJobQueue(settings.rabbitmq_url)
-    enqueue = EnqueueTranscoding(lambda: PostgresUnitOfWork(sessions), queue, lambda: datetime.now(UTC))
+    enqueue = EnqueueTranscoding(
+        lambda: PostgresUnitOfWork(sessions, settings.processed_bucket), queue, lambda: datetime.now(UTC)
+    )
     consumer = KafkaEventConsumer(
         settings.kafka_bootstrap_servers,
         settings.schema_registry_url,

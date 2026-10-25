@@ -41,5 +41,5 @@ async def engine(database_url: str) -> AsyncGenerator[AsyncEngine]:
     engine = create_async_engine(database_url, poolclass=NullPool)
     yield engine
     async with engine.begin() as connection:
-        await connection.execute(text("TRUNCATE processing_jobs"))
+        await connection.execute(text("TRUNCATE processing_jobs, outbox"))
     await engine.dispose()

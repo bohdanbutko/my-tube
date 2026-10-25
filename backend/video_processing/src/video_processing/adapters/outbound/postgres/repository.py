@@ -29,17 +29,38 @@ class PostgresJobRepository:
             )
             .on_conflict_do_nothing(index_elements=["video_id"])
         )
-        row = (
-            (await self._session.execute(select(processing_jobs).where(processing_jobs.c.video_id == job.video_id)))
-            .mappings()
-            .one()
-        )
+        found = await self.find(job.video_id)
+        assert found is not None  # it was added above or was there before
+        return found
+
+    async def find(self, video_id: UUID, lock: bool = False) -> TranscodingJob | None:
+        query = select(processing_jobs).where(processing_jobs.c.video_id == video_id)
+        if lock:
+            query = query.with_for_update()  # FOR UPDATE: held until the transaction ends
+        row = (await self._session.execute(query)).mappings().first()
+        if row is None:
+            return None
         return TranscodingJob(
             video_id=row["video_id"],
             source=RawFile(row["bucket"], row["object_key"], row["content_type"], row["size"]),
             status=JobStatus(row["status"]),
             created_at=row["created_at"],
             enqueued_at=row["enqueued_at"],
+            started_at=row["started_at"],
+            finished_at=row["finished_at"],
+            failure_reason=row["failure_reason"],
+        )
+
+    async def update(self, job: TranscodingJob) -> None:
+        await self._session.execute(
+            update(processing_jobs)
+            .where(processing_jobs.c.video_id == job.video_id)
+            .values(
+                status=job.status.value,
+                started_at=job.started_at,
+                finished_at=job.finished_at,
+                failure_reason=job.failure_reason,
+            )
         )
 
     async def mark_enqueued(self, video_id: UUID, at: datetime) -> None:

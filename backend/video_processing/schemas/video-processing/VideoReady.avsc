@@ -1,0 +1,31 @@
+{
+  "type": "record",
+  "name": "VideoReady",
+  "namespace": "mytube.video_processing",
+  "doc": "A video is processed and can be watched. Published to video-processing with the video id as the key.",
+  "fields": [
+    { "name": "video_id", "type": "string", "doc": "The id of the video, a UUID" },
+    { "name": "bucket", "type": "string", "doc": "The bucket of the object storage that holds the processed files" },
+    { "name": "master_playlist_key", "type": "string", "doc": "The HLS manifest that lists the renditions" },
+    { "name": "preview_key", "type": "string", "doc": "The preview image" },
+    { "name": "duration_seconds", "type": "double" },
+    {
+      "name": "renditions",
+      "doc": "The versions of the video at different resolutions, each an HLS playlist",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "Rendition",
+          "fields": [
+            { "name": "name", "type": "string", "doc": "For example 720p" },
+            { "name": "width", "type": "int" },
+            { "name": "height", "type": "int" },
+            { "name": "bitrate", "type": "long", "doc": "Bits per second" },
+            { "name": "playlist_key", "type": "string", "doc": "The key of the playlist of this rendition in the bucket" }
+          ]
+        }
+      }
+    }
+  ]
+}

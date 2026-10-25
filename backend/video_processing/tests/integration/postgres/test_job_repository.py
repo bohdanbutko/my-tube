@@ -7,7 +7,7 @@ from uuid import uuid7
 import pytest
 from db_helpers import rows
 from in_memory import RAW
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from video_processing.adapters.outbound.postgres.tables import processing_jobs
 from video_processing.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
@@ -16,12 +16,6 @@ from video_processing.domain.job import JobStatus, TranscodingJob
 pytestmark = pytest.mark.integration
 
 NOW = datetime(2026, 10, 25, 12, 0, 0, 123456, tzinfo=UTC)
-
-
-@pytest.fixture
-def unit_of_work(engine: AsyncEngine) -> Callable[[], PostgresUnitOfWork]:
-    sessions = async_sessionmaker(engine, expire_on_commit=False)
-    return lambda: PostgresUnitOfWork(sessions)
 
 
 def a_job() -> TranscodingJob:
@@ -96,3 +90,41 @@ async def test_leaving_without_a_commit_saves_nothing(
         await uow.jobs.add_if_absent(a_job())
 
     assert await rows(engine, processing_jobs) == []
+
+
+async def test_a_job_that_changed_is_saved_with_all_its_new_state(unit_of_work: Callable[[], PostgresUnitOfWork]):
+    job = a_job()
+    async with unit_of_work() as uow:
+        await uow.jobs.add_if_absent(job)
+        await uow.commit()
+    started = job.start(NOW + timedelta(seconds=5))
+    failed = started.fail("not_a_video", NOW + timedelta(seconds=9))
+
+    for state in (started, failed):
+        async with unit_of_work() as uow:
+            await uow.jobs.update(state)
+            await uow.commit()
+        async with unit_of_work() as uow:
+            assert await uow.jobs.find(job.video_id) == state
+
+
+async def test_a_job_nobody_made_is_not_found(unit_of_work: Callable[[], PostgresUnitOfWork]):
+    async with unit_of_work() as uow:
+        assert await uow.jobs.find(uuid7()) is None
+
+
+async def test_a_job_that_is_locked_makes_the_next_one_who_asks_for_it_wait(
+    unit_of_work: Callable[[], PostgresUnitOfWork],
+):
+    job = a_job()
+    async with unit_of_work() as uow:
+        await uow.jobs.add_if_absent(job)
+        await uow.commit()
+
+    async with unit_of_work() as first, unit_of_work() as second:
+        await first.jobs.find(job.video_id, lock=True)
+        waiting = asyncio.create_task(second.jobs.find(job.video_id, lock=True))
+        await asyncio.sleep(0.5)
+        assert not waiting.done()  # two workers cannot take the same job
+        await first.commit()
+        assert (await asyncio.wait_for(waiting, timeout=5)) == job
