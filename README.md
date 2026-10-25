@@ -115,6 +115,10 @@ mise run format auth
 
 The integration tests start their own Postgres, Kafka, and Schema Registry in containers (Docker must run; the stack does not have to). Every project (a backend service, later the frontend or a mobile client) defines its own `test`, `check`, and `format` tasks in its `mise.toml`; the root tasks find and run them.
 
+## Editor (VS Code)
+
+Open `my-tube.code-workspace` (File > Open Workspace from File), not the folder. Every project (each service, `common`, the web client, the e2e tests) is a folder of its own in it, so each has its own interpreter, tests in the Testing panel, and language servers. After the first opening run `mise run install` in `frontend/web` (the linter of the client needs it) and reload the window once. The recommended extensions are listed in the file. To add a project (for example a mobile client): add a folder to the file; a Python project also gets a `.vscode/settings.json` like the ones in `backend/*/`.
+
 ## API testing
 
 Manual API requests live in a [Bruno](https://www.usebruno.com/) collection in [`bruno/`](bruno/), stored as plain YAML files and grouped like the repository: `backend/` has a folder per service, `infra/` one per infrastructure component.

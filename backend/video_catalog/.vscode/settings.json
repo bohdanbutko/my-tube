@@ -1,0 +1,5 @@
+{
+  // The environment of this project, named: the automatic choice may fall back to the global Python (no pytest)
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+  "python.testing.pytestEnabled": true
+}

@@ -9,6 +9,13 @@ CLAUDE.local.md
 .import_linter_cache/
 .DS_Store
 .vscode/
+# ... except the settings of a Python project (its interpreter, its tests): see my-tube.code-workspace
+!backend/*/.vscode/
+!libs/*/.vscode/
+backend/*/.vscode/*
+libs/*/.vscode/*
+!backend/*/.vscode/settings.json
+!libs/*/.vscode/settings.json
 dist/
 
 # local secrets (signing keys, ...)

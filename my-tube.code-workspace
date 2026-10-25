@@ -1,0 +1,45 @@
+{
+  // Every project is a folder of its own, so that each gets its own interpreter, its own tests, and its own language
+  // servers (Oxc finds node_modules of the client, pytest runs in the folder of a service). Open this file with
+  // File > Open Workspace from File. The first folder is the whole repository (docs, infra, Compose, CI); the
+  // projects show up in it too, so hide them there if you like: "files.exclude" in .vscode/settings.json (not in git).
+  // A Python project says that its tests are pytest tests, and where its interpreter is, in its own
+  // .vscode/settings.json (that file is in git); everywhere else pytest stays off.
+  "folders": [
+    { "name": "my-tube", "path": "." },
+    { "name": "auth", "path": "backend/auth" },
+    { "name": "video-uploading", "path": "backend/video_uploading" },
+    { "name": "video-processing", "path": "backend/video_processing" },
+    { "name": "video-catalog", "path": "backend/video_catalog" },
+    { "name": "notification", "path": "backend/notification" },
+    { "name": "user", "path": "backend/user" },
+    { "name": "common", "path": "libs/common" },
+    { "name": "web", "path": "frontend/web" },
+    { "name": "e2e", "path": "tests/e2e" },
+  ],
+  "settings": {
+    // The interpreter of each folder is chosen by the Python Environments extension (it finds the .venv of the
+    // project). Without this the Python extension looks for an interpreter by itself, finds the global one (pyenv),
+    // which has no pytest, and every project fails to collect its tests.
+    "python.useEnvironmentsExtension": true,
+    // Off by default: the root, the client, and the e2e tests have no pytest tests.
+    "python.testing.pytestEnabled": false,
+    "python.testing.unittestEnabled": false,
+    "python.testing.pytestArgs": ["tests"],
+  },
+  "extensions": {
+    "recommendations": [
+      "charliermarsh.ruff",
+      "astral-sh.ty",
+      "ms-python.python",
+      "oxc.oxc-vscode",
+      "typescriptteam.native-preview",
+      "bradlc.vscode-tailwindcss",
+      "vitest.explorer",
+      "redhat.vscode-yaml",
+      "tamasfe.even-better-toml",
+      "github.vscode-github-actions",
+      "ms-azuretools.vscode-containers",
+    ],
+  },
+}
