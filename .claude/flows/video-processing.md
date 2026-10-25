@@ -11,8 +11,8 @@
 
 ## Errors
 
-- A failed job goes to a delayed retry through the dead letter exchange.
-- After retries are exhausted — to the DLQ, and `VideoFailed` is published.
+- A failed attempt (an error, a timeout, a dead worker) is counted in the job and goes to a delayed retry through the retry queue.
+- After the last attempt the job is `failed`, `VideoFailed` is published, and the message goes to the DLQ (0037).
 - A corrupt file results in `VideoFailed`, not a hang.
 
 ## Notes

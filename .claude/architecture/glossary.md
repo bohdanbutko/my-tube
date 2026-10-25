@@ -2,34 +2,37 @@
 
 Names in code, events, and documentation must match this glossary. A new term is added here first.
 
-| Term             | Meaning                                                                                                              |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Video            | A video as a catalog entity: metadata, author, status                                                                |
-| Author           | The user who uploaded a video                                                                                        |
-| Upload           | The sending of a raw file to storage in parts, from its start to its confirmation (`started`, then `confirmed`)      |
-| Part             | A piece of a raw file that is uploaded separately (a part of the multipart upload); the last one may be small        |
-| Raw file         | The uploaded source file before processing                                                                           |
-| Processing       | Turning a raw file into a set of renditions and a preview                                                            |
-| Transcoding job  | A job to transcode one video in the RabbitMQ queue                                                                   |
-| Rendition        | A version of a video at a specific resolution after transcoding                                                      |
-| Preview          | A video's preview image                                                                                              |
-| Manifest         | An HLS playlist the player uses to request segments                                                                  |
-| Segment          | A short chunk of video in HLS                                                                                        |
-| Ready            | The video is processed and available for watching                                                                    |
-| Failed           | Video processing failed after all retries                                                                            |
-| Feed             | The list of ready videos                                                                                             |
-| Profile          | A user's public data in the `user` context                                                                           |
-| Account          | A user's credentials in the `auth` context                                                                           |
-| Settings         | A service's typed configuration read from environment variables                                                      |
-| Common library   | `libs/common`: installed as `mytube-common`, imported as `mytube_common`                                             |
-| Event envelope   | The metadata of an integration event (id, type, source, time, key) in Kafka headers; the payload is the Avro value   |
-| Outbox           | A table in a service's database where events are written in the same transaction as the data                         |
-| Outbox publisher | A separate process of a service that publishes the unpublished rows of the outbox to Kafka                           |
-| Unit of work     | A port that groups the changes of one use case (repositories and events) into one transaction, committed once        |
-| Access token     | A short-lived JWT signed by `auth`; the services verify it with the public key from the JWKS                         |
-| Refresh token    | A long-lived opaque string; `auth` keeps only its hash; it is exchanged for a new access token and revoked on logout |
-| JWKS             | The public keys of `auth` at `/.well-known/jwks.json`, found by `kid`; a service caches them                         |
-| Principal        | Who a verified access token belongs to (the account id); what a service gets from the verification                   |
+| Term                    | Meaning                                                                                                              |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Video                   | A video as a catalog entity: metadata, author, status                                                                |
+| Author                  | The user who uploaded a video                                                                                        |
+| Upload                  | The sending of a raw file to storage in parts, from its start to its confirmation (`started`, then `confirmed`)      |
+| Part                    | A piece of a raw file that is uploaded separately (a part of the multipart upload); the last one may be small        |
+| Raw file                | The uploaded source file before processing                                                                           |
+| Processing              | Turning a raw file into a set of renditions and a preview                                                            |
+| Transcoding job         | A job to transcode one video in the RabbitMQ queue                                                                   |
+| Attempt                 | One try of a worker at a transcoding job; a failed one is counted in the job (`attempts`)                            |
+| Retry queue             | The RabbitMQ queue where a job waits before its next attempt (`transcoding.retry`)                                   |
+| Dead letter queue (DLQ) | The RabbitMQ queue for jobs that are over for good and messages that are not jobs (`transcoding.dlq`)                |
+| Rendition               | A version of a video at a specific resolution after transcoding                                                      |
+| Preview                 | A video's preview image                                                                                              |
+| Manifest                | An HLS playlist the player uses to request segments                                                                  |
+| Segment                 | A short chunk of video in HLS                                                                                        |
+| Ready                   | The video is processed and available for watching                                                                    |
+| Failed                  | Video processing failed after all retries                                                                            |
+| Feed                    | The list of ready videos                                                                                             |
+| Profile                 | A user's public data in the `user` context                                                                           |
+| Account                 | A user's credentials in the `auth` context                                                                           |
+| Settings                | A service's typed configuration read from environment variables                                                      |
+| Common library          | `libs/common`: installed as `mytube-common`, imported as `mytube_common`                                             |
+| Event envelope          | The metadata of an integration event (id, type, source, time, key) in Kafka headers; the payload is the Avro value   |
+| Outbox                  | A table in a service's database where events are written in the same transaction as the data                         |
+| Outbox publisher        | A separate process of a service that publishes the unpublished rows of the outbox to Kafka                           |
+| Unit of work            | A port that groups the changes of one use case (repositories and events) into one transaction, committed once        |
+| Access token            | A short-lived JWT signed by `auth`; the services verify it with the public key from the JWKS                         |
+| Refresh token           | A long-lived opaque string; `auth` keeps only its hash; it is exchanged for a new access token and revoked on logout |
+| JWKS                    | The public keys of `auth` at `/.well-known/jwks.json`, found by `kid`; a service caches them                         |
+| Principal               | Who a verified access token belongs to (the account id); what a service gets from the verification                   |
 
 ## Video statuses
 

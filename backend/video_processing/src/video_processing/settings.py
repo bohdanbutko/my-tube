@@ -37,7 +37,9 @@ class WorkerSettings(BaseSettings):
     # How long a stop lets the job in hand go on before it is given back. It must be shorter than the grace period of
     # the container (stop_grace_period in Compose), or the container is killed in the middle of the give-back.
     grace_seconds: float = 25
-    retry_pause_seconds: float = 5  # before a job that could not be done now goes back to the queue
+    max_attempts: int = 3  # a job that fails so many times fails for good
+    job_timeout_minutes: float = 60  # an attempt that takes longer is a failed attempt
+    retry_delay_seconds: float = 30  # before a failed attempt is tried again
     work_dir: Path | None = None  # where the files of a video are put while it is done (the temp folder if not set)
 
     model_config = SettingsConfigDict(env_prefix="VIDEO_PROCESSING_")

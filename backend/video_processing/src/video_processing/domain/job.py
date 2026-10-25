@@ -27,8 +27,9 @@ class RawFile:
 class TranscodingJob:
     """The work of turning the raw file of a video into HLS and a preview; one per video.
 
-    queued -> processing -> ready | failed. A worker may give a job back (processing -> queued) when it has to stop, and
-    a worker may take over a job of one that died (processing -> processing). A job that is over stays over.
+    queued -> processing -> ready | failed. A failed attempt sends the job back to the queue, until the attempts run
+    out and the job fails for good. A worker may also give a job back when it has to stop (not an attempt), and take
+    over a job of one that died (the attempt that died counts). A job that is over stays over.
     """
 
     video_id: UUID
@@ -39,6 +40,7 @@ class TranscodingJob:
     started_at: datetime | None = None
     finished_at: datetime | None = None
     failure_reason: str | None = None
+    attempts: int = 0  # the attempts that failed
 
     @classmethod
     def new(cls, video_id: UUID, source: RawFile, now: datetime) -> TranscodingJob:
@@ -51,9 +53,19 @@ class TranscodingJob:
         self._expect(JobStatus.QUEUED)
         return replace(self, status=JobStatus.PROCESSING, started_at=at)
 
-    def take_over(self, at: datetime) -> TranscodingJob:
+    def take_over(self, at: datetime, max_attempts: int) -> TranscodingJob:
+        """The worker that had the job died: its attempt failed. Fails the job when that was the last one."""
         self._expect(JobStatus.PROCESSING)
-        return replace(self, started_at=at)
+        counted = self._count_failed_attempt(at, max_attempts)
+        return counted if counted.status == JobStatus.FAILED else replace(counted, started_at=at)
+
+    def attempt_failed(self, at: datetime, max_attempts: int) -> TranscodingJob:
+        """Back to the queue for the next attempt, or failed for good when that was the last one."""
+        self._expect(JobStatus.PROCESSING)
+        counted = self._count_failed_attempt(at, max_attempts)
+        if counted.status == JobStatus.FAILED:
+            return counted
+        return replace(counted, status=JobStatus.QUEUED, started_at=None)
 
     def finish(self, at: datetime) -> TranscodingJob:
         self._expect(JobStatus.PROCESSING)
@@ -66,6 +78,14 @@ class TranscodingJob:
     def release(self) -> TranscodingJob:
         self._expect(JobStatus.PROCESSING)
         return replace(self, status=JobStatus.QUEUED, started_at=None)
+
+    def _count_failed_attempt(self, at: datetime, max_attempts: int) -> TranscodingJob:
+        attempts = self.attempts + 1
+        if attempts < max_attempts:
+            return replace(self, attempts=attempts)
+        return replace(
+            self, status=JobStatus.FAILED, finished_at=at, failure_reason="retries_exhausted", attempts=attempts
+        )
 
     def _expect(self, status: JobStatus) -> None:
         if self.status != status:

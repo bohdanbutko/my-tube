@@ -59,3 +59,4 @@ The rules for keeping decisions (one per file, never rewritten, superseded by a 
 | [0034](0034-auth-tokens.md)                            | Auth tokens: ES256 access JWT, opaque refresh token in an httpOnly cookie, the key from a file | accepted                               |
 | [0035](0035-web-client-stack.md)                       | The web client: Vite, React, TypeScript, oxlint, shadcn/ui                                     | accepted                               |
 | [0036](0036-multipart-video-upload.md)                 | Video upload in parts: S3 multipart with presigned part URLs                                   | accepted                               |
+| [0037](0037-job-retries-and-dead-letter-queue.md)      | Job retries: attempts in the database, a retry queue, a dead letter queue                      | accepted                               |

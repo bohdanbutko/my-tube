@@ -2,6 +2,7 @@ import asyncio
 import shutil
 from collections.abc import Generator
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from uuid import UUID, uuid7
 
@@ -14,7 +15,7 @@ from video_processing.domain.events import Rendition, VideoFailed, VideoReady
 from video_processing.domain.job import JobStatus, TranscodingJob
 
 PROCESSED = "processed-videos"
-LIMITS = ProcessingLimits(max_duration_seconds=30 * 60)
+LIMITS = ProcessingLimits(max_duration_seconds=30 * 60, job_timeout_seconds=60 * 60, max_attempts=3)
 
 
 @pytest.fixture
@@ -48,9 +49,9 @@ def work_area(tmp_path: Path):
 
 @pytest.fixture
 def process(database, storage, media, work_area):
-    def make(*failing: bool) -> ProcessVideo:
+    def make(*failing: bool, limits: ProcessingLimits = LIMITS) -> ProcessVideo:
         units = units_of_work(database, *failing)
-        return ProcessVideo(lambda: next(units), storage, media, lambda: NOW, LIMITS, PROCESSED, work_area)
+        return ProcessVideo(lambda: next(units), storage, media, lambda: NOW, limits, PROCESSED, work_area)
 
     return make
 
@@ -186,7 +187,7 @@ async def test_when_the_storage_is_down_the_job_goes_back_to_the_queue_and_the_m
     outcome = await process()(video_id, redelivered=False)
 
     assert outcome == Outcome.RETRY
-    assert database.jobs[video_id].status == JobStatus.QUEUED
+    assert (database.jobs[video_id].status, database.jobs[video_id].attempts) == (JobStatus.QUEUED, 1)
     assert database.events == []
 
     storage.down = False
@@ -215,7 +216,7 @@ async def test_when_even_the_give_back_fails_the_returning_message_takes_the_job
     # the claim is committed; the give-back is not
     outcome = await process(False, True)(video_id, redelivered=False)
 
-    assert (outcome, database.jobs[video_id].status) == (Outcome.RETRY, JobStatus.PROCESSING)
+    assert (outcome, database.jobs[video_id].status) == (Outcome.REQUEUE, JobStatus.PROCESSING)
     storage.down = False
     assert await process()(video_id, redelivered=True) == Outcome.DONE  # redelivered: the worker before it is gone
     assert database.jobs[video_id].status == JobStatus.READY
@@ -248,6 +249,50 @@ async def test_a_worker_that_is_stopped_gives_its_job_back_before_it_goes(proces
     with pytest.raises(asyncio.CancelledError):
         await work
 
-    assert database.jobs[video_id].status == JobStatus.QUEUED
+    assert (database.jobs[video_id].status, database.jobs[video_id].attempts) == (JobStatus.QUEUED, 0)  # not a failure
     assert database.events == []
     assert not storage.work_dirs[0].exists()
+
+
+async def test_the_last_failed_attempt_fails_the_job_for_good_and_tells_the_video(process, database, storage):
+    video_id = a_queued_job(database, storage)
+    database.jobs[video_id] = replace(database.jobs[video_id], attempts=2)
+    storage.down = True
+
+    outcome = await process()(video_id, redelivered=False)
+
+    assert outcome == Outcome.DEAD
+    job = database.jobs[video_id]
+    assert (job.status, job.failure_reason, job.attempts) == (JobStatus.FAILED, "retries_exhausted", 3)
+    (event,) = database.events
+    assert isinstance(event, VideoFailed) and event.reason == "retries_exhausted"
+    assert "StorageUnavailable" in event.message  # what the last attempt died of
+
+
+async def test_a_job_whose_workers_keep_dying_is_failed_without_running_it_again(process, database, storage, media):
+    video_id = a_queued_job(database, storage)
+    # two workers died with it, a third has it
+    database.jobs[video_id] = replace(database.jobs[video_id].start(NOW), attempts=2)
+
+    outcome = await process()(video_id, redelivered=True)
+
+    assert outcome == Outcome.DEAD
+    assert (database.jobs[video_id].status, database.jobs[video_id].failure_reason) == (
+        JobStatus.FAILED,
+        "retries_exhausted",
+    )
+    assert [e.reason for e in database.events if isinstance(e, VideoFailed)] == ["retries_exhausted"]
+    assert media.probed == 0  # the job that may be killing the workers is not run again
+
+
+async def test_a_job_that_takes_longer_than_the_limit_is_a_failed_attempt_and_its_work_is_stopped(
+    process, database, storage, media
+):
+    video_id = a_queued_job(database, storage)
+    media.entered, media.hold = asyncio.Event(), asyncio.Event()  # the transcoding never ends
+    limits = replace(LIMITS, job_timeout_seconds=0.1)
+
+    outcome = await process(limits=limits)(video_id, redelivered=False)
+
+    assert outcome == Outcome.RETRY
+    assert (database.jobs[video_id].status, database.jobs[video_id].attempts) == (JobStatus.QUEUED, 1)

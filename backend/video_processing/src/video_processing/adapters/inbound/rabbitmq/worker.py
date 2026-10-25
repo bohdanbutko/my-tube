@@ -7,9 +7,12 @@ from typing import Any
 from uuid import UUID
 
 import aio_pika
-from aio_pika.abc import AbstractIncomingMessage, AbstractQueueIterator
+from aio_pika.abc import AbstractChannel, AbstractIncomingMessage, AbstractQueueIterator
+from aio_pika.exceptions import AMQPError
+from pamqp.commands import Basic
 
-from video_processing.adapters.outbound.rabbitmq.job_queue import CONNECT_TIMEOUT, QUEUE
+from video_processing.adapters.outbound.rabbitmq.job_queue import CONNECT_TIMEOUT
+from video_processing.adapters.outbound.rabbitmq.topology import RETRY_QUEUE, declare_queues
 from video_processing.application.process_video import Outcome
 
 log = logging.getLogger(__name__)
@@ -20,26 +23,28 @@ type Process = Callable[[UUID, bool], Coroutine[Any, Any, Outcome]]  # ProcessVi
 class TranscodingWorker:
     """Takes the jobs from the queue one at a time and has them done (the inbound side of E5-S2).
 
-    A message is answered when its job is: acked when `ProcessVideo` says it is done, nacked back to the queue after a
-    pause when it says to try again. A message that dies with the worker, unanswered, goes back to the queue by itself
-    marked as delivered before; that mark lets the next worker take over the job the dead one had begun.
+    A message is answered when its job is, as `ProcessVideo` says: acked when it is done, moved to the retry queue when
+    an attempt failed, rejected into the dead letter queue when the job failed for good (0037). A message that dies with
+    the worker, unanswered, goes back to the queue by itself marked as delivered before; that mark lets the next worker
+    take over the job the dead one had begun.
 
     On stop the worker takes no new job, lets the one in hand go on for `grace_seconds`, and then cancels it (which
     stops its ffmpeg and gives the job back) and puts the message back.
     """
 
-    def __init__(self, url: str, process: Process, grace_seconds: float, retry_pause: float) -> None:
+    def __init__(self, url: str, process: Process, grace_seconds: float, retry_delay: float) -> None:
         self._url = url
         self._process = process
         self._grace = grace_seconds
-        self._retry_pause = retry_pause
+        self._retry_delay = retry_delay
+        self._channel: AbstractChannel | None = None
 
     async def run(self, stop: asyncio.Event) -> None:
         connection = await aio_pika.connect_robust(self._url, timeout=CONNECT_TIMEOUT)
         async with connection:
-            channel = await connection.channel()
-            await channel.set_qos(prefetch_count=1)  # one job at a time; the broker keeps the others for other workers
-            queue = await channel.declare_queue(QUEUE, durable=True)
+            self._channel = await connection.channel()
+            await self._channel.set_qos(prefetch_count=1)  # one job at a time; the broker keeps the rest for others
+            queue = await declare_queues(self._channel)
             async with queue.iterator() as messages:
                 while (message := await self._next(messages, stop)) is not None:
                     await self._handle(message, stop)
@@ -64,14 +69,37 @@ class TranscodingWorker:
             log.error("a message that is not a job was dropped: %r", message.body[:200])
             await message.reject(requeue=False)  # delivered for ever otherwise
             return
-        outcome = await self._process_until_stop(video_id, bool(message.redelivered), stop)
-        if outcome == Outcome.DONE:
-            await message.ack()
+        match await self._process_until_stop(video_id, bool(message.redelivered), stop):
+            case Outcome.DONE:
+                await message.ack()
+            case Outcome.RETRY:
+                await self._delay(message)
+            case Outcome.DEAD:
+                await message.reject(requeue=False)  # the dead letter exchange of the queue moves it
+            case _:  # REQUEUE, or None: the stop cut the job short
+                await message.nack(requeue=True)
+
+    async def _delay(self, message: AbstractIncomingMessage) -> None:
+        """Puts the job in the retry queue (it comes back to the work queue when its delay is over) and answers."""
+        assert self._channel is not None
+        retry = aio_pika.Message(
+            body=message.body,
+            content_type=message.content_type,
+            delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+            message_id=message.message_id,
+            expiration=self._retry_delay,
+        )
+        try:
+            confirmation = await self._channel.default_exchange.publish(retry, routing_key=RETRY_QUEUE, mandatory=True)
+        except AMQPError, OSError:
+            log.exception("the job could not be put in the retry queue; it goes back to the queue at once")
+            await message.nack(requeue=True)
             return
-        if outcome == Outcome.RETRY:
-            with contextlib.suppress(TimeoutError):  # a pause, so that a failing job does not spin
-                await asyncio.wait_for(stop.wait(), timeout=self._retry_pause)
-        await message.nack(requeue=True)
+        if not isinstance(confirmation, Basic.Ack):  # a message that no queue took comes back as a return
+            log.error("the retry queue did not take the job; it goes back to the queue at once")
+            await message.nack(requeue=True)
+            return
+        await message.ack()
 
     async def _process_until_stop(self, video_id: UUID, redelivered: bool, stop: asyncio.Event) -> Outcome | None:
         """The outcome of the job, or None when the stop cut it short (it was cancelled and gave itself back)."""
