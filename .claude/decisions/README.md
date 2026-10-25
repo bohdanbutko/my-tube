@@ -4,9 +4,7 @@ Short records of significant decisions: context, options, decision, consequences
 
 ## How to maintain
 
-- One decision per file: `NNNN-short-title.md`.
-- Decisions are never rewritten. When a decision changes, a new record is created and the old one's status becomes "superseded by NNNN".
-- After a new record, the affected files in `architecture/` are updated.
+The rules for keeping decisions (one per file, never rewritten, superseded by a new record) are in the author's personal `~/.claude/CLAUDE.md`. Here are the template, the index, and the file names: `NNNN-short-title.md`.
 
 ## Template
 

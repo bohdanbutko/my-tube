@@ -26,4 +26,5 @@ Commit messages follow the author's convention: `type(optional-scope): short imp
 ## Consequences
 
 - Commits are split by purpose, so each one fits a single type.
+- The ban on trailers and attribution lines repeats the author's personal rule (`~/.claude/CLAUDE.md`) on purpose: the repository keeps it for CI and for other contributors.
 - Nothing enforces the format yet; a commit-message check can be added to CI later (E1-S8) if it proves necessary.
