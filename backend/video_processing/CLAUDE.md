@@ -4,7 +4,7 @@ Media processing service: consumes `VideoUploaded`, queues transcoding jobs in i
 
 ## Status
 
-Skeleton only: `/health`, `/ready`, `Settings`, CORS. No domain, no database, no events yet. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
+The foundation of E5: `/health`, `/ready`, `Settings`, CORS, observability (as in `auth`: traces, JSON logs with `trace_id`), its own Postgres (`video-processing-db`, 0029), and the RabbitMQ of the stack (the root Compose file, decision 0003). `/ready` answers 503 until **both** the database and the broker accept a connection with the credentials of the service. No domain, no migrations, no events yet: the consumer of `VideoUploaded` and the queue are E5-S1, the worker is E5-S2…S4. Uses `common-v0.6.0`. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
 
 ## Run and test
 
@@ -13,7 +13,7 @@ From `backend/video_processing` (mise activates the `.venv`):
 ```sh
 uv sync
 uv run uvicorn --factory video_processing.bootstrap:create_app --reload
-mise run test      # pytest
+mise run test      # pytest (the integration tests start Postgres and RabbitMQ in containers, so Docker must run)
 mise run check     # static checks CI runs: ruff check, ruff format --check, ty check, lint-imports (changes nothing)
 mise run format    # ruff check --fix and ruff format (changes files)
 ```
@@ -26,9 +26,13 @@ Docker: the build fetches the common library from the private repository, so it 
 
 Environment variables with the `VIDEO_PROCESSING_` prefix, read once into `Settings` (`src/video_processing/settings.py`). Locally mise loads `.env` (git-ignored); `.env.example` lists every variable. Put a JSON value in single quotes (`VIDEO_PROCESSING_CORS_ORIGINS='["http://localhost:5173"]'`): mise removes the double quotes inside an unquoted value, and the JSON breaks.
 
-| Variable                        | Meaning                            | Default |
-| ------------------------------- | ---------------------------------- | ------- |
-| `VIDEO_PROCESSING_CORS_ORIGINS` | Allowed browser origins, JSON list | `[]`    |
+| Variable                        | Meaning                                                    | Default  |
+| ------------------------------- | ---------------------------------------------------------- | -------- |
+| `VIDEO_PROCESSING_CORS_ORIGINS` | Allowed browser origins, JSON list                         | `[]`     |
+| `VIDEO_PROCESSING_DATABASE_URL` | SQLAlchemy URL of the service's Postgres, driver psycopg   | required |
+| `VIDEO_PROCESSING_RABBITMQ_URL` | AMQP URL of the broker (`amqp://user:password@host:5672/`) | required |
+
+The password of the database is `VIDEO_PROCESSING_DB_PASSWORD`, and the login of the broker is `RABBITMQ_USER` and `RABBITMQ_PASSWORD`, all in the `.env` at the root of the repository (Compose reads them). The Postgres is published on `localhost:5434`; RabbitMQ on `localhost:5672` (AMQP) and `localhost:15672` (the management console, with the same login). RabbitMQ has a fixed host name in Compose: its data directory is named after it, and the queues must outlive the container.
 
 ## Topics
 

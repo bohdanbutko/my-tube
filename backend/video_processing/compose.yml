@@ -16,6 +16,16 @@ services:
     env_file:
       - path: .env
         required: false
+    # In the container the database and the broker are reached by their Compose service names (this overrides .env).
+    environment:
+      OTEL_SERVICE_NAME: video-processing
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      VIDEO_PROCESSING_DATABASE_URL: postgresql+psycopg://processing:${VIDEO_PROCESSING_DB_PASSWORD:?set VIDEO_PROCESSING_DB_PASSWORD in .env}@video-processing-db:5432/processing
+      VIDEO_PROCESSING_RABBITMQ_URL: amqp://${RABBITMQ_USER:?set RABBITMQ_USER in .env}:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}@rabbitmq:5672/
+    # The broker is in the root Compose file: the service tells /ready while it is not there, so it does not wait for it.
+    depends_on:
+      video-processing-db:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8003:8000"
     healthcheck:
@@ -30,6 +40,29 @@ services:
       start_period: 5s
     # uvicorn waits up to 20s for in-flight requests (Dockerfile); the grace period must be longer
     stop_grace_period: 30s
+
+  video-processing-db:
+    logging: *logging
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: processing
+      POSTGRES_DB: processing
+      POSTGRES_PASSWORD: ${VIDEO_PROCESSING_DB_PASSWORD:?set VIDEO_PROCESSING_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5434:5432"
+    # PostgreSQL 18 keeps its data in a versioned folder under /var/lib/postgresql
+    volumes:
+      - video_processing_db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "processing", "-d", "processing"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+      start_interval: 2s
+
+volumes:
+  video_processing_db_data:
 
 # The build fetches the common library from the private repository (see the Dockerfile).
 # Locally: export GITHUB_TOKEN=$(gh auth token), or use `mise run stack:up`, which does it.

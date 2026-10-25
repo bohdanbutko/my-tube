@@ -20,3 +20,7 @@ jobs:
     with:
       folder: backend/video_processing
       service: video-processing
+      image_env: |
+        VIDEO_PROCESSING_DB_PASSWORD=ci-video-processing-db-password
+        RABBITMQ_USER=ci-rabbitmq-user
+        RABBITMQ_PASSWORD=ci-rabbitmq-password
