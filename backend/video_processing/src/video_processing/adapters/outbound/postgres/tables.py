@@ -1,3 +1,4 @@
+from mytube_common.outbox import outbox_table
 from sqlalchemy import BigInteger, Column, DateTime, MetaData, Table, Text, Uuid
 
 metadata = MetaData()
@@ -15,4 +16,10 @@ processing_jobs = Table(
     Column("status", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("enqueued_at", DateTime(timezone=True)),  # when the queue of the workers took the job
+    Column("started_at", DateTime(timezone=True)),  # when a worker took it (last)
+    Column("finished_at", DateTime(timezone=True)),  # when it became ready or failed
+    Column("failure_reason", Text),  # why it failed: not_a_video, too_long, ...
 )
+
+# The events of the service wait here until the outbox publisher sends them (0030).
+outbox = outbox_table(metadata)

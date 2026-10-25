@@ -1,0 +1,252 @@
+import asyncio
+import shutil
+from collections.abc import Generator
+from contextlib import contextmanager
+from pathlib import Path
+from uuid import UUID, uuid7
+
+import pytest
+from in_memory import INFO, NOW, RAW, FakeMedia, FakeStorage, InMemoryDatabase, units_of_work
+
+from video_processing.application.errors import UnplayableMedia
+from video_processing.application.process_video import Outcome, ProcessingLimits, ProcessVideo
+from video_processing.domain.events import Rendition, VideoFailed, VideoReady
+from video_processing.domain.job import JobStatus, TranscodingJob
+
+PROCESSED = "processed-videos"
+LIMITS = ProcessingLimits(max_duration_seconds=30 * 60)
+
+
+@pytest.fixture
+def database() -> InMemoryDatabase:
+    return InMemoryDatabase()
+
+
+@pytest.fixture
+def storage() -> FakeStorage:
+    return FakeStorage()
+
+
+@pytest.fixture
+def media() -> FakeMedia:
+    return FakeMedia()
+
+
+@pytest.fixture
+def work_area(tmp_path: Path):
+    @contextmanager
+    def work_dir() -> Generator[Path]:
+        path = tmp_path / uuid7().hex
+        path.mkdir()
+        try:
+            yield path
+        finally:
+            shutil.rmtree(path)
+
+    return work_dir
+
+
+@pytest.fixture
+def process(database, storage, media, work_area):
+    def make(*failing: bool) -> ProcessVideo:
+        units = units_of_work(database, *failing)
+        return ProcessVideo(lambda: next(units), storage, media, lambda: NOW, LIMITS, PROCESSED, work_area)
+
+    return make
+
+
+def a_queued_job(database: InMemoryDatabase, storage: FakeStorage) -> UUID:
+    video_id = uuid7()
+    database.jobs[video_id] = TranscodingJob.new(video_id, RAW, NOW).enqueued(NOW)
+    storage.objects[(RAW.bucket, RAW.key)] = b"the raw file"
+    return video_id
+
+
+async def test_a_video_is_transcoded_its_files_are_stored_and_the_result_is_told(
+    process, database, storage, media, work_area
+):
+    video_id = a_queued_job(database, storage)
+
+    outcome = await process()(video_id, redelivered=False)
+
+    assert outcome == Outcome.DONE
+    assert database.jobs[video_id].status == JobStatus.READY
+    assert sorted(key for bucket, key in storage.uploaded if bucket == PROCESSED) == [
+        f"{video_id}/hls/720p/000.ts",
+        f"{video_id}/hls/720p/index.m3u8",
+        f"{video_id}/hls/master.m3u8",
+        f"{video_id}/preview.jpg",
+    ]
+    assert database.events == [
+        VideoReady(
+            video_id=video_id,
+            master_playlist_key=f"{video_id}/hls/master.m3u8",
+            preview_key=f"{video_id}/preview.jpg",
+            duration_seconds=INFO.duration_seconds,
+            renditions=(Rendition("720p", 1280, 720, 2_800_000, f"{video_id}/hls/720p/index.m3u8"),),
+        )
+    ]
+    assert not storage.work_dirs[0].exists()  # nothing of the video stays on the disk of the worker
+
+
+@pytest.mark.parametrize(
+    ("what", "reason"),
+    [
+        (UnplayableMedia("not_a_video", "the file has no video stream"), "not_a_video"),
+        (UnplayableMedia("transcoding_failed", "ffmpeg could not read the file"), "transcoding_failed"),
+    ],
+)
+async def test_a_file_that_cannot_be_turned_into_a_video_fails_the_job_with_the_reason_instead_of_hanging(
+    process, database, storage, media, what, reason
+):
+    video_id = a_queued_job(database, storage)
+    media.info = what if reason == "not_a_video" else INFO
+    media.transcode_fails = what if reason == "transcoding_failed" else None
+
+    outcome = await process()(video_id, redelivered=False)
+
+    assert outcome == Outcome.DONE  # the message is answered: this job will not get better by trying again
+    assert (database.jobs[video_id].status, database.jobs[video_id].failure_reason) == (JobStatus.FAILED, reason)
+    assert database.events == [VideoFailed(video_id, reason, what.message)]
+    assert not [key for bucket, key in storage.uploaded if bucket == PROCESSED]
+
+
+async def test_a_video_that_is_too_long_fails_before_any_work_is_done(process, database, storage, media):
+    video_id = a_queued_job(database, storage)
+    media.info = INFO.__class__(duration_seconds=31 * 60, width=1920, height=1080)
+
+    await process()(video_id, redelivered=False)
+
+    assert database.jobs[video_id].failure_reason == "too_long"
+    assert media.transcoded == 0
+
+
+async def test_a_raw_file_that_is_not_in_the_storage_fails_the_job(process, database, storage):
+    video_id = a_queued_job(database, storage)
+    del storage.objects[(RAW.bucket, RAW.key)]
+
+    await process()(video_id, redelivered=False)
+
+    assert database.jobs[video_id].failure_reason == "source_missing"
+    assert [type(e) for e in database.events] == [VideoFailed]
+
+
+async def test_a_message_for_a_job_that_a_worker_is_busy_with_is_answered_and_nothing_is_done_twice(
+    process, database, storage, media
+):
+    video_id = a_queued_job(database, storage)
+    database.jobs[video_id] = database.jobs[video_id].start(NOW)  # a worker has it
+
+    outcome = await process()(video_id, redelivered=False)  # a second message of the same job
+
+    assert outcome == Outcome.DONE
+    assert (media.probed, database.events) == (0, [])
+    assert database.jobs[video_id].status == JobStatus.PROCESSING
+
+
+async def test_a_message_that_comes_back_for_a_job_in_process_means_the_worker_died_and_the_job_is_taken_over(
+    process, database, storage
+):
+    video_id = a_queued_job(database, storage)
+    database.jobs[video_id] = database.jobs[video_id].start(NOW)
+
+    outcome = await process()(video_id, redelivered=True)
+
+    assert outcome == Outcome.DONE
+    assert database.jobs[video_id].status == JobStatus.READY
+    assert len(database.events) == 1
+
+
+@pytest.mark.parametrize("over", ["ready", "failed"])
+async def test_a_message_for_a_job_that_is_over_is_answered_and_nothing_is_done(
+    process, database, storage, media, over
+):
+    video_id = a_queued_job(database, storage)
+    started = database.jobs[video_id].start(NOW)
+    database.jobs[video_id] = started.finish(NOW) if over == "ready" else started.fail("x", NOW)
+
+    for redelivered in (False, True):
+        assert await process()(video_id, redelivered=redelivered) == Outcome.DONE
+
+    assert (media.probed, database.events) == (0, [])
+
+
+async def test_a_message_for_a_job_nobody_knows_is_answered(process, database, media):
+    assert await process()(uuid7(), redelivered=False) == Outcome.DONE
+    assert media.probed == 0
+
+
+async def test_when_the_storage_is_down_the_job_goes_back_to_the_queue_and_the_message_is_to_be_tried_again(
+    process, database, storage
+):
+    video_id = a_queued_job(database, storage)
+    storage.down = True
+
+    outcome = await process()(video_id, redelivered=False)
+
+    assert outcome == Outcome.RETRY
+    assert database.jobs[video_id].status == JobStatus.QUEUED
+    assert database.events == []
+
+    storage.down = False
+    assert await process()(video_id, redelivered=True) == Outcome.DONE  # the next try finds it ready to be taken
+    assert database.jobs[video_id].status == JobStatus.READY
+
+
+async def test_when_the_database_fails_at_the_end_the_work_is_not_lost_the_job_is_tried_again(
+    process, database, storage
+):
+    video_id = a_queued_job(database, storage)
+
+    # the claim is committed, the end is not, the give-back is
+    outcome = await process(False, True)(video_id, redelivered=False)
+
+    assert outcome == Outcome.RETRY
+    assert (database.jobs[video_id].status, database.events) == (JobStatus.QUEUED, [])
+    assert await process()(video_id, redelivered=True) == Outcome.DONE
+    assert database.jobs[video_id].status == JobStatus.READY
+
+
+async def test_when_even_the_give_back_fails_the_returning_message_takes_the_job_over(process, database, storage):
+    video_id = a_queued_job(database, storage)
+    storage.down = True
+
+    # the claim is committed; the give-back is not
+    outcome = await process(False, True)(video_id, redelivered=False)
+
+    assert (outcome, database.jobs[video_id].status) == (Outcome.RETRY, JobStatus.PROCESSING)
+    storage.down = False
+    assert await process()(video_id, redelivered=True) == Outcome.DONE  # redelivered: the worker before it is gone
+    assert database.jobs[video_id].status == JobStatus.READY
+
+
+async def test_two_workers_that_both_finish_the_same_job_tell_it_once(process, database, storage, media):
+    video_id = a_queued_job(database, storage)
+    media.entered, media.hold = asyncio.Event(), asyncio.Event()
+    release_the_slow_one = media.hold
+    slow = asyncio.create_task(process()(video_id, redelivered=False))  # the first worker is slow ...
+    await media.entered.wait()
+    media.hold = media.entered = None
+
+    assert await process()(video_id, redelivered=True) == Outcome.DONE  # ... and was thought dead: another takes over
+    release_the_slow_one.set()
+    assert await slow == Outcome.DONE  # the slow one gets to the end and finds the job over
+
+    assert [type(event) for event in database.events] == [VideoReady]  # told once
+    assert database.jobs[video_id].status == JobStatus.READY
+
+
+async def test_a_worker_that_is_stopped_gives_its_job_back_before_it_goes(process, database, storage, media):
+    video_id = a_queued_job(database, storage)
+    media.entered, media.hold = asyncio.Event(), asyncio.Event()
+    work = asyncio.create_task(process()(video_id, redelivered=False))
+    await media.entered.wait()
+    assert database.jobs[video_id].status == JobStatus.PROCESSING
+
+    work.cancel()  # the grace period of the shutdown is over
+    with pytest.raises(asyncio.CancelledError):
+        await work
+
+    assert database.jobs[video_id].status == JobStatus.QUEUED
+    assert database.events == []
+    assert not storage.work_dirs[0].exists()

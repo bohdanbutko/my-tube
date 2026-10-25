@@ -1,0 +1,11 @@
+{
+  "type": "record",
+  "name": "VideoFailed",
+  "namespace": "mytube.video_processing",
+  "doc": "A video cannot be processed. Published to video-processing with the video id as the key.",
+  "fields": [
+    { "name": "video_id", "type": "string", "doc": "The id of the video, a UUID" },
+    { "name": "reason", "type": "string", "doc": "A name a program can act on: not_a_video, too_long, source_missing, transcoding_failed" },
+    { "name": "message", "type": "string", "doc": "The reason in words, for people" }
+  ]
+}

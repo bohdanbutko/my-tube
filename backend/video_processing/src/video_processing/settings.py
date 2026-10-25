@@ -1,4 +1,9 @@
+from pathlib import Path
+
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PROCESSED_BUCKET = "processed-videos"  # the default of every process of the service
 
 
 class Settings(BaseSettings):
@@ -17,5 +22,36 @@ class ConsumerSettings(BaseSettings):
     kafka_bootstrap_servers: str  # host:port
     schema_registry_url: str
     consumer_group: str = "video-processing"
+    processed_bucket: str = PROCESSED_BUCKET
+
+    model_config = SettingsConfigDict(env_prefix="VIDEO_PROCESSING_")
+
+
+class WorkerSettings(BaseSettings):
+    """The settings of the process that transcodes: the queue, the database, the storage, and the limits."""
+
+    database_url: str
+    rabbitmq_url: str
+    storage_endpoint: str
+    storage_access_key: str
+    storage_secret_key: SecretStr
+    processed_bucket: str = PROCESSED_BUCKET
+    max_duration_minutes: float = 30  # a longer video fails with "too_long"
+    # How long a stop lets the job in hand go on before it is given back. It must be shorter than the grace period of
+    # the container (stop_grace_period in Compose), or the container is killed in the middle of the give-back.
+    grace_seconds: float = 25
+    retry_pause_seconds: float = 5  # before a job that could not be done now goes back to the queue
+    work_dir: Path | None = None  # where the files of a video are put while it is done (the temp folder if not set)
+
+    model_config = SettingsConfigDict(env_prefix="VIDEO_PROCESSING_")
+
+
+class PublisherSettings(BaseSettings):
+    """The settings of the outbox publisher process, which has no use for CORS and the like."""
+
+    database_url: str
+    kafka_bootstrap_servers: str  # host:port
+    schema_registry_url: str
+    schemas_dir: Path = Path("schemas")  # <topic>/<Record>.avsc, relative to the working directory of the container
 
     model_config = SettingsConfigDict(env_prefix="VIDEO_PROCESSING_")
