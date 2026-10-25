@@ -3,24 +3,12 @@ from uuid import uuid7
 
 import aio_pika
 import pytest
+from rabbit import drain
 
 from video_processing.adapters.outbound.rabbitmq.job_queue import QUEUE, RabbitMqJobQueue
 from video_processing.application.errors import QueueUnavailable
 
 pytestmark = pytest.mark.integration
-
-
-async def drain(url: str) -> list[aio_pika.abc.AbstractIncomingMessage]:
-    """What is in the queue now, taken out (the tests share one broker, so each test leaves it empty)."""
-    connection = await aio_pika.connect(url)
-    async with connection:
-        channel = await connection.channel()
-        queue = await channel.declare_queue(QUEUE, durable=True)
-        taken = []
-        while message := await queue.get(fail=False):
-            await message.ack()
-            taken.append(message)
-        return taken
 
 
 async def test_a_job_is_put_in_a_queue_that_keeps_it_and_the_message_names_the_video(rabbitmq_url: str):
