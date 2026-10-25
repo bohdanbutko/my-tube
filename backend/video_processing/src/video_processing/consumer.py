@@ -1,11 +1,9 @@
 """The main of the `video-processing-consumer` container: python -m video_processing.consumer."""
 
 import asyncio
-import signal
 from datetime import UTC, datetime
 
 from mytube_common.kafka import KafkaEventConsumer
-from mytube_common.observability import setup_logging
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from video_processing.adapters.inbound.kafka.video_uploaded import (
@@ -18,7 +16,7 @@ from video_processing.adapters.outbound.postgres.unit_of_work import PostgresUni
 from video_processing.adapters.outbound.rabbitmq.job_queue import RabbitMqJobQueue
 from video_processing.application.enqueue_transcoding import EnqueueTranscoding
 from video_processing.settings import ConsumerSettings
-from video_processing.supervision import keep_running
+from video_processing.supervision import keep_running, run_process
 
 
 async def run_consumer(settings: ConsumerSettings, stop: asyncio.Event) -> None:
@@ -27,9 +25,7 @@ async def run_consumer(settings: ConsumerSettings, stop: asyncio.Event) -> None:
     engine = create_async_engine(settings.database_url)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     queue = RabbitMqJobQueue(settings.rabbitmq_url)
-    enqueue = EnqueueTranscoding(
-        lambda: PostgresUnitOfWork(sessions, settings.processed_bucket), queue, lambda: datetime.now(UTC)
-    )
+    enqueue = EnqueueTranscoding(lambda: PostgresUnitOfWork(sessions), queue, lambda: datetime.now(UTC))
     consumer = KafkaEventConsumer(
         settings.kafka_bootstrap_servers,
         settings.schema_registry_url,
@@ -45,17 +41,8 @@ async def run_consumer(settings: ConsumerSettings, stop: asyncio.Event) -> None:
         await engine.dispose()
 
 
-async def _main() -> None:
-    stop = asyncio.Event()
-    loop = asyncio.get_running_loop()
-    for signal_number in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(signal_number, stop.set)
-    await run_consumer(ConsumerSettings(), stop)
-
-
 def main() -> None:
-    setup_logging()
-    asyncio.run(_main())
+    run_process(lambda stop: run_consumer(ConsumerSettings(), stop))
 
 
 if __name__ == "__main__":

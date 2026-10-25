@@ -10,9 +10,8 @@ from video_processing.adapters.outbound.postgres.repository import PostgresJobRe
 class PostgresUnitOfWork:
     """One database transaction: the data and the events of the outbox are saved together or not at all."""
 
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], processed_bucket: str) -> None:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._session = sessions()
-        self._processed_bucket = processed_bucket
         self.jobs = PostgresJobRepository(self._session)
         self.events = OutboxEvents()
 
@@ -24,6 +23,6 @@ class PostgresUnitOfWork:
 
     async def commit(self) -> None:
         for event in self.events.collected:
-            topic, envelope = to_message(event, self._processed_bucket)
+            topic, envelope = to_message(event)
             await save_event(self._session, topic, envelope)
         await self._session.commit()

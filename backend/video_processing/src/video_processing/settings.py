@@ -3,8 +3,6 @@ from pathlib import Path
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-PROCESSED_BUCKET = "processed-videos"  # the default of every process of the service
-
 
 class Settings(BaseSettings):
     cors_origins: list[str] = []
@@ -22,7 +20,6 @@ class ConsumerSettings(BaseSettings):
     kafka_bootstrap_servers: str  # host:port
     schema_registry_url: str
     consumer_group: str = "video-processing"
-    processed_bucket: str = PROCESSED_BUCKET
 
     model_config = SettingsConfigDict(env_prefix="VIDEO_PROCESSING_")
 
@@ -35,7 +32,7 @@ class WorkerSettings(BaseSettings):
     storage_endpoint: str
     storage_access_key: str
     storage_secret_key: SecretStr
-    processed_bucket: str = PROCESSED_BUCKET
+    processed_bucket: str = "processed-videos"
     max_duration_minutes: float = 30  # a longer video fails with "too_long"
     # How long a stop lets the job in hand go on before it is given back. It must be shorter than the grace period of
     # the container (stop_grace_period in Compose), or the container is killed in the middle of the give-back.

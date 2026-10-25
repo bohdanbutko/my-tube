@@ -9,4 +9,4 @@ from video_processing.adapters.outbound.postgres.unit_of_work import PostgresUni
 @pytest.fixture
 def unit_of_work(engine: AsyncEngine) -> Callable[[], PostgresUnitOfWork]:
     sessions = async_sessionmaker(engine, expire_on_commit=False)
-    return lambda: PostgresUnitOfWork(sessions, "processed-videos")
+    return lambda: PostgresUnitOfWork(sessions)

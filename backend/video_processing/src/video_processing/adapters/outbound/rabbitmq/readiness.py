@@ -1,6 +1,6 @@
 import aio_pika
 
-CONNECT_TIMEOUT = 3  # seconds; a readiness check must not hang on a broker that is down
+from video_processing.adapters.outbound.rabbitmq.job_queue import CONNECT_TIMEOUT
 
 
 async def broker_is_up(url: str) -> bool:

@@ -23,6 +23,7 @@ async def test_the_result_and_its_event_are_saved_in_one_commit(
         await uow.commit()
     ready = VideoReady(
         video_id=job.video_id,
+        bucket="processed-videos",
         master_playlist_key=f"{job.video_id}/hls/master.m3u8",
         preview_key=f"{job.video_id}/preview.jpg",
         duration_seconds=12.5,

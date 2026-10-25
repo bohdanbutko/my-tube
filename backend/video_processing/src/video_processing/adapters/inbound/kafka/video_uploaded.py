@@ -7,11 +7,10 @@ from video_processing.application.enqueue_transcoding import EnqueueTranscoding
 from video_processing.domain.job import RawFile
 
 TOPIC = "video-uploads"
-EVENT_TYPE = "mytube.video_uploading.VideoUploaded"  # the full name of the record, which is the type of the envelope
+EVENT_TYPE = "mytube.video_uploading.VideoUploaded"
 
-# The consumer reads with a schema of its own that has only the fields it uses (a tolerant reader, event-contracts.md):
-# a field the publisher adds or drops later does not touch this service. It is not registered anywhere: the schema of
-# the event belongs to the service that publishes it.
+# A tolerant reader (event-contracts.md): only the fields this service uses. Not registered anywhere, the schema of the
+# event belongs to the service that publishes it.
 READER_SCHEMA = json.dumps(
     {
         "type": "record",

@@ -3,7 +3,7 @@ from mytube_common.events import EventEnvelope
 from video_processing.domain.events import DomainEvent, VideoFailed, VideoReady
 
 SOURCE = "video_processing"
-VIDEO_PROCESSING = "video-processing"
+TOPIC = "video-processing"
 
 
 class OutboxEvents:
@@ -16,11 +16,8 @@ class OutboxEvents:
         self.collected.append(event)
 
 
-def to_message(event: DomainEvent, bucket: str) -> tuple[str, EventEnvelope]:
-    """The topic and the envelope of an event; the names and fields follow the Avro schemas of the events.
-
-    The bucket of the processed files is a matter of the deployment, not of the domain, so it is added here.
-    """
+def to_message(event: DomainEvent) -> tuple[str, EventEnvelope]:
+    """The topic and the envelope of an event; the names and fields follow the Avro schemas of the events."""
     match event:
         case VideoReady():
             envelope = EventEnvelope.create(
@@ -29,7 +26,7 @@ def to_message(event: DomainEvent, bucket: str) -> tuple[str, EventEnvelope]:
                 key=str(event.video_id),
                 payload={
                     "video_id": str(event.video_id),
-                    "bucket": bucket,
+                    "bucket": event.bucket,
                     "master_playlist_key": event.master_playlist_key,
                     "preview_key": event.preview_key,
                     "duration_seconds": event.duration_seconds,
@@ -52,4 +49,4 @@ def to_message(event: DomainEvent, bucket: str) -> tuple[str, EventEnvelope]:
                 key=str(event.video_id),
                 payload={"video_id": str(event.video_id), "reason": event.reason, "message": event.message},
             )
-    return VIDEO_PROCESSING, envelope
+    return TOPIC, envelope

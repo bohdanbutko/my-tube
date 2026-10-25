@@ -1,6 +1,10 @@
 import asyncio
+import contextlib
 import logging
+import signal
 from collections.abc import Awaitable, Callable
+
+from mytube_common.observability import setup_logging
 
 log = logging.getLogger(__name__)
 
@@ -17,7 +21,19 @@ async def keep_running(
             await run()
         except Exception:
             log.exception("%s stopped on an error; it starts again in %s seconds", what, pause)
-            try:
+            with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), timeout=pause)
-            except TimeoutError:
-                pass
+
+
+def run_process(run: Callable[[asyncio.Event], Awaitable[None]]) -> None:
+    """The main of a container: logging, then `run` until SIGTERM or SIGINT sets the event it is given."""
+    setup_logging()
+
+    async def main() -> None:
+        stop = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        for signal_number in (signal.SIGTERM, signal.SIGINT):
+            loop.add_signal_handler(signal_number, stop.set)
+        await run(stop)
+
+    asyncio.run(main())

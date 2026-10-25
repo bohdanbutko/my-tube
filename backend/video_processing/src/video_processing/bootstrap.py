@@ -31,11 +31,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(lifespan=lifespan)
     setup_observability(app)
 
-    # Routers
     app.include_router(health_router)
     app.include_router(create_ready_router(dependencies_are_up))
 
-    # Middlewares
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins)
 
     return app

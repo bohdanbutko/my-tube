@@ -80,6 +80,7 @@ async def test_a_video_is_transcoded_its_files_are_stored_and_the_result_is_told
     assert database.events == [
         VideoReady(
             video_id=video_id,
+            bucket="processed-videos",
             master_playlist_key=f"{video_id}/hls/master.m3u8",
             preview_key=f"{video_id}/preview.jpg",
             duration_seconds=INFO.duration_seconds,

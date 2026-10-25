@@ -78,6 +78,26 @@ async def test_probe_refuses_a_playlist_even_when_the_segments_are_there(tmp_pat
     assert failure.value.reason == "not_a_video"
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        '{"format": {"format_name": "mov,mp4"}, "streams": [{"codec_type": "video", "width": 64, "height": 64}]}',
+        '{"format": {"format_name": "mov,mp4", "duration": "N/A"}, "streams": [{"codec_type": "video"}]}',
+        '{"format": {"format_name": "mov,mp4", "duration": "4"}, "streams": [{"codec_type": "video"}]}',
+        "not json at all",
+    ],
+    ids=["no-duration", "duration-not-a-number", "no-size", "not-json"],
+)
+async def test_probe_takes_an_answer_it_cannot_use_for_a_file_that_is_not_a_video(tmp_path: Path, answer: str):
+    """Anything but `UnplayableMedia` is taken for a trouble of the moment, and the job would be tried for ever."""
+    toolkit = FfmpegToolkit(ffprobe=script(tmp_path / "ffprobe", f"echo '{answer}'"))
+
+    with pytest.raises(UnplayableMedia) as failure:
+        await toolkit.probe(tmp_path / "source")
+
+    assert failure.value.reason == "not_a_video"
+
+
 async def test_probe_refuses_a_file_with_sound_only(tmp_path: Path, toolkit: FfmpegToolkit):
     source = tmp_path / "tone.m4a"
     subprocess.run(

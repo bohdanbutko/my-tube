@@ -14,6 +14,7 @@ SCHEMAS = Path(__file__).parents[2] / "schemas" / "video-processing"
 EVENTS: list[DomainEvent] = [
     VideoReady(
         video_id=uuid7(),
+        bucket="processed-videos",
         master_playlist_key="a/hls/master.m3u8",
         preview_key="a/preview.jpg",
         duration_seconds=12.5,
@@ -28,7 +29,7 @@ EVENTS: list[DomainEvent] = [
 
 @pytest.mark.parametrize("event", EVENTS, ids=["VideoReady", "VideoFailed"])
 def test_the_message_of_an_event_matches_its_avro_schema_and_its_topic_folder(event: DomainEvent):
-    topic, envelope = to_message(event, bucket="processed-videos")
+    topic, envelope = to_message(event)
 
     schemas = load_schemas(SCHEMAS)
     assert topic == SCHEMAS.name

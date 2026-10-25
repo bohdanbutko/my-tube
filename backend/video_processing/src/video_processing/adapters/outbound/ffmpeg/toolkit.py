@@ -16,9 +16,12 @@ HLS = "hls"  # the folder of the playlists and segments in the output; the previ
 MASTER = f"{HLS}/master.m3u8"
 PREVIEW = "preview.jpg"
 
-# The containers of the files that people upload. Anything else (a playlist, a list of files to join) is refused:
-# those formats make ffmpeg read other files, and the file is from a stranger.
+# Playlists and lists of files to join make ffmpeg read other files, and the uploaded file is from a stranger.
 CONTAINERS = {"mov", "mp4", "matroska", "webm", "avi", "mpegts", "mpeg", "flv", "asf", "ogg"}
+
+LOCAL_FILES_ONLY = ["-protocol_whitelist", "file"]
+H264 = ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
+AAC = ["-c:a", "aac", "-b:a", str(AUDIO_BITRATE), "-ac", "2"]
 
 
 @dataclass(frozen=True)
@@ -28,11 +31,6 @@ class Step:
 
 
 LADDER = (Step(1080, 5_000_000), Step(720, 2_800_000), Step(480, 1_400_000), Step(360, 800_000))
-READ_ONLY_FILES = ["-protocol_whitelist", "file"]
-
-
-def _even(value: float) -> int:
-    return round(value / 2) * 2
 
 
 class FfmpegToolkit:
@@ -41,83 +39,90 @@ class FfmpegToolkit:
         self._ffprobe = ffprobe
 
     async def probe(self, path: Path) -> MediaInfo:
-        code, out, _ = await self._run(
-            self._ffprobe, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", *READ_ONLY_FILES,
-            str(path),
-        )  # fmt: skip
+        command = [self._ffprobe, "-v", "error", "-print_format", "json", "-show_format", "-show_streams"]
+        code, out, _ = await self._run(*command, *LOCAL_FILES_ONLY, str(path))
         if code != 0:
             raise UnplayableMedia("not_a_video", "the file is not a media file")
-        found = json.loads(out)
-        containers = set(found.get("format", {}).get("format_name", "").split(","))
-        video = next(
-            (
-                s
-                for s in found.get("streams", [])
-                if s.get("codec_type") == "video" and not s.get("disposition", {}).get("attached_pic")
-            ),
-            None,
-        )
-        duration = float(found.get("format", {}).get("duration", 0))
-        if not containers & CONTAINERS or video is None or duration <= 0:
+        info = _media_info(out)
+        if info is None:
             raise UnplayableMedia("not_a_video", "the file has no video that can be played")
-        return MediaInfo(duration, int(video["width"]), int(video["height"]))
+        return info
 
     async def transcode(self, source: Path, info: MediaInfo, output: Path) -> Transcoded:
         steps = [s for s in LADDER if s.height <= info.height] or [Step(info.height, LADDER[-1].video_bitrate)]
-        renditions = []
-        for step in steps:
-            renditions.append(await self._rendition(source, info, step, output))
+        renditions = [await self._rendition(source, info, step, output) for step in steps]
         await self._preview(source, info, output)
-        (output / MASTER).write_text(_master(renditions))
+        (output / MASTER).write_text(_master_playlist(renditions))
         return Transcoded(MASTER, PREVIEW, tuple(renditions))
 
     async def _rendition(self, source: Path, info: MediaInfo, step: Step, output: Path) -> RenditionFile:
         name = f"{step.height}p"
-        (output / HLS / name).mkdir(parents=True)
-        bitrate = str(step.video_bitrate)
-        await self._ffmpeg_must_succeed(
-            "-i", str(source), "-map", "0:v:0", "-map", "0:a:0?",
-            "-vf", f"scale=-2:{step.height}",
-            "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-            "-b:v", bitrate, "-maxrate", bitrate, "-bufsize", str(step.video_bitrate * 2),
-            "-force_key_frames", f"expr:gte(t,n_forced*{SEGMENT_SECONDS})",
-            "-c:a", "aac", "-b:a", str(AUDIO_BITRATE), "-ac", "2",
-            "-f", "hls", "-hls_time", str(SEGMENT_SECONDS), "-hls_playlist_type", "vod",
-            "-hls_segment_filename", str(output / HLS / name / "segment_%05d.ts"),
-            str(output / HLS / name / "index.m3u8"),
-        )  # fmt: skip
+        folder = output / HLS / name
+        folder.mkdir(parents=True)
+        bitrate, buffer = str(step.video_bitrate), str(2 * step.video_bitrate)
+        source_and_streams = ["-i", str(source), "-map", "0:v:0", "-map", "0:a:0?"]
+        video = ["-vf", f"scale=-2:{step.height}", *H264, "-b:v", bitrate, "-maxrate", bitrate, "-bufsize", buffer]
+        keyframes = ["-force_key_frames", f"expr:gte(t,n_forced*{SEGMENT_SECONDS})"]
+        hls = ["-f", "hls", "-hls_time", str(SEGMENT_SECONDS), "-hls_playlist_type", "vod"]
+        files = ["-hls_segment_filename", str(folder / "segment_%05d.ts"), str(folder / "index.m3u8")]
+        await self._ffmpeg_must_succeed(*source_and_streams, *video, *keyframes, *AAC, *hls, *files)
         return RenditionFile(
-            name, _even(info.width * step.height / info.height), step.height,
-            step.video_bitrate + AUDIO_BITRATE, f"{HLS}/{name}/index.m3u8",
-        )  # fmt: skip
+            name=name,
+            width=round(info.width * step.height / info.height / 2) * 2,
+            height=step.height,
+            bitrate=step.video_bitrate + AUDIO_BITRATE,
+            playlist=f"{HLS}/{name}/index.m3u8",
+        )
 
     async def _preview(self, source: Path, info: MediaInfo, output: Path) -> None:
-        await self._ffmpeg_must_succeed(
-            "-ss", f"{info.duration_seconds * PREVIEW_AT:.3f}", "-i", str(source),
-            "-frames:v", "1", "-vf", f"scale=-2:min({PREVIEW_MAX_HEIGHT}\\,ih)", "-q:v", "3",
-            str(output / PREVIEW),
-        )  # fmt: skip
+        at = f"{info.duration_seconds * PREVIEW_AT:.3f}"
+        scale = f"scale=-2:min({PREVIEW_MAX_HEIGHT}\\,ih)"
+        frame = ["-frames:v", "1", "-vf", scale, "-q:v", "3"]
+        await self._ffmpeg_must_succeed("-ss", at, "-i", str(source), *frame, str(output / PREVIEW))
 
     async def _ffmpeg_must_succeed(self, *arguments: str) -> None:
-        code, _, error = await self._run(self._ffmpeg, "-nostdin", "-v", "error", "-y", *READ_ONLY_FILES, *arguments)
+        code, _, error = await self._run(self._ffmpeg, "-nostdin", "-v", "error", "-y", *LOCAL_FILES_ONLY, *arguments)
         if code != 0:
             raise UnplayableMedia("transcoding_failed", f"ffmpeg failed: {error.strip()[-500:]}")
 
-    async def _run(self, *command: str) -> tuple[int, str, str]:
+    @staticmethod
+    async def _run(*command: str) -> tuple[int, str, str]:
         process = await asyncio.create_subprocess_exec(
             *command, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
         )
         try:
             out, error = await process.communicate()
         finally:
-            if process.returncode is None:  # cancelled: do not leave the process behind
+            if process.returncode is None:  # the task was cancelled: do not leave the process behind
                 process.kill()
                 await process.wait()
         assert process.returncode is not None
         return process.returncode, out.decode(errors="replace"), error.decode(errors="replace")
 
 
-def _master(renditions: list[RenditionFile]) -> str:
+def _media_info(ffprobe_json: str) -> MediaInfo | None:
+    """None when the answer of ffprobe is not that of a video that can be played."""
+    try:
+        found = json.loads(ffprobe_json)
+        if not set(found["format"]["format_name"].split(",")) & CONTAINERS:
+            return None
+        video = next(
+            (
+                s
+                for s in found["streams"]
+                if s["codec_type"] == "video" and not s.get("disposition", {}).get("attached_pic")
+            ),
+            None,
+        )
+        duration = float(found["format"]["duration"])
+        if video is None or duration <= 0:
+            return None
+        return MediaInfo(duration, int(video["width"]), int(video["height"]))
+    except ValueError, KeyError, TypeError:
+        return None
+
+
+def _master_playlist(renditions: list[RenditionFile]) -> str:
     lines = ["#EXTM3U", "#EXT-X-VERSION:3"]
     for r in renditions:
         playlist = r.playlist.removeprefix(f"{HLS}/")  # the master lies in the same folder
