@@ -2,7 +2,7 @@
 
 ## The pyramid
 
-- **Domain logic — TDD.** Test first, then implementation, then refactoring. Tests are fast, with no database and no mocks.
+- **Domain logic — TDD.** Tests are fast, with no database and no mocks.
 - **Event-sourced aggregates** are tested in a given / when / then form: given past events, when a command runs, then expect new events.
 - **Application use cases** are tested with in-memory port implementations.
 - **Adapters — integration tests** against real Postgres, RustFS, Kafka, and RabbitMQ in containers. No database or broker mocks.
@@ -12,10 +12,8 @@
 
 ## What to cover
 
-The aim is to cover the core behavior, not to write as many tests as possible. Tests are code too, and every one must be kept up to date.
+Behavior that matters and can break: a rule, a state change, a failure case, a guarantee (idempotency, ordering, at-least-once). When a requirement is already covered by tests of its parts, there is no extra test for the same thing: the outbox "delivered after a crash" is shown by the test that an event sent before a stop is published again and by the test that the publisher delivers what was saved.
 
-- Write a test for behavior that matters and can break: a rule, a state change, a failure case, a guarantee (idempotency, ordering, at-least-once).
-- Do not write a second test for what another test already proves. When a requirement is already covered by tests of its parts, there is no extra test for the same thing (for example, the outbox "delivered after a crash" is shown by the test that an event sent before a stop is published again and by the test that the publisher delivers what was saved).
 - Do not test the framework, a library, or code that has no logic.
 - Check that a test can fail: break the behavior on purpose (remove the lock, the retry) and see the test fail. A test that passes either way proves nothing.
 

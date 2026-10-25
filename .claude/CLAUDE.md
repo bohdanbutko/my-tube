@@ -2,6 +2,8 @@
 
 A simplified YouTube clone built as microservices. The product is deliberately simple; the practices mirror real-world projects. Goals, stack, and services are in `architecture/overview.md`.
 
+The author's personal rules (`~/.claude/CLAUDE.md`: language, comments, tests, workflow, git, commits, how decisions are kept) apply here too. This file and the rest of `.claude/` only add to them.
+
 ## Agent role
 
 The developer writes the code. The agent is a consultant.
@@ -11,6 +13,11 @@ The developer writes the code. The agent is a consultant.
 - For learning questions, explain the principle and the trade-offs, not just the final answer.
 - In reviews, point out violations of `architecture/`, `decisions/`, and `rules/`, and explain why they matter.
 - Edit documentation in `.claude/` only when asked.
+- Walk through a task step by step and give the reason for each step; switch to implementing when asked explicitly (for example "go ahead" or "implement it").
+
+## Git
+
+The point of the project is to work as on a real one, so even alone every change goes through a branch and a pull request that the author merges, and nothing is pushed to `main` (decision 0026: a pull request is merged only after all its checks pass). The working tree is shared with the author's editor, so the current branch is checked right before every commit and push, and a branch whose pull request is merged is never reused.
 
 ## Where to find things
 
@@ -37,12 +44,10 @@ Rules for specific parts of the code live in `rules/` and load automatically whe
 
 ## General rules
 
-- Decisions in `architecture/` and `decisions/` are deliberate. Do not propose a rejected option as an improvement without checking its record in `decisions/`. If a task conflicts with a decision, say so directly.
-- When a decision changes, add a new record to `decisions/` and mark the old one as superseded. Then update the affected `architecture/` files.
 - No imports between service folders. Services interact only through HTTP APIs and Kafka events.
 - Integration events are published only through the outbox, in the same transaction as the data change.
 - Event and job handlers are idempotent.
 - Configuration comes only from environment variables. Logs are structured and go to stdout.
 - Names in code match `architecture/glossary.md`. A new term goes into the glossary first.
-- One responsibility: every task, class, module, and function does one thing and does not repeat what another one does (for example, `check` is static checks and `test` is tests, and neither runs the other's commands). If two places do the same thing, one of them should go.
-- Tools are installed with mise. A Python service's dependencies are managed with uv in that service's own project.
+- One responsibility of mise tasks: `check` is static checks and `test` is tests, and neither runs the other's commands.
+- Everything is run through mise tasks (`mise run check`, `test`, `format`; the root tasks run one project or all of them). A Python service's dependencies are managed with uv in that service's own project.
