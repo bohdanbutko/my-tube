@@ -60,9 +60,15 @@ jobs:
           test -n "$py_mise" -a "$py_mise" = "$py_docker"
           test -n "$uv_mise" -a "$uv_mise" = "$uv_docker"
 
+      # The mirror of apt is sometimes slow: short timeouts with retries, and a limit on the step, so that a stuck mirror
+      # fails in minutes (re-run it) instead of using the whole budget of the job.
       - name: Install system packages
         if: inputs.apt_packages != ''
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ${{ inputs.apt_packages }}
+        timeout-minutes: 5
+        run: |
+          apt_options="-o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20"
+          sudo apt-get $apt_options update
+          sudo apt-get $apt_options install -y --no-install-recommends ${{ inputs.apt_packages }}
 
       # The common library lives in this private repository: git reads it with the workflow token instead of an ssh key.
       - name: Let git read the private repository
