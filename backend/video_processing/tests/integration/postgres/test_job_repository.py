@@ -1,0 +1,98 @@
+import asyncio
+from collections.abc import Callable
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from uuid import uuid7
+
+import pytest
+from db_helpers import rows
+from in_memory import RAW
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+
+from video_processing.adapters.outbound.postgres.tables import processing_jobs
+from video_processing.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
+from video_processing.domain.job import JobStatus, TranscodingJob
+
+pytestmark = pytest.mark.integration
+
+NOW = datetime(2026, 10, 25, 12, 0, 0, 123456, tzinfo=UTC)
+
+
+@pytest.fixture
+def unit_of_work(engine: AsyncEngine) -> Callable[[], PostgresUnitOfWork]:
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    return lambda: PostgresUnitOfWork(sessions)
+
+
+def a_job() -> TranscodingJob:
+    return TranscodingJob.new(uuid7(), replace(RAW, size=40 * 1024 * 1024 * 1024), NOW)  # more than 32 bits
+
+
+async def test_an_added_job_comes_back_with_all_it_had(unit_of_work: Callable[[], PostgresUnitOfWork]):
+    job = a_job()
+    async with unit_of_work() as uow:
+        assert await uow.jobs.add_if_absent(job) == job
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        assert await uow.jobs.add_if_absent(job) == job  # found, not added again
+
+
+async def test_a_second_job_for_the_same_video_is_not_made_and_the_first_one_is_given_back(
+    unit_of_work: Callable[[], PostgresUnitOfWork], engine: AsyncEngine
+):
+    first = a_job()
+    async with unit_of_work() as uow:
+        await uow.jobs.add_if_absent(first)
+        await uow.commit()
+    other_file = replace(first, source=replace(RAW, key="another/source"), created_at=NOW + timedelta(hours=1))
+
+    async with unit_of_work() as uow:
+        assert await uow.jobs.add_if_absent(other_file) == first
+        await uow.commit()
+
+    assert len(await rows(engine, processing_jobs)) == 1
+
+
+async def test_two_events_at_the_same_moment_make_one_job(
+    unit_of_work: Callable[[], PostgresUnitOfWork], engine: AsyncEngine
+):
+    job = a_job()
+
+    async def add() -> TranscodingJob:
+        async with unit_of_work() as uow:
+            added = await uow.jobs.add_if_absent(job)
+            await uow.commit()
+            return added
+
+    results = await asyncio.gather(*(add() for _ in range(10)))
+
+    assert results == [job] * 10
+    assert len(await rows(engine, processing_jobs)) == 1
+
+
+async def test_the_time_the_queue_took_the_job_is_written_down_once(unit_of_work: Callable[[], PostgresUnitOfWork]):
+    job = a_job()
+    async with unit_of_work() as uow:
+        await uow.jobs.add_if_absent(job)
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        await uow.jobs.mark_enqueued(job.video_id, NOW + timedelta(seconds=1))
+        await uow.commit()
+    async with unit_of_work() as uow:
+        await uow.jobs.mark_enqueued(job.video_id, NOW + timedelta(seconds=99))  # the second time changes nothing
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        found = await uow.jobs.add_if_absent(job)
+    assert (found.status, found.enqueued_at) == (JobStatus.QUEUED, NOW + timedelta(seconds=1))
+
+
+async def test_leaving_without_a_commit_saves_nothing(
+    unit_of_work: Callable[[], PostgresUnitOfWork], engine: AsyncEngine
+):
+    async with unit_of_work() as uow:
+        await uow.jobs.add_if_absent(a_job())
+
+    assert await rows(engine, processing_jobs) == []
