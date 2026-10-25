@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useSession } from "@/features/auth/session-store";
 import { uploadVideo } from "@/features/upload/upload";
@@ -99,6 +99,25 @@ describe("uploading a video", () => {
     expect(state.completed).toBe(0);
   });
 
+  it("stops the parts that are still on their way when one part has failed, and returns only then", async () => {
+    let release = () => {};
+    const until = new Promise<void>((resolve) => (release = resolve));
+    const { handlers, idle } = fakeUploading({
+      partSize: 4,
+      hold: { numbers: [1, 3], until }, // two parts are on their way ...
+      storageStatus: (number) => (number === 2 ? 403 : undefined), // ... when the third one runs out of tries
+    });
+    server.use(...handlers);
+    const abort = vi.spyOn(XMLHttpRequest.prototype, "abort");
+
+    const result = await uploadVideo({ file: file(), ...video, ...quickly });
+    release();
+    await idle();
+
+    expect(result).toEqual({ ok: false, reason: "interrupted" });
+    expect(abort).toHaveBeenCalledTimes(2); // not left to go on in the background
+  });
+
   it("continues an interrupted upload with the parts that are missing, not from the start", async () => {
     let broken = true;
     const { handlers, state } = fakeUploading({
@@ -179,7 +198,7 @@ describe("uploading a video", () => {
   it("stops when it is cancelled, and the upload can be continued later", async () => {
     let release = () => {};
     const until = new Promise<void>((resolve) => (release = resolve));
-    const { handlers, state } = fakeUploading({ partSize: 4, hold: { number: 2, until } });
+    const { handlers, state, idle } = fakeUploading({ partSize: 4, hold: { numbers: [2], until } });
     server.use(...handlers);
     const controller = new AbortController();
 
@@ -188,6 +207,7 @@ describe("uploading a video", () => {
     controller.abort();
     const result = await running;
     release();
+    await idle();
 
     expect(result).toEqual({ ok: false, reason: "cancelled" });
     expect(localStorage.getItem("upload:cats.mp4:10:0")).toBe("video-1");

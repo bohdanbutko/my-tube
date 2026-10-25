@@ -16,8 +16,8 @@ interface Options {
   forgetOnComplete?: number[];
   /** The service keeps forgetting them every time, however often they are sent again. */
   keepForgetting?: boolean;
-  /** The storage waits for this promise before it takes the part `number`, so a test can look at the middle. */
-  hold?: { number: number; until: Promise<void> };
+  /** The storage waits for this promise before it takes these parts, so a test can look at the middle. */
+  hold?: { numbers: number[]; until: Promise<void> };
 }
 
 /** A service of uploads and a storage, in one state: what a test needs to follow a file from the first PUT on. */
@@ -34,6 +34,7 @@ export function fakeUploading(options: Options) {
     attempts: new Map<number, number>(),
     forgot: false,
     size: 0,
+    handling: 0, // PUTs the storage has taken and not yet answered
   };
   const url = (path: string) => `${config.videoUploadingUrl}${path}`;
   const partsCount = () => Math.ceil(state.size / options.partSize);
@@ -115,10 +116,11 @@ export function fakeUploading(options: Options) {
       const attempt = (state.attempts.get(number) ?? 0) + 1;
       state.attempts.set(number, attempt);
       state.storageAuthorization.push(request.headers.get("authorization"));
+      state.handling += 1;
       state.inFlight += 1;
       state.maxInFlight = Math.max(state.maxInFlight, state.inFlight);
       try {
-        if (options.hold?.number === number) await options.hold.until;
+        if (options.hold?.numbers.includes(number)) await options.hold.until;
         else await new Promise((resolve) => setTimeout(resolve, 5));
         const body = await request.arrayBuffer();
         state.puts.push({ number, length: body.byteLength });
@@ -130,8 +132,13 @@ export function fakeUploading(options: Options) {
         return new HttpResponse(null, { status: 200, headers: CORS });
       } finally {
         state.inFlight -= 1;
+        state.handling -= 1;
       }
     }),
   ];
-  return { handlers, state };
+  /** Resolves when the storage has answered every PUT it took: a test must not leave a handler running into the next. */
+  const idle = async () => {
+    while (state.handling > 0) await new Promise((resolve) => setTimeout(resolve, 5));
+  };
+  return { handlers, state, idle };
 }

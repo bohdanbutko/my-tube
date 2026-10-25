@@ -66,7 +66,13 @@ export async function uploadVideo(input: UploadInput): Promise<UploadResult> {
   }
 }
 
-async function run(input: UploadInput): Promise<string> {
+async function run(caller: UploadInput): Promise<string> {
+  // A signal of the run: it follows the one of the caller, and the run itself fires it when a part has failed, to stop
+  // the parts that are still on their way (they must not go on in the background after the run has ended).
+  const stop = new AbortController();
+  caller.signal?.addEventListener("abort", () => stop.abort(), { once: true });
+  if (caller.signal?.aborted) stop.abort();
+  const input = { ...caller, signal: stop.signal };
   const { file } = input;
   const progress = new Map<number, number>(); // bytes of each part that have gone, in flight or done
   const report = () =>
@@ -80,10 +86,16 @@ async function run(input: UploadInput): Promise<string> {
   report();
 
   const send = (numbers: number[]) =>
-    sendParts(input, upload, numbers, (number, bytes) => {
-      progress.set(number, bytes);
-      report();
-    });
+    sendParts(
+      input,
+      upload,
+      numbers,
+      () => stop.abort(),
+      (number, bytes) => {
+        progress.set(number, bytes);
+        report();
+      },
+    );
   await send(missing(upload));
   for (let round = 1; ; round++) {
     const { data, error, response } = await videoUploadingClient.POST(
@@ -153,18 +165,24 @@ async function sendParts(
   input: UploadInput,
   upload: Upload,
   numbers: number[],
+  onFailure: () => void,
   onBytes: (number: number, bytes: number) => void,
 ): Promise<void> {
   for (let from = 0; from < numbers.length; from += SIGN_BATCH) {
     const batch = numbers.slice(from, from + SIGN_BATCH);
     const urls = await sign(upload, batch);
-    await inParallel(batch, input.concurrency ?? CONCURRENCY, async (number) => {
-      const start = (number - 1) * upload.partSize;
-      const body = input.file.slice(start, Math.min(start + upload.partSize, input.file.size));
-      await sendWithRetries(input, upload, number, urls.get(number)!, body, onBytes);
-      upload.uploaded.set(number, body.size);
-      onBytes(number, body.size);
-    });
+    await inParallel(
+      batch,
+      input.concurrency ?? CONCURRENCY,
+      async (number) => {
+        const start = (number - 1) * upload.partSize;
+        const body = input.file.slice(start, Math.min(start + upload.partSize, input.file.size));
+        await sendWithRetries(input, upload, number, urls.get(number)!, body, onBytes);
+        upload.uploaded.set(number, body.size);
+        onBytes(number, body.size);
+      },
+      onFailure,
+    );
   }
 }
 
@@ -201,24 +219,32 @@ async function sign(upload: Upload, numbers: number[]): Promise<Map<number, stri
   return new Map(data.parts.map((part) => [part.number, part.url]));
 }
 
-/** Runs the worker for every item, a few at a time; the first failure stops the ones that have not begun. */
+/**
+ * Runs the worker for every item, a few at a time. The first failure stops the items that have not begun and calls
+ * `onFailure` (which stops the ones on their way); it is thrown only when every worker has come to an end.
+ */
 async function inParallel<T>(
   items: T[],
   limit: number,
   worker: (item: T) => Promise<void>,
+  onFailure: () => void,
 ): Promise<void> {
   const queue = [...items];
+  let failure: { error: unknown } | undefined;
   const runner = async () => {
     for (let item = queue.shift(); item !== undefined; item = queue.shift()) {
       try {
         await worker(item);
       } catch (error) {
+        failure ??= { error }; // the first one: the others fail because of it
         queue.length = 0;
-        throw error;
+        onFailure();
+        return;
       }
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, runner));
+  if (failure) throw failure.error;
 }
 
 function pause(milliseconds: number, signal?: AbortSignal): Promise<void> {
