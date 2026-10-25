@@ -20,7 +20,10 @@ jobs:
     with:
       folder: backend/video_processing
       service: video-processing
+      apt_packages: ffmpeg
       image_env: |
         VIDEO_PROCESSING_DB_PASSWORD=ci-video-processing-db-password
         RABBITMQ_USER=ci-rabbitmq-user
         RABBITMQ_PASSWORD=ci-rabbitmq-password
+        RUSTFS_ACCESS_KEY=ci-access-key
+        RUSTFS_SECRET_KEY=ci-secret-key

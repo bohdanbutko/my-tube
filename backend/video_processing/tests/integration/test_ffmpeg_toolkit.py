@@ -1,0 +1,148 @@
+import asyncio
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from video_processing.adapters.outbound.ffmpeg.toolkit import FfmpegToolkit
+from video_processing.application.errors import UnplayableMedia
+from video_processing.application.ports import MediaInfo
+
+pytestmark = pytest.mark.integration
+
+SECONDS = 8
+
+
+def make_video(path: Path, size: str = "1280x720", audio: bool = True) -> Path:
+    """A real file made by ffmpeg itself: a test picture with a tone."""
+    command = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc=size={size}:rate=25:duration={SECONDS}"]
+    if audio:
+        command += ["-f", "lavfi", "-i", f"sine=duration={SECONDS}", "-c:a", "aac"]
+    command += ["-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)]
+    subprocess.run(command, check=True)
+    return path
+
+
+def script(path: Path, body: str) -> str:
+    """A stand-in for the ffmpeg binary."""
+    path.write_text(f"#!/bin/sh\n{body}\n")
+    path.chmod(0o755)
+    return str(path)
+
+
+@pytest.fixture
+def toolkit() -> FfmpegToolkit:
+    return FfmpegToolkit()
+
+
+async def test_probe_tells_the_duration_and_the_size(tmp_path: Path, toolkit: FfmpegToolkit):
+    info = await toolkit.probe(make_video(tmp_path / "a.mp4", "640x360"))
+
+    assert (info.width, info.height) == (640, 360)
+    assert info.duration_seconds == pytest.approx(SECONDS, abs=0.5)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"just some text", b"#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:5,\n/etc/passwd\n#EXT-X-ENDLIST\n", b""],
+    ids=["text", "playlist", "empty"],
+)
+async def test_probe_refuses_what_is_not_a_video(tmp_path: Path, toolkit: FfmpegToolkit, content: bytes):
+    source = tmp_path / "source"
+    source.write_bytes(content)
+
+    with pytest.raises(UnplayableMedia) as failure:
+        await toolkit.probe(source)
+
+    assert failure.value.reason == "not_a_video"
+
+
+async def test_probe_refuses_a_playlist_even_when_the_segments_are_there(tmp_path: Path, toolkit: FfmpegToolkit):
+    """A playlist makes ffmpeg read the files it names, and the file is from a stranger."""
+    source = tmp_path / "playlist.m3u8"  # ffmpeg may refuse a playlist without this name, but not every version does
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=2", "-f", "hls", str(source)], check=True
+    )
+    plain = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(source)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert float(plain.stdout) > 0  # it looks like a video; only its format gives it away
+
+    with pytest.raises(UnplayableMedia) as failure:
+        await toolkit.probe(source)
+
+    assert failure.value.reason == "not_a_video"
+
+
+async def test_probe_refuses_a_file_with_sound_only(tmp_path: Path, toolkit: FfmpegToolkit):
+    source = tmp_path / "tone.m4a"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=duration=2", "-c:a", "aac", str(source)], check=True
+    )
+
+    with pytest.raises(UnplayableMedia) as failure:
+        await toolkit.probe(source)
+
+    assert failure.value.reason == "not_a_video"
+
+
+async def test_transcode_makes_the_renditions_the_master_playlist_and_the_preview(
+    tmp_path: Path, toolkit: FfmpegToolkit
+):
+    source = make_video(tmp_path / "a.mp4")
+    output = tmp_path / "out"
+    output.mkdir()
+
+    result = await toolkit.transcode(source, await toolkit.probe(source), output)
+
+    assert [r.name for r in result.renditions] == ["720p", "480p", "360p"]  # no upscaling to 1080p
+    assert [(r.width, r.height) for r in result.renditions] == [(1280, 720), (854, 480), (640, 360)]
+    assert (result.master_playlist, result.preview) == ("hls/master.m3u8", "preview.jpg")
+    master = (output / result.master_playlist).read_text()
+    for rendition in result.renditions:
+        assert rendition.playlist.removeprefix("hls/") in master  # the master lies in the same folder
+        assert f"BANDWIDTH={rendition.bitrate}" in master
+        playlist = (output / rendition.playlist).read_text()
+        assert "#EXT-X-ENDLIST" in playlist
+        assert list((output / rendition.playlist).parent.glob("*.ts"))
+    assert (output / result.preview).read_bytes().startswith(b"\xff\xd8")  # a JPEG
+
+
+async def test_transcode_of_a_small_video_keeps_its_own_size(tmp_path: Path, toolkit: FfmpegToolkit):
+    source = make_video(tmp_path / "a.mp4", "320x240", audio=False)
+    output = tmp_path / "out"
+    output.mkdir()
+
+    result = await toolkit.transcode(source, await toolkit.probe(source), output)
+
+    assert [(r.name, r.width, r.height) for r in result.renditions] == [("240p", 320, 240)]
+
+
+async def test_a_failed_ffmpeg_is_a_video_that_cannot_be_done(tmp_path: Path):
+    toolkit = FfmpegToolkit(ffmpeg=script(tmp_path / "ffmpeg", "echo boom >&2; exit 1"))
+
+    with pytest.raises(UnplayableMedia) as failure:
+        await toolkit.transcode(tmp_path / "source", MediaInfo(8, 1280, 720), tmp_path)
+
+    assert failure.value.reason == "transcoding_failed"
+
+
+async def test_cancelling_stops_the_process_of_ffmpeg(tmp_path: Path):
+    pid_file = tmp_path / "pid"
+    toolkit = FfmpegToolkit(ffmpeg=script(tmp_path / "ffmpeg", f"echo $$ > {pid_file}; exec sleep 60"))
+    task = asyncio.create_task(toolkit.transcode(tmp_path / "source", MediaInfo(8, 1280, 720), tmp_path))
+    while not pid_file.exists() or not pid_file.read_text().strip():
+        await asyncio.sleep(0.05)
+    pid = int(pid_file.read_text())
+
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        async with asyncio.timeout(5):  # the stand-in sleeps for a minute: it ends sooner only if it is killed
+            await task
+
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)

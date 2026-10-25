@@ -1,4 +1,5 @@
 import asyncio
+import subprocess
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -11,6 +12,7 @@ from rabbit import drain
 from rustfs import PROCESSED_BUCKET, RAW_BUCKET, STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY, s3_client
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
+from video_processing.adapters.outbound.ffmpeg.toolkit import FfmpegToolkit
 from video_processing.adapters.outbound.postgres.tables import outbox, processing_jobs
 from video_processing.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
 from video_processing.adapters.outbound.rabbitmq.job_queue import RabbitMqJobQueue
@@ -96,6 +98,32 @@ async def test_a_queued_job_is_done_its_files_are_stored_and_the_result_is_in_th
     assert event["payload"]["master_playlist_key"] == f"{video_id}/hls/master.m3u8"
     assert await drain(rabbitmq_url) == []  # the message was answered
     assert list(tmp_path.iterdir()) == []  # nothing of the video stays on the disk
+
+
+async def test_a_real_video_is_turned_into_renditions_with_ffmpeg(
+    settings: WorkerSettings, engine: AsyncEngine, rabbitmq_url: str, storage_endpoint: str, tmp_path: Path
+):
+    video = tmp_path / "video.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=25:duration=3", str(video)],
+        check=True,
+    )
+    video_id = await a_job_in_the_queue(engine, rabbitmq_url, storage_endpoint, raw=video.read_bytes())
+    stop = asyncio.Event()
+    worker = asyncio.create_task(run_worker(settings, FfmpegToolkit(), stop))
+    try:
+        row = await until_over(engine, video_id, timeout=60)
+    finally:
+        stop.set()
+        await asyncio.wait_for(worker, timeout=30)
+
+    assert (row["status"], row["failure_reason"]) == ("ready", None)
+    listed = s3_client(storage_endpoint).list_objects_v2(Bucket=PROCESSED_BUCKET, Prefix=f"{video_id}/")["Contents"]
+    keys = {o["Key"].removeprefix(f"{video_id}/") for o in listed}
+    assert {"hls/master.m3u8", "hls/360p/index.m3u8", "preview.jpg"} <= keys
+    (event,) = [e for e in await rows(engine, outbox) if e["key"] == str(video_id)]
+    assert event["payload"]["duration_seconds"] == pytest.approx(3, abs=0.5)
+    assert [r["name"] for r in event["payload"]["renditions"]] == ["360p"]
 
 
 @pytest.mark.parametrize("what", ["the raw file is missing", "the file is not a video"])
