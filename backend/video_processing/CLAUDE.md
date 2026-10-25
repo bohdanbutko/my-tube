@@ -4,7 +4,15 @@ Media processing service: consumes `VideoUploaded`, queues transcoding jobs in i
 
 ## Status
 
-The foundation of E5: `/health`, `/ready`, `Settings`, CORS, observability (as in `auth`: traces, JSON logs with `trace_id`), its own Postgres (`video-processing-db`, 0029), and the RabbitMQ of the stack (the root Compose file, decision 0003). `/ready` answers 503 until **both** the database and the broker accept a connection with the credentials of the service. No domain, no migrations, no events yet: the consumer of `VideoUploaded` and the queue are E5-S1, the worker is E5-S2…S4. Uses `common-v0.6.0`. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
+E5-S1 is done: an uploaded video gets a transcoding job, once, however many times the event arrives. The worker that takes the jobs (ffmpeg, HLS, the preview, `VideoReady` and `VideoFailed`) is E5-S2…S4. `/health`, `/ready` (503 until the database **and** the broker accept a connection), CORS, and observability as in `auth`. Uses `common-v0.6.0`.
+
+How E5-S1 works (`flows/video-processing.md`):
+
+- The container `video-processing-consumer` (`python -m video_processing.consumer`, the same image) reads `video-uploads` with its own consumer group, `video-processing`. It reads `VideoUploaded` with a **schema of its own** that has only the five fields it uses (`adapters/inbound/kafka/video_uploaded.py`), a tolerant reader; that schema is not registered anywhere, the schema of the event belongs to `video_uploading`.
+- `EnqueueTranscoding` saves the job in `processing_jobs` (the **id of the video is the key**: `INSERT ... ON CONFLICT DO NOTHING`, so two events at the same moment make one job), then puts the id in the durable queue `transcoding` of RabbitMQ (a persistent message, returned only when the broker has confirmed it), then writes down `enqueued_at`. The same event again changes nothing: the job exists and `enqueued_at` is set.
+- The database and the queue are two places, so the order is the whole guarantee: the job is saved first, the message second. A stop between them is healed by the next delivery of the event (the offset is committed only after the handler succeeded). A stop between the message and `enqueued_at` puts a **second message** in the queue; it is harmless because a worker skips a job that is already taken (E5-S2). A message that is lost would not be.
+- When the queue or the database is down the handler fails, the consumer stops, waits 5 seconds, and starts again; the event is delivered again. A broken event (a poison message) would stop the consumer for good until the retries and the DLQ of the Kafka consumers are done (E2-S8).
+- The job statuses are `queued`, `processing`, `ready`, `failed`; only `queued` is used yet.
 
 ## Run and test
 
@@ -13,7 +21,8 @@ From `backend/video_processing` (mise activates the `.venv`):
 ```sh
 uv sync
 uv run uvicorn --factory video_processing.bootstrap:create_app --reload
-mise run test      # pytest (the integration tests start Postgres and RabbitMQ in containers, so Docker must run)
+mise run test      # pytest (the integration tests start Postgres, RabbitMQ, and Kafka in containers, so Docker must run)
+mise run migrate   # apply the Alembic migrations to the database of VIDEO_PROCESSING_DATABASE_URL
 mise run check     # static checks CI runs: ruff check, ruff format --check, ty check, lint-imports (changes nothing)
 mise run format    # ruff check --fix and ruff format (changes files)
 ```
@@ -31,6 +40,8 @@ Environment variables with the `VIDEO_PROCESSING_` prefix, read once into `Setti
 | `VIDEO_PROCESSING_CORS_ORIGINS` | Allowed browser origins, JSON list                         | `[]`     |
 | `VIDEO_PROCESSING_DATABASE_URL` | SQLAlchemy URL of the service's Postgres, driver psycopg   | required |
 | `VIDEO_PROCESSING_RABBITMQ_URL` | AMQP URL of the broker (`amqp://user:password@host:5672/`) | required |
+
+The consumer has its own settings, `ConsumerSettings`: `VIDEO_PROCESSING_DATABASE_URL`, `VIDEO_PROCESSING_RABBITMQ_URL`, `VIDEO_PROCESSING_KAFKA_BOOTSTRAP_SERVERS`, `VIDEO_PROCESSING_SCHEMA_REGISTRY_URL`, and `VIDEO_PROCESSING_CONSUMER_GROUP` (default `video-processing`).
 
 The password of the database is `VIDEO_PROCESSING_DB_PASSWORD`, and the login of the broker is `RABBITMQ_USER` and `RABBITMQ_PASSWORD`, all in the `.env` at the root of the repository (Compose reads them). The Postgres is published on `localhost:5434`; RabbitMQ on `localhost:5672` (AMQP) and `localhost:15672` (the management console, with the same login). RabbitMQ has a fixed host name in Compose: its data directory is named after it, and the queues must outlive the container.
 
