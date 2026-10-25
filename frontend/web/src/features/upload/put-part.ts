@@ -21,15 +21,22 @@ export function putPart(
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new DOMException("aborted", "AbortError"));
     const request = new XMLHttpRequest();
+    const cancel = () => request.abort();
+    // The signal outlives the request: take the listener off when the request is over, or it stays for good.
+    const finish = (settle: () => void) => () => {
+      signal?.removeEventListener("abort", cancel);
+      settle();
+    };
     request.open("PUT", url);
     request.upload.onprogress = (event) => onProgress(event.loaded);
-    request.onload = () =>
+    request.onload = finish(() =>
       request.status >= 200 && request.status < 300
         ? resolve()
-        : reject(new PartRejected(request.status));
-    request.onerror = () => reject(new PartRejected(0));
-    request.onabort = () => reject(new DOMException("aborted", "AbortError"));
-    signal?.addEventListener("abort", () => request.abort(), { once: true });
+        : reject(new PartRejected(request.status)),
+    );
+    request.onerror = finish(() => reject(new PartRejected(0)));
+    request.onabort = finish(() => reject(new DOMException("aborted", "AbortError")));
+    signal?.addEventListener("abort", cancel, { once: true });
     request.send(body);
   });
 }

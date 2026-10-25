@@ -57,7 +57,7 @@ describe("the upload page", () => {
   it("shows how far the upload is while the parts go, and stops when asked", async () => {
     let release = () => {};
     const until = new Promise<void>((resolve) => (release = resolve));
-    const { handlers, state } = fakeUploading({ partSize: 4, hold: { number: 2, until } });
+    const { handlers, state, idle } = fakeUploading({ partSize: 4, hold: { numbers: [2], until } });
     server.use(...handlers);
     const { user } = renderApp("/upload");
 
@@ -68,6 +68,7 @@ describe("the upload page", () => {
     await waitFor(() => expect(bar).toHaveAttribute("aria-valuenow", "60")); // 4 + 2 of 10 bytes, part 2 is held
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     release();
+    await idle();
 
     expect(await screen.findByText(/Upload cancelled/)).toBeInTheDocument();
     expect(state.completed).toBe(0);
