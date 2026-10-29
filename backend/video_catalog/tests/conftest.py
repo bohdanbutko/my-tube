@@ -4,6 +4,8 @@ import pytest
 
 from video_catalog.settings import Settings
 
+pytest_plugins = ["mytube_common.testing.postgres", "mytube_common.testing.kafka"]
+
 
 @pytest.fixture(autouse=True)
 def _clean_video_catalog_env(monkeypatch):

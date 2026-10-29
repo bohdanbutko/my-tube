@@ -13,3 +13,10 @@ paths:
 - The status goes forward: `uploaded` → `ready` or `failed`, and `failed` → `ready` (processed again). A ready video never goes back to `uploaded`, and `mark_failed` on a ready video raises `InvalidTransition`; the command handler logs it and acknowledges the event, so the video stays playable.
 - `ready_at` is the time of the `VideoReady` event, not the time it was read, and the first one stays: it orders the feed, and a replay must not move a video.
 - A video is shown in the feed only when it is ready **and** its upload event has been read (it has an author and a title); until then it is hidden.
+
+How the events arrive (`consumer.py`, `presentation/messaging/video_events.py`):
+
+- The container `video-catalog-consumer` reads `video-uploads` and `video-processing` with its own consumer group, `video-catalog`, from the beginning. It reads with schemas of its own that have only the fields it uses (a tolerant reader, `architecture/event-contracts.md`); they are not registered anywhere.
+- A handler turns an event into a command and runs it in one transaction: `INSERT ... ON CONFLICT DO NOTHING` makes the row of a video nobody has mentioned, and `SELECT ... FOR UPDATE` holds it, so two events of one video at the same moment cannot lose each other's part. The offset is committed after the handler succeeded; when the database is down the consumer stops, waits 5 seconds, and starts again, and the event is delivered again.
+- `ready_at` is the time of the envelope of `VideoReady`.
+- The topics keep 7 days (`infra/kafka/topics.yml`). A video whose `VideoUploaded` is older than that when the catalog first reads the topics has no author or title, and stays hidden. After the P3 switch the event store is the history, not the topics.

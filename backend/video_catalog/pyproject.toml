@@ -6,16 +6,19 @@ readme = "README.md"
 authors = [{ name = "Bohdan Butko", email = "bohdanbutko@gmail.com" }]
 requires-python = ">=3.14,<3.15"
 dependencies = [
+    "alembic>=1.16",
     "fastapi>=0.142.2",
     "mytube-common",
+    "psycopg[binary]>=3.3.6",
     "pydantic-settings>=2.15.0",
+    "sqlalchemy[asyncio]>=2.1.4",
     "uvicorn>=0.54.0",
 ]
 
 # A tag, not a branch: the service moves to a new version of the library only when this tag is changed on purpose.
 # After changing it: uv lock --upgrade-package mytube-common
 [tool.uv.sources]
-mytube-common = { git = "ssh://git@github.com/bohdanbutko/my-tube.git", subdirectory = "libs/common", tag = "common-v0.1.0" }
+mytube-common = { git = "ssh://git@github.com/bohdanbutko/my-tube.git", subdirectory = "libs/common", tag = "common-v0.6.0" }
 
 [build-system]
 requires = ["uv_build>=0.12.21,<0.13.0"]
@@ -25,6 +28,7 @@ build-backend = "uv_build"
 dev = [
     "httpx2>=2.13.1",
     "import-linter>=2.15",
+    "mytube-common[testing]",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
     "ruff>=0.16.10",
@@ -64,4 +68,4 @@ layers = ["video_catalog.presentation | video_catalog.infrastructure", "video_ca
 name = "Core does not use frameworks"
 type = "forbidden"
 source_modules = ["video_catalog.domain", "video_catalog.application"]
-forbidden_modules = ["fastapi", "pydantic_settings"]
+forbidden_modules = ["fastapi", "pydantic_settings", "sqlalchemy", "confluent_kafka", "mytube_common"]
