@@ -3,4 +3,4 @@
 set -euo pipefail
 
 # The code of the client is formatted by its own task (mise run format web); this one is for the documents.
-exec npx --yes oxfmt@0.74.0 "$@" README.md .claude backend/*/CLAUDE.md backend/*/README.md libs/*/CLAUDE.md libs/*/README.md frontend/web/CLAUDE.md
+exec npx --yes oxfmt@0.74.0 "$@" README.md .claude backend/*/.claude backend/*/CLAUDE.md backend/*/README.md libs/*/CLAUDE.md libs/*/README.md frontend/web/CLAUDE.md
