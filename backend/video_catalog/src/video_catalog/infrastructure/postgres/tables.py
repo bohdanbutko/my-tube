@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, Double, MetaData, Table, Text, Uuid
+from sqlalchemy import Column, DateTime, Double, Index, MetaData, Table, Text, Uuid, text
 from sqlalchemy.dialects.postgresql import JSONB
 
 metadata = MetaData()
@@ -21,4 +21,12 @@ videos = Table(
     Column("ready_at", DateTime(timezone=True)),
     Column("failure_reason", Text),
     Column("failure_message", Text),
+)
+
+# The feed: the ready videos that are described, newest first.
+Index(
+    "videos_feed",
+    videos.c.ready_at.desc(),
+    videos.c.video_id.desc(),
+    postgresql_where=text("status = 'ready' AND author_id IS NOT NULL"),
 )

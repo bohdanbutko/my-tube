@@ -16,6 +16,13 @@ services:
     env_file:
       - path: .env
         required: false
+    # In the container the database is reached by its Compose service name (this overrides .env).
+    environment:
+      VIDEO_CATALOG_DATABASE_URL: postgresql+psycopg://catalog:${VIDEO_CATALOG_DB_PASSWORD:?set VIDEO_CATALOG_DB_PASSWORD in .env}@video-catalog-db:5432/catalog
+    # The schema is made before the service starts (one-shot job below), not by the service itself.
+    depends_on:
+      video-catalog-migrate:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:8004:8000"
     healthcheck:
