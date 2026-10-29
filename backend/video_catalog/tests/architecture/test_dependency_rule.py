@@ -1,4 +1,4 @@
-"""The dependency rule must really fail on a violation: the linter configuration is tested, not only run.
+"""The dependency rules of the layers (0038) must really fail on a violation: the linter is tested, not only run.
 
 Each test copies the project to a temporary folder, adds a module that breaks the rule, and runs lint-imports there.
 """
@@ -15,9 +15,15 @@ PROJECT = Path(__file__).resolve().parents[2]
 PACKAGE = next(path.name for path in (PROJECT / "src").iterdir() if path.is_dir() and not path.name.startswith("__"))
 
 VIOLATIONS = {
-    "domain imports adapters": ("domain", f"from {PACKAGE}.adapters import inbound  # noqa: F401\n"),
-    "application imports adapters": ("application", f"from {PACKAGE}.adapters import outbound  # noqa: F401\n"),
+    "domain imports application": ("domain", f"from {PACKAGE} import application  # noqa: F401\n"),
+    "domain imports infrastructure": ("domain", f"from {PACKAGE} import infrastructure  # noqa: F401\n"),
+    "domain imports presentation": ("domain", f"from {PACKAGE} import presentation  # noqa: F401\n"),
+    "application imports infrastructure": ("application", f"from {PACKAGE} import infrastructure  # noqa: F401\n"),
+    "application imports presentation": ("application", f"from {PACKAGE} import presentation  # noqa: F401\n"),
+    "presentation imports infrastructure": ("presentation", f"from {PACKAGE} import infrastructure  # noqa: F401\n"),
+    "infrastructure imports presentation": ("infrastructure", f"from {PACKAGE} import presentation  # noqa: F401\n"),
     "domain imports a framework": ("domain", "import fastapi  # noqa: F401\n"),
+    "application imports a framework": ("application", "import fastapi  # noqa: F401\n"),
 }
 
 
