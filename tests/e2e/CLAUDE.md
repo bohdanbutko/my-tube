@@ -10,6 +10,6 @@ mise run e2e        # here, or at the root; installs the dependencies and Chromi
 
 They live in `.claude/rules/` and load by themselves when you open the files they describe:
 
-| Rule | About |
-| --- | --- |
+| Rule                 | About                                                    |
+| -------------------- | -------------------------------------------------------- |
 | `rules/scenarios.md` | the dev server, the data of a test, the scenarios so far |
