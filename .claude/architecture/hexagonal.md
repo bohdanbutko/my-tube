@@ -23,7 +23,7 @@ backend/<service>/
 - **The core declares the ports.** Interfaces for outbound dependencies (repositories, event publishing, storage, job queue) live in `application`; implementations live in `adapters/outbound`.
 - **Inbound adapters are equal:** an HTTP endpoint and a broker consumer call the same use cases.
 - **In tests**, outbound adapters are replaced with in-memory port implementations.
-- **Domain depth varies.** `video_catalog` uses full tactical DDD and event sourcing. Thin services (`auth`, `user`) have the same structure but a thin domain layer, without ceremony.
+- **Domain depth varies.** `video_catalog` uses full tactical DDD and event sourcing, and its structure is the classic DDD layering of decision 0038 (`domain`, `application`, `infrastructure`, `presentation`, with the read side apart from the write side), not the `adapters/` structure described here. Thin services (`auth`, `user`) have the same structure but a thin domain layer, without ceremony.
 
 ## Example
 

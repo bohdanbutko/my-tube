@@ -21,6 +21,10 @@ Names in code, events, and documentation must match this glossary. A new term is
 | Segment                 | A short chunk of video in HLS                                                                                                           |
 | Ready                   | The video is processed and available for watching                                                                                       |
 | Failed                  | Video processing failed after all retries                                                                                               |
+| Command                 | In `video_catalog`: an intention to change state (`MarkVideoReady`); its handler works through the aggregate                            |
+| Query                   | In `video_catalog`: a question that changes nothing (`GetFeed`); its handler reads a read model, not the aggregate                      |
+| Read model              | The data a query returns, shaped for a screen (the feed, the video page); read through an interface of the application layer            |
+| Projection              | In `video_catalog` (P3): a table updated from the events of the event store, from which the read models are read; it can be rebuilt     |
 | Feed                    | The list of ready videos                                                                                                                |
 | Profile                 | A user's public data in the `user` context                                                                                              |
 | Account                 | A user's credentials in the `auth` context                                                                                              |

@@ -4,7 +4,7 @@ Catalog service: the event-sourced `Video` aggregate, the feed, the video page, 
 
 ## Status
 
-Skeleton only: `/health`, `/ready`, `Settings`, CORS. No domain, no database, no events yet. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
+Skeleton only (its structure will be the layers of decision 0038: `domain`, `application`, `infrastructure`, `presentation`; the first story that adds code reorganizes `adapters/`): `/health`, `/ready`, `Settings`, CORS. No domain, no database, no events yet. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
 
 ## Run and test
 
