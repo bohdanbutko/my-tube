@@ -12,3 +12,5 @@ def _clean_video_catalog_env(monkeypatch):
     for name in list(os.environ):
         if name.startswith(Settings.model_config["env_prefix"]):
             monkeypatch.delenv(name)
+    # the setting without a default; nothing connects before it is used
+    monkeypatch.setenv("VIDEO_CATALOG_DATABASE_URL", "postgresql+psycopg://catalog:catalog@localhost/catalog")

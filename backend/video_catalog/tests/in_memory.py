@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Self
 from uuid import UUID
 
+from video_catalog.application.queries.get_feed import FeedCursor, FeedItem
 from video_catalog.domain.video import Video
 
 
@@ -42,3 +43,18 @@ class InMemoryUnitOfWork:
 
     async def commit(self) -> None:
         self._database.videos.update(self.videos.staged)
+
+
+class InMemoryFeed:
+    """The ready videos a feed shows; it keeps them in the order a real feed has (newest first, then by id)."""
+
+    def __init__(self, items: list[FeedItem] | None = None) -> None:
+        self.items = items or []
+        self.asked: list[tuple[FeedCursor | None, int]] = []
+
+    async def after(self, cursor: FeedCursor | None, limit: int) -> list[FeedItem]:
+        self.asked.append((cursor, limit))
+        ordered = sorted(self.items, key=lambda item: (item.ready_at, item.video_id), reverse=True)
+        if cursor is not None:
+            ordered = [item for item in ordered if (item.ready_at, item.video_id) < (cursor.ready_at, cursor.video_id)]
+        return ordered[:limit]
