@@ -28,3 +28,7 @@ run = [
   "uv run ruff check --fix --no-cache",
   "uv run ruff format --no-cache",
 ]
+
+[tasks.migrate]
+description = "Apply the database migrations (the database of VIDEO_CATALOG_DATABASE_URL must be running)"
+run = "uv run alembic upgrade head"

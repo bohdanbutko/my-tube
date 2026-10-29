@@ -41,6 +41,7 @@ env:
   AUTH_DB_PASSWORD: ci-auth-db-password
   VIDEO_UPLOADING_DB_PASSWORD: ci-video-uploading-db-password
   VIDEO_PROCESSING_DB_PASSWORD: ci-video-processing-db-password
+  VIDEO_CATALOG_DB_PASSWORD: ci-video-catalog-db-password
   RABBITMQ_USER: ci-rabbitmq-user
   RABBITMQ_PASSWORD: ci-rabbitmq-password
 

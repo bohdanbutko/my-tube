@@ -31,6 +31,65 @@ services:
     # uvicorn waits up to 20s for in-flight requests (Dockerfile); the grace period must be longer
     stop_grace_period: 30s
 
+  # Applies the migrations of the service to its database and exits (0029). It is the image of the service.
+  video-catalog-migrate:
+    logging: *logging
+    build:
+      context: .
+      secrets:
+        - github_token
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      VIDEO_CATALOG_DATABASE_URL: postgresql+psycopg://catalog:${VIDEO_CATALOG_DB_PASSWORD:?set VIDEO_CATALOG_DB_PASSWORD in .env}@video-catalog-db:5432/catalog
+    depends_on:
+      video-catalog-db:
+        condition: service_healthy
+    restart: "no"
+
+  # Reads video-uploads and video-processing and builds the videos of the catalog (E6-S1). The image of the service,
+  # another command. Kafka and Schema Registry come from the root Compose file; until they are up it logs the failure and
+  # tries again.
+  video-catalog-consumer:
+    logging: *logging
+    build:
+      context: .
+      secrets:
+        - github_token
+    command: ["python", "-m", "video_catalog.consumer"]
+    environment:
+      OTEL_SERVICE_NAME: video-catalog-consumer
+      VIDEO_CATALOG_DATABASE_URL: postgresql+psycopg://catalog:${VIDEO_CATALOG_DB_PASSWORD:?set VIDEO_CATALOG_DB_PASSWORD in .env}@video-catalog-db:5432/catalog
+      VIDEO_CATALOG_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      VIDEO_CATALOG_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+    depends_on:
+      video-catalog-migrate:
+        condition: service_completed_successfully
+    # a signal stops the consumer after the event it is handling
+    stop_grace_period: 30s
+
+  video-catalog-db:
+    logging: *logging
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: catalog
+      POSTGRES_DB: catalog
+      POSTGRES_PASSWORD: ${VIDEO_CATALOG_DB_PASSWORD:?set VIDEO_CATALOG_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5435:5432"
+    # PostgreSQL 18 keeps its data in a versioned folder under /var/lib/postgresql
+    volumes:
+      - video_catalog_db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "catalog", "-d", "catalog"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+      start_interval: 2s
+
+volumes:
+  video_catalog_db_data:
+
 # The build fetches the common library from the private repository (see the Dockerfile).
 # Locally: export GITHUB_TOKEN=$(gh auth token), or use `mise run stack:up`, which does it.
 secrets:

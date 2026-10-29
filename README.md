@@ -101,7 +101,7 @@ Everything listens on `127.0.0.1` only.
 | Kafka, Schema Registry, Kafka REST proxy                                                                     | `localhost:9092`, `8081`, `8082`                   |
 | RabbitMQ (AMQP, management console; login `RABBITMQ_USER` and `RABBITMQ_PASSWORD`)                           | `localhost:5672`, `15672`                          |
 | Object storage (S3 API, web console)                                                                         | `localhost:9000`, `9001`                           |
-| Postgres of `auth`, of `video-uploading`, of `video-processing`                                              | `localhost:5432`, `5433`, `5434`                   |
+| Postgres of `auth`, of `video-uploading`, of `video-processing`, of `video-catalog`                          | `localhost:5432`, `5433`, `5434`, `5435`           |
 | Web client (dev server)                                                                                      | `localhost:5173`                                   |
 
 To run a service on the host instead of in a container, see the `CLAUDE.md` of the service (for example [`backend/auth/CLAUDE.md`](backend/auth/CLAUDE.md)).

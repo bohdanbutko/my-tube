@@ -4,7 +4,7 @@ Catalog service: the event-sourced `Video` aggregate, the feed, the video page, 
 
 ## Status
 
-E6-S1 is half done. The layers of decision 0038 are in place (`domain`, `application`, `infrastructure`, `presentation`), with the `Video` aggregate and three commands (`RegisterUploadedVideo`, `MarkVideoReady`, `MarkVideoFailed`) tested with in-memory fakes. There is no database and no consumer yet (the second half of E6-S1), so the service still only answers `/health`, with `Settings` and CORS. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
+E6-S1 is done: the layers of decision 0038 (`domain`, `application`, `infrastructure`, `presentation`), the `Video` aggregate and three commands (`RegisterUploadedVideo`, `MarkVideoReady`, `MarkVideoFailed`), the `videos` table in the database of the service (Postgres, Alembic), and the container `video-catalog-consumer` (`python -m video_catalog.consumer`, the same image), which turns the events of the other services into those commands. There are no queries yet: the feed (E6-S2) and the video page (E6-S3) are next, so the service answers only `/health` over HTTP. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
 
 Publishes nothing. Consumes `video-uploads` (`VideoUploaded`) and `video-processing` (`VideoReady`, `VideoFailed`).
 
@@ -15,7 +15,8 @@ From `backend/video_catalog` (mise activates the `.venv`):
 ```sh
 uv sync
 uv run uvicorn --factory video_catalog.bootstrap:create_app --reload
-mise run test      # pytest
+mise run test      # pytest (the integration tests start Postgres and Kafka in containers, so Docker must run)
+mise run migrate   # apply the Alembic migrations to the database of VIDEO_CATALOG_DATABASE_URL
 mise run check     # static checks CI runs: ruff check, ruff format --check, ty check, lint-imports (changes nothing)
 mise run format    # ruff check --fix and ruff format (changes files)
 ```

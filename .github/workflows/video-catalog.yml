@@ -20,3 +20,5 @@ jobs:
     with:
       folder: backend/video_catalog
       service: video-catalog
+      image_env: |
+        VIDEO_CATALOG_DB_PASSWORD=ci-video-catalog-db-password
