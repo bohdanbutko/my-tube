@@ -1,0 +1,14 @@
+---
+paths:
+  - "src/config.ts"
+  - ".env.example"
+---
+
+# Configuration
+
+Variables of the build, read once in `src/config.ts` (a missing one stops the start with a clear message). `.env` is git-ignored, `.env.example` lists every variable.
+
+| Variable                   | Meaning                                  |
+| -------------------------- | ---------------------------------------- |
+| `VITE_AUTH_URL`            | Address of the `auth` service            |
+| `VITE_VIDEO_UPLOADING_URL` | Address of the `video_uploading` service |
