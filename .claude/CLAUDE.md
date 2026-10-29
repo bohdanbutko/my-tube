@@ -40,7 +40,9 @@ Read a file when the question touches its topic. Do not load everything up front
 | `architecture/glossary.md`        | Names of entities, classes, and events                                                    |
 | `flows/*.md`                      | A specific user scenario                                                                  |
 
-Rules for specific parts of the code live in `rules/` and load automatically when matching files are read. Service-specific details live in the `CLAUDE.md` inside each service folder.
+Rules for specific parts of the code live in `rules/` and load automatically when matching files are read.
+
+Every project and sub-project (each service, the client, `libs/common`, `tests/e2e`) has the same shape: a short `CLAUDE.md` (what it is, its status, how to run and test it, a table of its rules, local specifics) and its details in its own `.claude/rules/*.md`. The `paths` of such a rule are relative to the folder of that project, and the rule loads when a file it describes is opened.
 
 ## General rules
 
