@@ -4,7 +4,16 @@ Catalog service: the event-sourced `Video` aggregate, the feed, the video page, 
 
 ## Status
 
-Skeleton only (its structure will be the layers of decision 0038: `domain`, `application`, `infrastructure`, `presentation`; the first story that adds code reorganizes `adapters/`): `/health`, `/ready`, `Settings`, CORS. No domain, no database, no events yet. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
+E6-S1 is half done. The layers of decision 0038 are in place (`domain`, `application`, `infrastructure`, `presentation`), with the `Video` aggregate and three commands (`RegisterUploadedVideo`, `MarkVideoReady`, `MarkVideoFailed`) tested with in-memory fakes. There is no database and no consumer yet (the second half of E6-S1), so the service still only answers `/health`, with `Settings` and CORS. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
+
+## How the catalog takes events
+
+`VideoUploaded` comes from `video-uploads`, `VideoReady` and `VideoFailed` from `video-processing`: two topics, read independently, so the events of one video may come in any order (and a replay of the topics mixes them).
+
+- The first event that mentions a video creates it; each event fills only its own part (`register_upload` the author, the title, and the description; `mark_ready` the player data; `mark_failed` the reason). The result is the same in any order, and an event that comes twice does what it does once.
+- The status goes forward: `uploaded` → `ready` or `failed`, and `failed` → `ready` (processed again). A ready video never goes back to `uploaded`, and `mark_failed` on a ready video raises `InvalidTransition`; the command handler logs it and acknowledges the event, so the video stays playable.
+- `ready_at` is the time of the `VideoReady` event, not the time it was read, and the first one stays: it orders the feed, and a replay must not move a video.
+- A video is shown in the feed only when it is ready **and** its upload event has been read (it has an author and a title); until then it is hidden.
 
 ## Run and test
 
@@ -36,8 +45,8 @@ Publishes nothing. Consumes `video-uploads` (`VideoUploaded`) and `video-process
 
 ## Local specifics
 
-- `bootstrap.py` is the composition root: it creates `Settings` and wires adapters. `domain` and `application` never read the environment.
-- HTTP routers live in `adapters/inbound/http/`; tests of adapters, settings, and CORS are in `tests/integration/` and pass an explicit `Settings`.
-- `tests/architecture/` checks that the dependency rule really fails: it copies the project, adds a module that breaks the rule, and expects `lint-imports` to fail.
+- `bootstrap.py` is the composition root: it creates `Settings` and wires the layers. `domain` and `application` never read the environment.
+- HTTP routers live in `presentation/http/`; tests of adapters, settings, and CORS are in `tests/integration/` and pass an explicit `Settings`.
+- `tests/architecture/` checks that the dependency rules of the layers really fail: it copies the project, adds a module that breaks the rule, and expects `lint-imports` to fail.
 - The service uses the common library `mytube-common`, pinned to a tag in `pyproject.toml` (`[tool.uv.sources]`). To move to a new version change the tag, then run `uv lock --upgrade-package mytube-common`.
 - The Python version is pinned in three places: `mise.toml`, `Dockerfile`, and `requires-python` in `pyproject.toml`. Change them together.

@@ -25,6 +25,7 @@ Names in code, events, and documentation must match this glossary. A new term is
 | Query                   | In `video_catalog`: a question that changes nothing (`GetFeed`); its handler reads a read model, not the aggregate                      |
 | Read model              | The data a query returns, shaped for a screen (the feed, the video page); read through an interface of the application layer            |
 | Projection              | In `video_catalog` (P3): a table updated from the events of the event store, from which the read models are read; it can be rebuilt     |
+| Player data             | What the player needs to play a ready video: the bucket, the manifest, the preview, the duration, the renditions                        |
 | Feed                    | The list of ready videos                                                                                                                |
 | Profile                 | A user's public data in the `user` context                                                                                              |
 | Account                 | A user's credentials in the `auth` context                                                                                              |

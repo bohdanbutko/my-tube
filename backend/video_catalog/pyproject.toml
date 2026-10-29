@@ -26,6 +26,7 @@ dev = [
     "httpx2>=2.13.1",
     "import-linter>=2.15",
     "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
     "ruff>=0.16.10",
     "ty>=0.0.84",
 ]
@@ -48,15 +49,16 @@ select = ["E", "F", "I", "B", "UP", "C901", "PLR0912", "PLR0915", "PLR2004"]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 markers = ["integration: tests against real infrastructure"]
+asyncio_mode = "auto"
 
 [tool.importlinter]
 root_package = "video_catalog"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Hexagonal dependency rule"
+name = "Layers (0038): presentation and infrastructure are independent, both depend on application, which depends on domain"
 type = "layers"
-layers = ["video_catalog.adapters", "video_catalog.application", "video_catalog.domain"]
+layers = ["video_catalog.presentation | video_catalog.infrastructure", "video_catalog.application", "video_catalog.domain"]
 
 [[tool.importlinter.contracts]]
 name = "Core does not use frameworks"

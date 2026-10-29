@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from video_catalog.adapters.inbound.http.health import router as health_router
+from video_catalog.presentation.http.health import router as health_router
 from video_catalog.settings import Settings
 
 
