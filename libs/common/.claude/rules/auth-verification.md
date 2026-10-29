@@ -1,0 +1,13 @@
+---
+paths:
+  - "src/mytube_common/auth/**"
+---
+
+# Verifying access tokens
+
+`mytube_common.auth` has no web framework in it. A service builds one `JwtVerifier(JwksClient(url, http_client), issuer)` at start (the URL is `<auth>/.well-known/jwks.json`, the issuer is the `AUTH_JWT_ISSUER` of `auth`) and calls `await verifier.verify(bearer_token(authorization_header))`, which returns a `Principal(account_id)`. Turning the errors into HTTP is the job of the service's inbound adapter (a FastAPI dependency in `adapters/inbound/http`):
+
+- `InvalidToken` (a missing, expired, forged, or foreign token) is a **401** with `WWW-Authenticate: Bearer`;
+- `JwksUnavailable` (auth cannot be reached and no key is known yet) is a **503**: it is not the fault of the token.
+
+Rules the code keeps, each with a test that fails without it: the algorithm is fixed to ES256 and never read from the token; `exp`, `iss`, and `sub` are required; the keys are cached (TTL 300 s, like the `Cache-Control` of the endpoint) and fetched again for an unknown `kid` at most every 30 s, so made-up key ids cannot make a service hammer `auth`; requests that arrive together share one fetch; when `auth` is down the known keys stay in use. The audience claim comes with E14-S1.
