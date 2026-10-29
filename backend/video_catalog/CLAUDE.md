@@ -4,7 +4,7 @@ Catalog service: the event-sourced `Video` aggregate, the feed, the video page, 
 
 ## Status
 
-E6-S1 is done: the layers of decision 0038 (`domain`, `application`, `infrastructure`, `presentation`), the `Video` aggregate and three commands (`RegisterUploadedVideo`, `MarkVideoReady`, `MarkVideoFailed`), the `videos` table in the database of the service (Postgres, Alembic), and the container `video-catalog-consumer` (`python -m video_catalog.consumer`, the same image), which turns the events of the other services into those commands. The feed (E6-S2) is done: `GET /videos`, a query on the read side. The video page (E6-S3) is next. `/health` and `/ready` (503 while the database is down) are the other endpoints. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
+E6-S1 is done: the layers of decision 0038 (`domain`, `application`, `infrastructure`, `presentation`), the `Video` aggregate and three commands (`RegisterUploadedVideo`, `MarkVideoReady`, `MarkVideoFailed`), the `videos` table in the database of the service (Postgres, Alembic), and the container `video-catalog-consumer` (`python -m video_catalog.consumer`, the same image), which turns the events of the other services into those commands. The feed (E6-S2, `GET /videos`) and the page of a video (E6-S3, `GET /videos/{video_id}`) are done: queries on the read side. "My videos" (E6-S4) and the editing of the title and the description (E6-S5) are later. `/health` and `/ready` (503 while the database is down) are the other endpoints. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
 
 Publishes nothing. Consumes `video-uploads` (`VideoUploaded`) and `video-processing` (`VideoReady`, `VideoFailed`).
 
@@ -29,11 +29,11 @@ Docker: the build fetches the common library from the private repository, so it 
 
 They live in `.claude/rules/` and load by themselves when you open the files they describe:
 
-| Rule                      | About                                                                |
-| ------------------------- | -------------------------------------------------------------------- |
-| `rules/event-handling.md` | the order of the events, the status, `ready_at`, what the feed shows |
-| `rules/feed.md`           | the feed: the query, the cursor, what is shown, the index            |
-| `rules/configuration.md`  | the variables of the service                                         |
+| Rule                      | About                                                                    |
+| ------------------------- | ------------------------------------------------------------------------ |
+| `rules/event-handling.md` | the order of the events, the status, `ready_at`, what the feed shows     |
+| `rules/feed.md`           | the feed and the page of a video: the queries, the cursor, what is shown |
+| `rules/configuration.md`  | the variables of the service                                             |
 
 ## Local specifics
 

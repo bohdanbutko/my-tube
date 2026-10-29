@@ -5,6 +5,7 @@ from typing import Self
 from uuid import UUID
 
 from video_catalog.application.queries.get_feed import FeedCursor, FeedItem
+from video_catalog.application.queries.get_video_page import VideoPage
 from video_catalog.domain.video import Video
 
 
@@ -58,3 +59,11 @@ class InMemoryFeed:
         if cursor is not None:
             ordered = [item for item in ordered if (item.ready_at, item.video_id) < (cursor.ready_at, cursor.video_id)]
         return ordered[:limit]
+
+
+class InMemoryVideoPages:
+    def __init__(self, pages: list[VideoPage] | None = None) -> None:
+        self._pages = {page.video_id: page for page in pages or []}
+
+    async def find(self, video_id: UUID) -> VideoPage | None:
+        return self._pages.get(video_id)
