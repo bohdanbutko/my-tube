@@ -4,18 +4,7 @@ Identity service: sign-up, login, refresh/logout, JWT issuing, JWKS, and later e
 
 ## Status
 
-Done: sign-up, login, token refresh, logout, and the JWKS (epic E3-S1…S5). Not yet: the email and password change and the password reset (E3-S6…S8).
-
-| Endpoint                     | What it does                                                                                                                                          |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /accounts`             | Sign-up. 201 with the id, 409 for a taken email, 422 for invalid input (the password is never echoed)                                                 |
-| `POST /login`                | Checks the password. Access token (ES256 JWT) in the body, refresh token in an httpOnly `SameSite=Strict` cookie (0034). One 401 for every wrong pair |
-| `POST /refresh`              | The refresh cookie gives a new access token; 401 and the cookie dropped if the token is unknown, expired, or revoked                                  |
-| `POST /logout`               | Revokes the refresh token and drops the cookie; 204 whether or not there was a token                                                                  |
-| `GET /.well-known/jwks.json` | The public key (a JWKS with the `kid` of the tokens), cacheable for 5 minutes, for the services that verify tokens                                    |
-| `GET /health`, `GET /ready`  | Liveness; readiness (answers 503 while the database is down)                                                                                          |
-
-A sign-up writes `UserRegistered` to the outbox in the same transaction. The container `auth-outbox-publisher` (`python -m auth.outbox_publisher`) publishes it to `identity-events` with the Avro schema in `schemas/identity-events/`. Decisions: 0020, 0029, 0030, 0032, 0034.
+Done: sign-up, login, token refresh, logout, and the JWKS (epic E3-S1…S5). Not yet: the email and password change and the password reset (E3-S6…S8). Decisions: 0020, 0029, 0030, 0032, 0034.
 
 ## Run and test
 
@@ -36,27 +25,15 @@ The same tasks run from the repository root for one project or for all of them: 
 
 Docker: the build fetches the common library from the private repository, so it needs a token as a build secret: `export GITHUB_TOKEN=$(gh auth token)`, then `docker build --secret id=github_token,env=GITHUB_TOKEN -t auth:dev .` and `docker run --rm -p 127.0.0.1:8000:8000 --env-file .env auth:dev`.
 
-## Configuration
+## Details
 
-Environment variables with the `AUTH_` prefix, read once into `Settings` (`src/auth/settings.py`). Locally mise loads `.env` (git-ignored); `.env.example` lists every variable. Put a JSON value in single quotes (`AUTH_CORS_ORIGINS='["http://localhost:5173"]'`): mise removes the double quotes inside an unquoted value, and the JSON breaks.
+They live in `.claude/rules/` and load by themselves when you open the files they describe:
 
-| Variable                      | Meaning                                                                      | Default       |
-| ----------------------------- | ---------------------------------------------------------------------------- | ------------- |
-| `AUTH_CORS_ORIGINS`           | Allowed browser origins, JSON list                                           | `[]`          |
-| `AUTH_DATABASE_URL`           | SQLAlchemy URL of the service's Postgres, driver psycopg                     | required      |
-| `AUTH_JWT_PRIVATE_KEY_FILE`   | PEM file with the ES256 (P-256) signing key; in Compose a file secret        | required      |
-| `AUTH_JWT_ISSUER`             | `iss` of the access tokens                                                   | `mytube-auth` |
-| `AUTH_ACCESS_TOKEN_LIFETIME`  | Access token lifetime (seconds or ISO 8601)                                  | 15 minutes    |
-| `AUTH_REFRESH_TOKEN_LIFETIME` | Refresh token and cookie lifetime                                            | 30 days       |
-| `AUTH_COOKIE_SECURE`          | `Secure` flag of the refresh cookie; `false` only for plain-HTTP development | `true`        |
-
-OpenTelemetry is configured by the standard variables, read by the SDK and not by `Settings`: `OTEL_SERVICE_NAME` (`auth`) and `OTEL_EXPORTER_OTLP_ENDPOINT` (the collector: `http://localhost:4318` when run on the host, `http://otel-collector:4318` in Compose, set in `compose.yml`). The tests set `OTEL_SDK_DISABLED=true`.
-
-The outbox publisher has its own settings, read in `PublisherSettings`: `AUTH_DATABASE_URL`, `AUTH_KAFKA_BOOTSTRAP_SERVERS`, `AUTH_SCHEMA_REGISTRY_URL`, and `AUTH_SCHEMAS_DIR` (default `schemas`). The schemas of the events are registered by `mise run schemas-register` from the repository root (done by `stack:up`).
-
-## Topics
-
-Publishes through the outbox: `identity-events` (`UserRegistered` now, `UserEmailChanged` planned), `password-resets` (`PasswordResetRequested`). Consumes nothing.
+| Rule                     | About                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------- |
+| `rules/api.md`           | the endpoints: sign-up, login, refresh, logout, JWKS, health                 |
+| `rules/events.md`        | `UserRegistered`, the outbox publisher, the topics                           |
+| `rules/configuration.md` | the variables, the signing key, OpenTelemetry, the settings of the publisher |
 
 ## Local specifics
 
