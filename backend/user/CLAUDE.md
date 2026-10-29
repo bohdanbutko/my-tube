@@ -6,6 +6,8 @@ Profile service: profiles, avatars, and later subscriptions (epics E6 and E8 of 
 
 Skeleton only: `/health`, `/ready`, `Settings`, CORS. No domain, no database, no events yet. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
 
+Publishes nothing. Consumes `identity-events` (`UserRegistered` creates the profile).
+
 ## Run and test
 
 From `backend/user` (mise activates the `.venv`):
@@ -22,17 +24,13 @@ The same tasks run from the repository root for one project or for all of them: 
 
 Docker: the build fetches the common library from the private repository, so it needs a token as a build secret: `export GITHUB_TOKEN=$(gh auth token)`, then `docker build --secret id=github_token,env=GITHUB_TOKEN -t user:dev .` and `docker run --rm -p 127.0.0.1:8001:8000 --env-file .env user:dev`. In Compose the service listens on host port 8001.
 
-## Configuration
+## Details
 
-Environment variables with the `USER_` prefix, read once into `Settings` (`src/user/settings.py`). Locally mise loads `.env` (git-ignored); `.env.example` lists every variable. Put a JSON value in single quotes (`USER_CORS_ORIGINS='["http://localhost:5173"]'`): mise removes the double quotes inside an unquoted value, and the JSON breaks.
+They live in `.claude/rules/` and load by themselves when you open the files they describe:
 
-| Variable            | Meaning                            | Default |
-| ------------------- | ---------------------------------- | ------- |
-| `USER_CORS_ORIGINS` | Allowed browser origins, JSON list | `[]`    |
-
-## Topics
-
-Publishes nothing. Consumes `identity-events` (`UserRegistered` creates the profile).
+| Rule                     | About                        |
+| ------------------------ | ---------------------------- |
+| `rules/configuration.md` | the variables of the service |
 
 ## Local specifics
 
