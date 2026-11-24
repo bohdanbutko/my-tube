@@ -16,6 +16,7 @@ From `backend/video_catalog` (mise activates the `.venv`):
 uv sync
 uv run uvicorn --factory video_catalog.bootstrap:create_app --reload
 mise run test      # pytest (the integration tests start Postgres and Kafka in containers, so Docker must run)
+mise run openapi   # write openapi.json (the web client is generated from it; a test fails when it is stale)
 mise run migrate   # apply the Alembic migrations to the database of VIDEO_CATALOG_DATABASE_URL
 mise run check     # static checks CI runs: ruff check, ruff format --check, ty check, lint-imports (changes nothing)
 mise run format    # ruff check --fix and ruff format (changes files)

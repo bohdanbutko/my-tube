@@ -12,3 +12,5 @@ Variables of the build, read once in `src/config.ts` (a missing one stops the st
 | -------------------------- | ---------------------------------------- |
 | `VITE_AUTH_URL`            | Address of the `auth` service            |
 | `VITE_VIDEO_UPLOADING_URL` | Address of the `video_uploading` service |
+| `VITE_VIDEO_CATALOG_URL`   | Address of the `video_catalog` service   |
+| `VITE_VIDEO_STREAMING_URL` | Address of the `video_streaming` service |

@@ -14,6 +14,18 @@ pub const PROCESSED: &str = "processed-videos";
 pub const RAW: &str = "raw-videos";
 
 static ENDPOINT: OnceLock<String> = OnceLock::new();
+static CONTAINER: OnceLock<String> = OnceLock::new();
+
+/// `testcontainers` removes a container when its value is dropped, and this one lives until the test process ends: a
+/// static is never dropped, so the container would stay behind after every run. This runs when the process exits.
+#[dtor::dtor(unsafe)] // it runs when the process exits: the allocator and the standard library are still there
+fn remove_the_container() {
+    if let Some(id) = CONTAINER.get() {
+        let _ = std::process::Command::new("docker")
+            .args(["rm", "-f", id])
+            .output();
+    }
+}
 
 /// The address of the storage. The container lives in a thread of its own with its own runtime: every test has a
 /// runtime of its own, and one that ends would take the container with it.
@@ -34,6 +46,7 @@ pub fn endpoint() -> &'static str {
                     .start()
                     .await
                     .expect("the storage container starts");
+                CONTAINER.set(container.id().to_string()).unwrap();
                 let host = container.get_host().await.unwrap();
                 let port = container.get_host_port_ipv4(9000).await.unwrap();
                 let endpoint = format!("http://{host}:{port}");

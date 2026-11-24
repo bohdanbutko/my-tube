@@ -6,6 +6,7 @@ import { config } from "@/config";
 import { useSession } from "@/features/auth/session-store";
 
 import { renderApp } from "../../helpers/render";
+import { fakeCatalog } from "../../mocks/catalog";
 import { server } from "../../mocks/server";
 
 const login = `${config.authUrl}/login`;
@@ -38,8 +39,11 @@ describe("the sign-in page", () => {
     expect(asked).toBe(0); // an answer about the email alone would tell which accounts exist
   });
 
-  it("signs in and lands on the home page", async () => {
-    server.use(http.post(login, () => HttpResponse.json(token)));
+  it("signs in and lands on the feed", async () => {
+    server.use(
+      http.post(login, () => HttpResponse.json(token)),
+      ...fakeCatalog([]).handlers,
+    );
     const { user, router } = renderApp("/login");
 
     await user.type(screen.getByLabelText("Email"), "ada@example.com");
@@ -48,7 +52,7 @@ describe("the sign-in page", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     expect(useSession.getState().status).toBe("signed-in");
-    expect(await screen.findByText("You're signed in.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Latest videos" })).toBeInTheDocument();
   });
 
   it("says once that the email or the password is wrong, keeps the email, and clears the password", async () => {

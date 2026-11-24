@@ -1,0 +1,33 @@
+import { expect, test } from "@playwright/test";
+
+// A real video goes the whole way: the browser sends it to the storage, the worker makes the renditions and the
+// preview, the catalog learns of it from the events, and the feed shows it with a preview fetched with the token.
+test("a video that is uploaded shows up in the feed with its preview, and has a page", async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const title = `Test pattern ${Date.now()}`;
+  await page.goto("/signup");
+  await page.getByLabel("Email").fill(`e2e-feed-${Date.now()}@example.com`);
+  await page.getByLabel("Password").fill("correct horse battery");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("heading", { name: "Latest videos" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Upload", exact: true }).click();
+  await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Video file").setInputFiles("fixtures/short.mp4");
+  await page.getByRole("button", { name: "Upload" }).click();
+  await expect(page.getByText("Your video is uploaded.")).toBeVisible({ timeout: 30_000 });
+
+  // The processing takes a few seconds and the events a few more: the feed is asked again until the video is there.
+  const card = page.getByRole("link", { name: new RegExp(title) });
+  await expect(async () => {
+    await page.goto("/");
+    await expect(card).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 100_000, intervals: [3_000] });
+  await expect(card.getByRole("img", { name: `Preview of ${title}` })).toBeVisible();
+
+  await card.click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByRole("img", { name: `Preview of ${title}` })).toBeVisible();
+});

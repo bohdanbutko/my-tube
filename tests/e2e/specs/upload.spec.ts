@@ -6,9 +6,9 @@ test("a signed-in user uploads a video in parts straight to the storage", async 
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("correct horse battery");
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByText("You're signed in.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Latest videos" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Upload a video" }).click();
+  await page.getByRole("link", { name: "Upload", exact: true }).click();
   await page.getByLabel("Title").fill("Cats on a roof");
   // 20 MB: two parts of the 16 MiB the service chooses, both sent by the browser to the storage with its own CORS rule
   await page.getByLabel("Video file").setInputFiles({
