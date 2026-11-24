@@ -1,3 +1,4 @@
+use crate::storage::ObjectStore;
 use crate::token::{Principal, TokenError, TokenVerifier, bearer_token};
 use axum::Json;
 use axum::extract::FromRequestParts;
@@ -10,6 +11,8 @@ use std::sync::Arc;
 #[derive(Clone)]
 pub struct AppState {
     pub verifier: Arc<TokenVerifier>,
+    pub store: Arc<ObjectStore>,
+    pub buckets: Arc<Vec<String>>,
 }
 
 /// A handler that takes a `Principal` as an argument is only reached by a request with a valid token.

@@ -4,7 +4,7 @@ Streaming service (Rust, epic E7): checks the access token and serves the files 
 
 ## Status
 
-E7-S1 (the skeleton) and E7-S2 (the verification of the token against the keys of `auth`) are done. The serving of the files (E7-S3) is next (0039). Until then `GET /files/{path}` answers 401 or 503 for a bad request and a **501** after the token is accepted, and `/ready` does not look at the storage.
+E7 is done: the skeleton (S1), the verification of the token against the keys of `auth` (S2), and the serving of the files from the storage (S3): `GET /files/{bucket}/{key}`, with `Range` and `ETag`, for a valid token only (0039). `/ready` is 503 while the storage is down. Traces and logs through OpenTelemetry (E7-S4) are later.
 
 ## Run and test
 
@@ -25,14 +25,15 @@ Docker: `docker compose -f compose.yml up -d --build --wait` here, or the whole 
 
 They live in `.claude/rules/` and load by themselves when you open the files they describe:
 
-| Rule                      | About                                                         |
-| ------------------------- | ------------------------------------------------------------- |
-| `rules/authentication.md` | the keys of auth, the rules of the token, the 401 and the 503 |
-| `rules/configuration.md`  | the variables, the ports, the settings                        |
+| Rule                      | About                                                                       |
+| ------------------------- | --------------------------------------------------------------------------- |
+| `rules/authentication.md` | the keys of auth, the rules of the token, the 401 and the 503               |
+| `rules/files.md`          | the route of the files, the paths that are served, the headers, the storage |
+| `rules/configuration.md`  | the variables, the ports, the settings                                      |
 
 ## Local specifics
 
-- The crate is a library (`src/lib.rs`: `app`, `authentication`, `jwks`, `settings`, `token`) and a program (`src/main.rs`: logging, the settings, the server, the stop). The router is built by `app::router(&Settings, verifier)`, so the tests call it without a network (a stand-in of `auth` runs on a free port of the machine).
+- The crate is a library (`src/lib.rs`: `app`, `authentication`, `files`, `jwks`, `object_path`, `settings`, `storage`, `token`) and a program (`src/main.rs`: logging, the settings, the server, the stop). The router is built by `app::router(&Settings, verifier)`, so the tests call it without a network (a stand-in of `auth` runs on a free port of the machine); the tests of the files start a real RustFS in a container, so Docker must run.
 - Unit tests that need private items stay inline in the modules (`#[cfg(test)]`); the tests of the HTTP behaviour are in `tests/`.
 - The versions of Rust are the same in `mise.toml`, `rust-toolchain.toml`, and the `FROM rust:` of the `Dockerfile` (CI checks it). `Cargo.lock` is committed.
 - `libs/common` is Python and is not available here: whatever the service needs of it (the verification of the token) is written again.

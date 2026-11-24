@@ -7,6 +7,7 @@ use tracing_subscriber::EnvFilter;
 use video_streaming::app::router;
 use video_streaming::jwks::JwksClient;
 use video_streaming::settings::Settings;
+use video_streaming::storage::ObjectStore;
 use video_streaming::token::TokenVerifier;
 
 const JWKS_TIMEOUT: Duration = Duration::from_secs(3); // a request must not wait long for the keys of auth
@@ -45,7 +46,12 @@ async fn main() -> ExitCode {
         .expect("the HTTP client of the keys");
     let jwks = Arc::new(JwksClient::new(settings.jwks_url.clone(), http));
     let verifier = Arc::new(TokenVerifier::new(jwks, settings.jwt_issuer.clone()));
-    match axum::serve(listener, router(&settings, verifier))
+    let store = Arc::new(ObjectStore::new(
+        &settings.storage_endpoint,
+        &settings.storage_access_key,
+        settings.storage_secret_key.expose(),
+    ));
+    match axum::serve(listener, router(&settings, verifier, store))
         .with_graceful_shutdown(shutdown_signal())
         .await
     {

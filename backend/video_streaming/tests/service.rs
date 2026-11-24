@@ -9,6 +9,7 @@ use tower::ServiceExt;
 use video_streaming::app::router;
 use video_streaming::jwks::JwksClient;
 use video_streaming::settings::Settings;
+use video_streaming::storage::ObjectStore;
 use video_streaming::token::TokenVerifier;
 
 fn settings(origins: &[&str]) -> Settings {
@@ -17,6 +18,10 @@ fn settings(origins: &[&str]) -> Settings {
         cors_origins: origins.iter().map(|o| o.to_string()).collect(),
         jwks_url: "http://127.0.0.1:1/jwks.json".into(),
         jwt_issuer: ISSUER.into(),
+        storage_endpoint: "http://127.0.0.1:1".into(),
+        storage_access_key: "access".into(),
+        storage_secret_key: "secret".into(),
+        buckets: vec!["processed-videos".into()],
     }
 }
 
@@ -26,7 +31,12 @@ fn verifier(jwks_url: &str) -> Arc<TokenVerifier> {
 }
 
 fn app(settings: &Settings) -> axum::Router {
-    router(settings, verifier(&settings.jwks_url))
+    let store = ObjectStore::new(
+        &settings.storage_endpoint,
+        &settings.storage_access_key,
+        settings.storage_secret_key.expose(),
+    );
+    router(settings, verifier(&settings.jwks_url), Arc::new(store))
 }
 
 async fn get(path: &str) -> (StatusCode, String) {
@@ -42,14 +52,6 @@ async fn get(path: &str) -> (StatusCode, String) {
 #[tokio::test]
 async fn health_says_ok() {
     let (status, body) = get("/health").await;
-
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body, r#"{"status":"ok"}"#);
-}
-
-#[tokio::test]
-async fn ready_says_ok_while_the_service_has_no_dependencies() {
-    let (status, body) = get("/ready").await;
 
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, r#"{"status":"ok"}"#);
@@ -142,16 +144,6 @@ async fn a_request_for_a_file_with_a_bad_token_is_a_401() {
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{bad}");
         assert_eq!(response.headers()[header::WWW_AUTHENTICATE], "Bearer");
     }
-}
-
-#[tokio::test]
-async fn a_request_for_a_file_with_a_good_token_gets_past_the_check() {
-    let auth = FakeAuth::start(vec![key_a()]).await;
-
-    let response =
-        files_request(Some(format!("Bearer {}", token(&good_claims()))), &auth.url).await;
-
-    assert_eq!(response.status(), StatusCode::NOT_IMPLEMENTED); // the files themselves are the next step
 }
 
 #[tokio::test]

@@ -1,6 +1,7 @@
 #![allow(dead_code)] // every test file uses its own part of this
 
 pub mod keys;
+pub mod storage;
 
 use axum::extract::State;
 use axum::http::StatusCode;

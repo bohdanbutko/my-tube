@@ -51,6 +51,9 @@ variables:
   - name: notification_url
     value: http://localhost:8005
     description: ""
+  - name: video_streaming_url
+    value: http://localhost:8006
+    description: ""
   - name: storage_bucket
     value: raw-videos
     description: ""
