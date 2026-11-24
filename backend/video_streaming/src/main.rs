@@ -1,10 +1,15 @@
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tracing_subscriber::EnvFilter;
 use video_streaming::app::router;
+use video_streaming::jwks::JwksClient;
 use video_streaming::settings::Settings;
+use video_streaming::token::TokenVerifier;
+
+const JWKS_TIMEOUT: Duration = Duration::from_secs(3); // a request must not wait long for the keys of auth
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -34,7 +39,13 @@ async fn main() -> ExitCode {
         }
     };
     tracing::info!(address = %settings.bind_address, "listening");
-    match axum::serve(listener, router(&settings))
+    let http = reqwest::Client::builder()
+        .timeout(JWKS_TIMEOUT)
+        .build()
+        .expect("the HTTP client of the keys");
+    let jwks = Arc::new(JwksClient::new(settings.jwks_url.clone(), http));
+    let verifier = Arc::new(TokenVerifier::new(jwks, settings.jwt_issuer.clone()));
+    match axum::serve(listener, router(&settings, verifier))
         .with_graceful_shutdown(shutdown_signal())
         .await
     {

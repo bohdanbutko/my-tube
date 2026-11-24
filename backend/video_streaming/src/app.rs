@@ -1,16 +1,26 @@
+use crate::authentication::AppState;
 use crate::settings::Settings;
-use axum::http::{HeaderValue, Method, header};
+use crate::token::{Principal, TokenVerifier};
+use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::routing::get;
 use axum::{Json, Router};
 use serde_json::{Value, json};
+use std::sync::Arc;
 use std::time::Duration;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 
-pub fn router(settings: &Settings) -> Router {
+pub fn router(settings: &Settings, verifier: Arc<TokenVerifier>) -> Router {
     Router::new()
         .route("/health", get(ok))
         .route("/ready", get(ok))
+        .route("/files/{*path}", get(file))
+        .with_state(AppState { verifier })
         .layer(cors(&settings.cors_origins))
+}
+
+/// Only a request with a valid token gets this far. The files themselves are the next step (E7-S3).
+async fn file(_principal: Principal) -> StatusCode {
+    StatusCode::NOT_IMPLEMENTED
 }
 
 async fn ok() -> Json<Value> {
