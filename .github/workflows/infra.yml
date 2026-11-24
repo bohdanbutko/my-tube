@@ -200,6 +200,17 @@ jobs:
         if: failure()
         run: docker compose logs --tail=100
 
+      # The tail above is mostly the noise of the end; what went wrong with a component is often in its start.
+      - name: Show how Loki and the collector started
+        if: failure()
+        run: |
+          for service in loki otel-collector; do
+            echo "::group::$service: the first 150 lines"
+            docker compose logs --no-color "$service" | head -150
+            echo "::endgroup::"
+          done
+          docker compose ps --all
+
       - name: Stop the stack
         if: always()
         run: |
