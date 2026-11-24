@@ -1,12 +1,38 @@
 use axum::http::HeaderValue;
 use std::net::SocketAddr;
 
+/// A value that must not reach a log: its `Debug` says nothing about what it holds.
+#[derive(PartialEq, Clone)]
+pub struct Secret(String);
+
+impl Secret {
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for Secret {
+    fn from(value: &str) -> Self {
+        Self(value.to_string())
+    }
+}
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Secret(***)")
+    }
+}
+
 #[derive(Debug, PartialEq)]
 pub struct Settings {
     pub bind_address: SocketAddr,
     pub cors_origins: Vec<String>,
     pub jwks_url: String,
     pub jwt_issuer: String,
+    pub storage_endpoint: String,
+    pub storage_access_key: String,
+    pub storage_secret_key: Secret,
+    pub buckets: Vec<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -25,6 +51,16 @@ impl Settings {
             .ok_or_else(|| SettingsError("VIDEO_STREAMING_JWKS_URL is required".into()))?;
         let jwt_issuer =
             lookup("VIDEO_STREAMING_JWT_ISSUER").unwrap_or_else(|| "mytube-auth".into());
+        let required =
+            |name: &str| lookup(name).ok_or_else(|| SettingsError(format!("{name} is required")));
+        let storage_endpoint = required("VIDEO_STREAMING_STORAGE_ENDPOINT")?;
+        let storage_access_key = required("VIDEO_STREAMING_STORAGE_ACCESS_KEY")?;
+        let storage_secret_key = required("VIDEO_STREAMING_STORAGE_SECRET_KEY")?;
+        let buckets =
+            lookup("VIDEO_STREAMING_BUCKETS").unwrap_or_else(|| r#"["processed-videos"]"#.into());
+        let buckets: Vec<String> = serde_json::from_str(&buckets).map_err(|e| {
+            SettingsError(format!("VIDEO_STREAMING_BUCKETS must be a JSON list: {e}"))
+        })?;
         let cors_origins: Vec<String> = serde_json::from_str(&cors_origins).map_err(|e| {
             SettingsError(format!(
                 "VIDEO_STREAMING_CORS_ORIGINS must be a JSON list: {e}"
@@ -45,6 +81,10 @@ impl Settings {
             cors_origins,
             jwks_url,
             jwt_issuer,
+            storage_endpoint,
+            storage_access_key,
+            storage_secret_key: Secret(storage_secret_key),
+            buckets,
         })
     }
 }
@@ -58,6 +98,18 @@ mod tests {
         "VIDEO_STREAMING_JWKS_URL",
         "http://auth:8000/.well-known/jwks.json",
     );
+    const STORAGE: [(&str, &str); 3] = [
+        ("VIDEO_STREAMING_STORAGE_ENDPOINT", "http://storage:9000"),
+        ("VIDEO_STREAMING_STORAGE_ACCESS_KEY", "the-access-key"),
+        ("VIDEO_STREAMING_STORAGE_SECRET_KEY", "the-secret-key"),
+    ];
+
+    fn with_required(extra: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'static str)> {
+        let mut pairs = vec![JWKS];
+        pairs.extend(STORAGE);
+        pairs.extend_from_slice(extra);
+        pairs
+    }
 
     fn from(pairs: &[(&str, &str)]) -> Result<Settings, SettingsError> {
         let env: HashMap<String, String> = pairs
@@ -69,7 +121,7 @@ mod tests {
 
     #[test]
     fn the_defaults_listen_on_every_interface_and_allow_no_origin() {
-        let settings = from(&[JWKS]).unwrap();
+        let settings = from(&with_required(&[])).unwrap();
 
         assert_eq!(settings.bind_address, "0.0.0.0:8000".parse().unwrap());
         assert!(settings.cors_origins.is_empty());
@@ -78,15 +130,18 @@ mod tests {
 
     #[test]
     fn the_values_come_from_the_prefixed_variables() {
-        let settings = from(&[
-            JWKS,
+        let settings = from(&with_required(&[
             ("VIDEO_STREAMING_JWT_ISSUER", "another-auth"),
             ("VIDEO_STREAMING_BIND_ADDRESS", "127.0.0.1:9000"),
             (
                 "VIDEO_STREAMING_CORS_ORIGINS",
                 r#"["http://a.test","http://b.test"]"#,
             ),
-        ])
+            (
+                "VIDEO_STREAMING_BUCKETS",
+                r#"["processed-videos","previews"]"#,
+            ),
+        ]))
         .unwrap();
 
         assert_eq!(settings.bind_address, "127.0.0.1:9000".parse().unwrap());
@@ -98,7 +153,7 @@ mod tests {
     #[test]
     fn a_variable_without_the_prefix_is_ignored() {
         assert!(
-            from(&[JWKS, ("CORS_ORIGINS", r#"["http://a.test"]"#)])
+            from(&with_required(&[("CORS_ORIGINS", r#"["http://a.test"]"#)]))
                 .unwrap()
                 .cors_origins
                 .is_empty()
@@ -107,8 +162,16 @@ mod tests {
 
     #[test]
     fn a_value_that_makes_no_sense_stops_the_start_and_names_the_variable() {
-        let address = from(&[JWKS, ("VIDEO_STREAMING_BIND_ADDRESS", "nowhere")]).unwrap_err();
-        let origins = from(&[JWKS, ("VIDEO_STREAMING_CORS_ORIGINS", "http://a.test")]).unwrap_err();
+        let address = from(&with_required(&[(
+            "VIDEO_STREAMING_BIND_ADDRESS",
+            "nowhere",
+        )]))
+        .unwrap_err();
+        let origins = from(&with_required(&[(
+            "VIDEO_STREAMING_CORS_ORIGINS",
+            "http://a.test",
+        )]))
+        .unwrap_err();
 
         assert!(address.0.contains("VIDEO_STREAMING_BIND_ADDRESS"));
         assert!(origins.0.contains("VIDEO_STREAMING_CORS_ORIGINS"));
@@ -116,19 +179,44 @@ mod tests {
 
     #[test]
     fn an_origin_that_cannot_be_a_header_value_stops_the_start() {
-        let error = from(&[
-            JWKS,
-            ("VIDEO_STREAMING_CORS_ORIGINS", r#"["http://a.test\n"]"#),
-        ])
+        let error = from(&with_required(&[(
+            "VIDEO_STREAMING_CORS_ORIGINS",
+            r#"["http://a.test\n"]"#,
+        )]))
         .unwrap_err();
 
         assert!(error.0.contains("not a valid origin"), "{}", error.0);
     }
 
     #[test]
-    fn the_address_of_the_keys_of_auth_is_required() {
-        let error = from(&[]).unwrap_err();
+    fn what_the_service_cannot_start_without_is_required_and_named() {
+        for missing in [
+            "VIDEO_STREAMING_JWKS_URL",
+            "VIDEO_STREAMING_STORAGE_ENDPOINT",
+            "VIDEO_STREAMING_STORAGE_ACCESS_KEY",
+            "VIDEO_STREAMING_STORAGE_SECRET_KEY",
+        ] {
+            let others: Vec<_> = with_required(&[])
+                .into_iter()
+                .filter(|(name, _)| *name != missing)
+                .collect();
 
-        assert!(error.0.contains("VIDEO_STREAMING_JWKS_URL"));
+            assert!(from(&others).unwrap_err().0.contains(missing), "{missing}");
+        }
+    }
+
+    #[test]
+    fn the_buckets_that_are_served_are_the_processed_videos_unless_told_otherwise() {
+        assert_eq!(
+            from(&with_required(&[])).unwrap().buckets,
+            ["processed-videos"]
+        );
+    }
+
+    #[test]
+    fn the_secret_key_does_not_show_in_the_debug_output_of_the_settings() {
+        let settings = from(&with_required(&[])).unwrap();
+
+        assert!(!format!("{settings:?}").contains("the-secret-key"));
     }
 }

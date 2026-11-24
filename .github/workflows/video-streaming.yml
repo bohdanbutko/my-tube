@@ -52,6 +52,9 @@ jobs:
     timeout-minutes: 15
     env:
       COMPOSE: backend/video_streaming/compose.yml
+      # throwaway values for the variables of the Compose file
+      RUSTFS_ACCESS_KEY: ci-access-key
+      RUSTFS_SECRET_KEY: ci-secret-key
     steps:
       - uses: actions/checkout@v7
 
