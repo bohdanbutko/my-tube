@@ -1,0 +1,19 @@
+[tools]
+rust = "1.99.0"
+
+# The root tasks `test`, `check`, and `format` find a project by these task names and run them inside the project's folder.
+# `check` only reads and matches CI; `format` only changes files.
+[tasks.test]
+description = "Run the tests"
+run = "cargo test"
+
+[tasks.check]
+description = "Static checks CI runs, nothing is changed: format, and clippy with warnings as errors"
+run = [
+  "cargo fmt --check",
+  "cargo clippy --all-targets -- -D warnings",
+]
+
+[tasks.format]
+description = "Fix the formatting"
+run = "cargo fmt"
