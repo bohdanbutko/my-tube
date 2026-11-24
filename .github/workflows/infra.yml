@@ -84,6 +84,15 @@ jobs:
       - name: Create the storage buckets again (must be idempotent)
         run: mise run storage-buckets
 
+      # Loki throttles its writes when the disk is more than 90% full ("disk usage exceeded threshold" in its log) and
+      # answers every push with 503, and the disk of the runner is nearly that full once the images are built. The
+      # preinstalled SDKs of the runner are of no use to this job.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
       # The infrastructure is what the root docker-compose.yml declares itself; the services come through include and
       # are built and started by their own workflows.
       - name: Start the infrastructure
