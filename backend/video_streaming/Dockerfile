@@ -15,6 +15,12 @@ RUN touch src/main.rs src/lib.rs && cargo build --release --locked
 
 FROM debian:trixie-slim
 
+# The HTTP client loads the root certificates of the system when it is built, so the program does not start without them
+# (and the services of the cloud are reached over HTTPS).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN useradd --system --uid 10001 --no-create-home app
 COPY --from=builder /app/target/release/video_streaming /usr/local/bin/video_streaming
 USER 10001
