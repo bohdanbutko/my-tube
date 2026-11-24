@@ -5,6 +5,7 @@
 [![video-uploading](https://github.com/bohdanbutko/my-tube/actions/workflows/video-uploading.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/video-uploading.yml)
 [![video-processing](https://github.com/bohdanbutko/my-tube/actions/workflows/video-processing.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/video-processing.yml)
 [![video-catalog](https://github.com/bohdanbutko/my-tube/actions/workflows/video-catalog.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/video-catalog.yml)
+[![video-streaming](https://github.com/bohdanbutko/my-tube/actions/workflows/video-streaming.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/video-streaming.yml)
 [![notification](https://github.com/bohdanbutko/my-tube/actions/workflows/notification.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/notification.yml)
 
 [![common](https://github.com/bohdanbutko/my-tube/actions/workflows/common.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/common.yml)
@@ -95,6 +96,7 @@ Everything listens on `127.0.0.1` only.
 | What                                                                                                         | Address                                            |
 | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
 | `auth` (API docs at `/docs`), `user`, `video-uploading`, `video-processing`, `video-catalog`, `notification` | `localhost:8000` … `localhost:8005`, in this order |
+| `video-streaming` (Rust)                                                                                     | `localhost:8006`                                   |
 | Grafana (traces, logs, metrics; login `admin` and `GRAFANA_ADMIN_PASSWORD`)                                  | `localhost:3000`                                   |
 | Prometheus, Loki, Tempo                                                                                      | `localhost:9090`, `3100`, `3200`                   |
 | OpenTelemetry Collector (OTLP gRPC, HTTP)                                                                    | `localhost:4317`, `4318`                           |

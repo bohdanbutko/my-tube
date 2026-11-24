@@ -1,0 +1,70 @@
+name: video-streaming
+
+on:
+  pull_request:
+    paths: ["backend/video_streaming/**", "mise.toml", ".github/workflows/video-streaming.yml"]
+  push:
+    branches: [main]
+    paths: ["backend/video_streaming/**", "mise.toml", ".github/workflows/video-streaming.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: video-streaming-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend/video_streaming
+    env:
+      # Only rust is installed below, so mise must not try to install node, python, and the rest.
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install tools with mise
+        uses: jdx/mise-action@v5
+        with:
+          working_directory: backend/video_streaming
+          install_args: rust
+
+      - name: Check that the version of Rust matches the Dockerfile
+        run: |
+          rust_mise=$(sed -nE 's/^rust *=.*version *= *"([^"]+)".*/\1/p' mise.toml)
+          rust_toolchain=$(sed -nE 's/^channel *= *"([^"]+)".*/\1/p' rust-toolchain.toml)
+          rust_docker=$(sed -nE 's/^FROM rust:([0-9.]+)-slim.*/\1/p' Dockerfile)
+          echo "mise=$rust_mise toolchain=$rust_toolchain dockerfile=$rust_docker"
+          test -n "$rust_mise" -a "$rust_mise" = "$rust_toolchain" -a "$rust_mise" = "$rust_docker"
+
+      - name: Check
+        run: mise run check
+
+      - name: Test
+        run: mise run test
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE: backend/video_streaming/compose.yml
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate Compose configuration
+        run: docker compose -f "$COMPOSE" config --quiet
+
+      - name: Build and start the service
+        run: docker compose -f "$COMPOSE" up -d --build --wait
+
+      - name: Show the service logs on failure
+        if: failure()
+        run: docker compose -f "$COMPOSE" logs --tail=100
+
+      - name: Stop the service
+        if: always()
+        run: docker compose -f "$COMPOSE" down -v

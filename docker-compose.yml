@@ -4,6 +4,7 @@ include:
   - backend/video_uploading/compose.yml
   - backend/video_processing/compose.yml
   - backend/video_catalog/compose.yml
+  - backend/video_streaming/compose.yml
   - backend/notification/compose.yml
 
 # The collector reads the stdout of the containers from the files of the json-file driver (infra/otel/collector.yml).
