@@ -35,7 +35,7 @@ jobs:
 
       - name: Check that the version of Rust matches the Dockerfile
         run: |
-          rust_mise=$(sed -nE 's/^rust *= *"([^"]+)".*/\1/p' mise.toml)
+          rust_mise=$(sed -nE 's/^rust *=.*version *= *"([^"]+)".*/\1/p' mise.toml)
           rust_toolchain=$(sed -nE 's/^channel *= *"([^"]+)".*/\1/p' rust-toolchain.toml)
           rust_docker=$(sed -nE 's/^FROM rust:([0-9.]+)-slim.*/\1/p' Dockerfile)
           echo "mise=$rust_mise toolchain=$rust_toolchain dockerfile=$rust_docker"

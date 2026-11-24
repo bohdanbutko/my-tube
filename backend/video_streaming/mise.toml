@@ -1,5 +1,6 @@
 [tools]
-rust = "1.99.0"
+# rustfmt and clippy: mise installs a minimal toolchain, and rust-toolchain.toml is not read while mise chooses the version
+rust = { version = "1.99.0", components = "rustfmt,clippy" }
 
 # The root tasks `test`, `check`, and `format` find a project by these task names and run them inside the project's folder.
 # `check` only reads and matches CI; `format` only changes files.
