@@ -29,7 +29,7 @@ describe("who may see which page", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   });
 
-  it("signs out: tells auth, forgets the user, and shows the visitor's home page", async () => {
+  it("signs out: tells auth, forgets the user, and sends the visitor to the sign-in page", async () => {
     useSession.getState().setSignedIn("t");
     let told = false;
     server.use(
@@ -45,14 +45,5 @@ describe("who may see which page", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(told).toBe(true);
     expect(useSession.getState().status).toBe("guest");
-  });
-
-  it("offers a guest the pages to sign in and to sign up on the home page", () => {
-    useSession.getState().setGuest();
-
-    renderApp("/");
-
-    expect(screen.getByRole("link", { name: "Sign in" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Create account" })).toBeInTheDocument();
   });
 });

@@ -98,6 +98,10 @@ export function UploadPage() {
     return (
       <AuthLayout title="Done">
         <p className="text-center">Your video is uploaded.</p>
+        <p className="mt-2 text-center text-sm text-muted-foreground">
+          It is being processed and shows up in the feed in a minute or two (a long video takes
+          longer).
+        </p>
         <button
           type="button"
           onClick={() => {
@@ -109,7 +113,7 @@ export function UploadPage() {
           Upload another
         </button>
         <Link to="/" className="mt-4 block text-center text-sm text-primary hover:underline">
-          Back to the home page
+          Go to the feed
         </Link>
       </AuthLayout>
     );

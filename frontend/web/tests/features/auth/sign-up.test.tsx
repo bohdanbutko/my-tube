@@ -27,7 +27,7 @@ describe("the sign-up page", () => {
     expect(requirement()).toHaveTextContent("Met");
   });
 
-  it("creates the account, signs in, and lands on the home page", async () => {
+  it("creates the account, signs in, and lands on the feed", async () => {
     server.use(
       http.post(accounts, () => HttpResponse.json({ id: "0191-ada" }, { status: 201 })),
       http.post(login, () => HttpResponse.json(token)),

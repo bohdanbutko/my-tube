@@ -1,0 +1,86 @@
+import { http, HttpResponse, type RequestHandler } from "msw";
+
+import type { components } from "@/api/video-catalog/schema";
+import { config } from "@/config";
+
+export type FeedItem = components["schemas"]["FeedItemResponse"];
+export type VideoPage = components["schemas"]["VideoPageResponse"];
+
+const AUTHOR = "0191a0de-0000-7000-8000-0000000000aa";
+
+/** Video `n` became ready `n` minutes after the first one: a greater number is a newer video. */
+export function feedItem(n: number): FeedItem {
+  return {
+    video_id: `0191a0de-0000-7000-8000-${String(n).padStart(12, "0")}`,
+    title: `Video ${n}`,
+    author_id: AUTHOR,
+    preview: { bucket: "processed-videos", key: `${n}/preview.jpg` },
+    duration_seconds: 60 * n + 5,
+    ready_at: new Date(Date.UTC(2026, 9, 29, 12, n)).toISOString(),
+  };
+}
+
+export function videoPage(n: number): VideoPage {
+  const item = feedItem(n);
+  return {
+    video_id: item.video_id,
+    title: item.title,
+    description: `About video ${n}`,
+    author_id: item.author_id,
+    ready_at: item.ready_at,
+    duration_seconds: item.duration_seconds,
+    preview: item.preview,
+    playback: {
+      bucket: "processed-videos",
+      master_playlist_key: `${n}/hls/master.m3u8`,
+      renditions: [
+        {
+          name: "360p",
+          width: 640,
+          height: 360,
+          bitrate: 928000,
+          playlist_key: `${n}/hls/360p/index.m3u8`,
+        },
+      ],
+    },
+  };
+}
+
+/** A catalog that holds `items` (newest first). The cursor it hands out is the position of the next item. */
+export function fakeCatalog(items: FeedItem[]) {
+  const state = { feedRequests: [] as { cursor: string | null; limit: string | null }[] };
+  const handlers: RequestHandler[] = [
+    http.get(`${config.videoCatalogUrl}/videos`, ({ request }) => {
+      const url = new URL(request.url);
+      const cursor = url.searchParams.get("cursor");
+      const limit = Number(url.searchParams.get("limit") ?? 20);
+      state.feedRequests.push({ cursor, limit: url.searchParams.get("limit") });
+      const start = cursor === null ? 0 : Number(cursor);
+      const page = items.slice(start, start + limit);
+      const next = start + limit < items.length ? String(start + limit) : null;
+      return HttpResponse.json({ items: page, next_cursor: next });
+    }),
+    http.get(`${config.videoCatalogUrl}/videos/:id`, ({ params }) => {
+      const found = items.findIndex((item) => item.video_id === params.id);
+      if (found < 0) return HttpResponse.json({ detail: "no such video" }, { status: 404 });
+      return HttpResponse.json(videoPage(Number(items[found]?.title.replace("Video ", ""))));
+    }),
+  ];
+  return { state, handlers };
+}
+
+/** The streaming service: it gives a picture for every key unless told otherwise, and remembers who asked. */
+export function fakeStreaming(options: { missing?: boolean } = {}) {
+  const state = { authorizations: [] as (string | null)[], keys: [] as string[] };
+  const handlers: RequestHandler[] = [
+    http.get(`${config.videoStreamingUrl}/files/*`, ({ request }) => {
+      state.authorizations.push(request.headers.get("Authorization"));
+      state.keys.push(new URL(request.url).pathname);
+      if (options.missing) return HttpResponse.json({ detail: "no such file" }, { status: 404 });
+      return new HttpResponse(new Uint8Array([0xff, 0xd8, 0xff]), {
+        headers: { "Content-Type": "image/jpeg" },
+      });
+    }),
+  ];
+  return { state, handlers };
+}

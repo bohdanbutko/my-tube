@@ -8,7 +8,7 @@ check=false
 [ "${1:-}" = "--check" ] && check=true
 
 # The folder of the service in backend/ and the folder of its client in src/api/ (the names differ: video_uploading).
-for entry in auth:auth video_uploading:video-uploading; do
+for entry in auth:auth video_uploading:video-uploading video_catalog:video-catalog; do
   service="${entry%%:*}"
   spec="$PWD/../../backend/$service/openapi.json"
   out="$PWD/src/api/${entry##*:}/schema.d.ts" # absolute: pnpm --dir below changes the folder

@@ -6,6 +6,7 @@ import { config } from "@/config";
 import { useSession } from "@/features/auth/session-store";
 
 import { renderApp } from "../../helpers/render";
+import { fakeCatalog } from "../../mocks/catalog";
 import { server } from "../../mocks/server";
 import { fakeUploading } from "../../mocks/uploading";
 
@@ -52,6 +53,9 @@ describe("the upload page", () => {
 
     expect(await screen.findByText("Your video is uploaded.")).toBeInTheDocument();
     expect(state.completed).toBe(1);
+    // the video is not in the feed yet: it is made ready first, which takes a while for a long one
+    expect(screen.getByText(/being processed/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to the feed" })).toHaveAttribute("href", "/");
   });
 
   it("shows how far the upload is while the parts go, and stops when asked", async () => {
@@ -125,9 +129,10 @@ describe("the upload page", () => {
     expect(within(document.body).queryByRole("progressbar")).not.toBeInTheDocument();
   });
 
-  it("is offered to a signed-in user on the home page", () => {
+  it("is offered to a signed-in user in the header of the pages", async () => {
+    server.use(...fakeCatalog([]).handlers);
     renderApp("/");
 
-    expect(screen.getByRole("link", { name: "Upload a video" })).toHaveAttribute("href", "/upload");
+    expect(await screen.findByRole("link", { name: "Upload" })).toHaveAttribute("href", "/upload");
   });
 });

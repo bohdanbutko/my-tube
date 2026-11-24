@@ -20,6 +20,7 @@ uuid = "1.29.3"
 
 [dev-dependencies]
 base64 = "0.23.1"
+dtor = "1.0.7"
 http-body-util = "0.1.5"
 testcontainers = "0.28.0"
 tower = "0.5.3"

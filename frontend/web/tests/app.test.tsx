@@ -8,12 +8,12 @@ import { config } from "@/config";
 import { server } from "./mocks/server";
 
 describe("App", () => {
-  it("shows the name of the application", () => {
+  it("shows a guest the sign-in page", async () => {
     server.use(
       http.post(`${config.authUrl}/refresh`, () => HttpResponse.json({}, { status: 401 })),
     );
     render(<App />);
 
-    expect(screen.getByRole("heading", { name: /my-tube/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
   });
 });

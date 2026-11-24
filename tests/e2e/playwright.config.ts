@@ -15,6 +15,8 @@ export default defineConfig({
     env: {
       VITE_AUTH_URL: "http://localhost:8000",
       VITE_VIDEO_UPLOADING_URL: "http://localhost:8002",
+      VITE_VIDEO_CATALOG_URL: "http://localhost:8004",
+      VITE_VIDEO_STREAMING_URL: "http://localhost:8006",
     },
   },
 });
