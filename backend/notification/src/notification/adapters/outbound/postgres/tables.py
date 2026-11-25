@@ -32,6 +32,9 @@ Index(
     postgresql_where=text("outcome IS NOT NULL AND outcome IS DISTINCT FROM emailed"),
 )
 
+# The password-reset events whose email was sent: an event that is delivered again sends nothing (E8-S6).
+reset_emails = Table("reset_emails", metadata, Column("event_id", Uuid, primary_key=True))
+
 # What the authors are told in the application. The real-time stream of the HTTP side reads it, so the process that
 # reads the events and the one that serves the browser need no other link; the number is the id of the stream event.
 notifications = Table(

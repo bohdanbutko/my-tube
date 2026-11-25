@@ -4,7 +4,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from notification.adapters.outbound.postgres.tables import emails, notifications, videos
+from notification.adapters.outbound.postgres.tables import emails, notifications, reset_emails, videos
 from notification.application.ports import InboxEntry
 from notification.domain.video_record import Outcome, VideoRecord
 
@@ -96,3 +96,14 @@ class PostgresInbox:
     async def latest_id(self, user_id: UUID) -> int:
         query = select(func.max(notifications.c.id)).where(notifications.c.user_id == user_id)
         return (await self._session.execute(query)).scalar_one() or 0
+
+
+class PostgresResetEmails:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def first_time(self, event_id: UUID) -> bool:
+        statement = (
+            insert(reset_emails).values(event_id=event_id).on_conflict_do_nothing().returning(reset_emails.c.event_id)
+        )
+        return (await self._session.execute(statement)).first() is not None

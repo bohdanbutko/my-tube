@@ -53,6 +53,13 @@ class Inbox(InboxReader, Protocol):
     async def add(self, user_id: UUID, video_id: UUID, kind: str, title: str, message: str | None) -> None: ...
 
 
+class PasswordResetEmails(Protocol):
+    async def first_time(self, event_id: UUID) -> bool:
+        """Writes down that the email of this event is being sent; False when it was written down before (the event is
+        delivered again). In the transaction of the unit of work: when it is rolled back the note is gone too."""
+        ...
+
+
 class UnitOfWork(Protocol):
     """One transaction: the changes are made visible by `commit`, leaving the block without it drops them."""
 
@@ -64,6 +71,9 @@ class UnitOfWork(Protocol):
 
     @property
     def inbox(self) -> Inbox: ...
+
+    @property
+    def reset_emails(self) -> PasswordResetEmails: ...
 
     async def __aenter__(self) -> Self: ...
     async def __aexit__(self, *exception) -> None: ...
