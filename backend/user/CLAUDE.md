@@ -4,7 +4,7 @@ Profile service: profiles, avatars, and later subscriptions (epics E6 and E8 of 
 
 ## Status
 
-Skeleton only: `/health`, `/ready`, `Settings`, CORS. No domain, no database, no events yet. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
+E9-S1 and E9-S2 are done: the container `user-consumer` makes a profile for every `UserRegistered` (from the first event of the topic), `GET /profiles/{user_id}` is public, `PUT /profile` changes the name and the bio of the profile of the access token. The avatar (E9-S3) is next. Own Postgres (port 5437), `common` 0.7.0. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
 
 Publishes nothing. Consumes `identity-events` (`UserRegistered` creates the profile).
 
@@ -28,9 +28,10 @@ Docker: the build fetches the common library from the private repository, so it 
 
 They live in `.claude/rules/` and load by themselves when you open the files they describe:
 
-| Rule                     | About                        |
-| ------------------------ | ---------------------------- |
-| `rules/configuration.md` | the variables of the service |
+| Rule                     | About                                               |
+| ------------------------ | --------------------------------------------------- |
+| `rules/profiles.md`      | the profile, how it is made from the event, the API |
+| `rules/configuration.md` | the variables of the service                        |
 
 ## Local specifics
 

@@ -16,6 +16,15 @@ services:
     env_file:
       - path: .env
         required: false
+    # In the container the database is reached by its Compose service name (this overrides .env).
+    environment:
+      OTEL_SERVICE_NAME: user
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      USER_DATABASE_URL: postgresql+psycopg://profiles:${USER_DB_PASSWORD:?set USER_DB_PASSWORD in .env}@user-db:5432/profiles
+      USER_JWKS_URL: http://auth:8000/.well-known/jwks.json
+    depends_on:
+      user-migrate:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:8001:8000"
     healthcheck:
@@ -30,6 +39,66 @@ services:
       start_period: 5s
     # uvicorn waits up to 20s for in-flight requests (Dockerfile); the grace period must be longer
     stop_grace_period: 30s
+
+  # Applies the migrations of the service to its database and exits (0029). It is the image of the service.
+  user-migrate:
+    logging: *logging
+    build:
+      context: .
+      secrets:
+        - github_token
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      USER_DATABASE_URL: postgresql+psycopg://profiles:${USER_DB_PASSWORD:?set USER_DB_PASSWORD in .env}@user-db:5432/profiles
+    depends_on:
+      user-db:
+        condition: service_healthy
+    restart: "no"
+
+  # Reads identity-events from its first event and makes a profile for every user (E9-S1). The image of the service,
+  # another command. Kafka and Schema Registry come from the root Compose file; until they are up it logs the failure
+  # and tries again.
+  user-consumer:
+    logging: *logging
+    build:
+      context: .
+      secrets:
+        - github_token
+    command: ["python", "-m", "user.consumer"]
+    environment:
+      OTEL_SERVICE_NAME: user-consumer
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      USER_DATABASE_URL: postgresql+psycopg://profiles:${USER_DB_PASSWORD:?set USER_DB_PASSWORD in .env}@user-db:5432/profiles
+      USER_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      USER_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+    depends_on:
+      user-migrate:
+        condition: service_completed_successfully
+    # a signal stops the consumer after the event it is handling
+    stop_grace_period: 30s
+
+  user-db:
+    logging: *logging
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: profiles
+      POSTGRES_DB: profiles
+      POSTGRES_PASSWORD: ${USER_DB_PASSWORD:?set USER_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5437:5432"
+    # PostgreSQL 18 keeps its data in a versioned folder under /var/lib/postgresql
+    volumes:
+      - user_db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "profiles", "-d", "profiles"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+      start_interval: 2s
+
+volumes:
+  user_db_data:
 
 # The build fetches the common library from the private repository (see the Dockerfile).
 # Locally: export GITHUB_TOKEN=$(gh auth token), or use `mise run stack:up`, which does it.
