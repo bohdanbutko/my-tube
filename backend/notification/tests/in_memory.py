@@ -15,6 +15,7 @@ class InMemoryDatabase:
     emails: dict[UUID, str] = field(default_factory=dict)
     videos: dict[UUID, VideoRecord] = field(default_factory=dict)
     inbox: list[InboxEntry] = field(default_factory=list)
+    reset_emails: set[UUID] = field(default_factory=set)
 
 
 class InMemoryEmails:
@@ -64,6 +65,18 @@ class InMemoryInbox:
         return max((e.id for e in self._database.inbox if e.user_id == user_id), default=0)
 
 
+class InMemoryResetEmails:
+    def __init__(self, database: InMemoryDatabase) -> None:
+        self._database = database
+        self.staged: set[UUID] = set()
+
+    async def first_time(self, event_id: UUID) -> bool:
+        if event_id in self._database.reset_emails | self.staged:
+            return False
+        self.staged.add(event_id)
+        return True
+
+
 class InMemoryUnitOfWork:
     """Changes become visible in the database only on commit; leaving without a commit drops them."""
 
@@ -72,6 +85,7 @@ class InMemoryUnitOfWork:
         self.emails = InMemoryEmails(database)
         self.videos = InMemoryVideos(database)
         self.inbox = InMemoryInbox(database)
+        self.reset_emails = InMemoryResetEmails(database)
 
     async def __aenter__(self) -> Self:
         return self
@@ -83,6 +97,7 @@ class InMemoryUnitOfWork:
         self._database.emails.update(self.emails.staged)
         self._database.videos.update(self.videos.staged)
         self._database.inbox.extend(self.inbox.staged)
+        self._database.reset_emails.update(self.reset_emails.staged)
 
 
 @dataclass(frozen=True)

@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from notification.adapters.outbound.postgres.repositories import (
     PostgresEmailDirectory,
     PostgresInbox,
+    PostgresResetEmails,
     PostgresVideoRecords,
 )
 
@@ -17,6 +18,7 @@ class PostgresUnitOfWork:
         self.emails = PostgresEmailDirectory(self._session)
         self.videos = PostgresVideoRecords(self._session)
         self.inbox = PostgresInbox(self._session)
+        self.reset_emails = PostgresResetEmails(self._session)
 
     async def __aenter__(self) -> Self:
         return self

@@ -11,6 +11,7 @@ from notification.adapters.inbound.messaging.events import (
     IDENTITY_TOPIC,
     PROCESSING_TOPIC,
     READER_SCHEMAS,
+    RESETS_TOPIC,
     UPLOADS_TOPIC,
     event_handlers,
 )
@@ -35,7 +36,7 @@ async def run_consumer(settings: ConsumerSettings, stop: asyncio.Event) -> None:
         settings.kafka_bootstrap_servers,
         settings.schema_registry_url,
         settings.consumer_group,
-        [IDENTITY_TOPIC, UPLOADS_TOPIC, PROCESSING_TOPIC],
+        [IDENTITY_TOPIC, RESETS_TOPIC, UPLOADS_TOPIC, PROCESSING_TOPIC],
         event_handlers(notifications),
         reader_schemas=READER_SCHEMAS,
         retry=RETRY,

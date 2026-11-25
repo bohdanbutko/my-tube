@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from uuid import UUID
 
-from notification.application.messages import email_for, explanation
+from notification.application.messages import email_for, explanation, reset_email
 from notification.application.ports import Mailer, UnitOfWork
 from notification.domain.video_record import Outcome, VideoRecord
 
@@ -28,6 +28,21 @@ class Notifications:
             await work.commit()
         for video_id in waiting:  # their author had no address until now
             await self._email(video_id)
+
+    async def email_changed(self, user_id: UUID, email: str) -> None:
+        """The user has a new address: it is the one from now on, as the first one was (and what waited gets it)."""
+        await self.user_registered(user_id, email)
+
+    async def password_reset_requested(self, event_id: UUID, email: str, link: str) -> None:
+        """Emails the link to set a new password to the address that is in the event (not the directory: the event is
+        the word of `auth`, and the link must reach whoever `auth` meant). Once for each event; at least once, like the
+        other emails: the note that the event was handled is saved after the email is sent, in one transaction."""
+        async with self._unit_of_work() as work:
+            if not await work.reset_emails.first_time(event_id):
+                return
+            subject, body = reset_email(link)
+            await self._mailer.send(email, subject, body)
+            await work.commit()
 
     async def video_uploaded(self, video_id: UUID, author_id: UUID, title: str) -> None:
         await self._learn(video_id, lambda record: record.with_upload(author_id, title))

@@ -40,6 +40,13 @@ topics:
     config:
       retention.ms: 1209600000
 
+  # The dead letters of `password-resets` carry the link of a reset, so they live as long as the topic does (1 hour).
+  - name: password-resets.dlq
+    partitions: 1
+    config:
+      retention.ms: 3600000
+      segment.ms: 600000
+
   - name: video-processing.dlq
     partitions: 1
     config:

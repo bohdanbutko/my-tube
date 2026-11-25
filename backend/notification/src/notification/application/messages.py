@@ -16,6 +16,15 @@ def explanation(record: VideoRecord) -> str:
     return EXPLANATIONS.get(record.failure_reason or "", record.failure_message or "Something went wrong.")
 
 
+def reset_email(link: str) -> tuple[str, str]:
+    """The subject and the text of the email with the link to set a new password."""
+    return (
+        "Set a new password for my-tube",
+        f"Somebody asked to set a new password for this account. To do it, open the link (it works once, for a short "
+        f"time):\n\n{link}\n\nIf you did not ask, ignore this email: nothing changes until the link is used.",
+    )
+
+
 def email_for(record: VideoRecord) -> tuple[str, str]:
     """The subject and the text of the email that tells the author the result of the video."""
     if record.outcome == Outcome.READY:
