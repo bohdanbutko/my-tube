@@ -4,8 +4,8 @@
 
 ## Steps
 
-1. `notification` consumes `VideoReady` (or `VideoFailed`) from `video-processing`.
-2. It looks up the author's email in its local directory.
+1. `notification` consumes `VideoReady` (or `VideoFailed`) from `video-processing`, and `VideoUploaded` from `video-uploads` (the result does not tell the author or the title; the three topics are read independently, so the pieces come in any order).
+2. When the author, the title, and the result of a video are known, it looks up the author's email in its local directory.
 3. It sends an email (locally — to Mailpit).
 4. It pushes a notification to the client's open tab over WebSocket or SSE.
 
@@ -20,5 +20,5 @@
 
 ## Notes
 
-- Redelivering `VideoReady` does not send a second email.
+- Redelivering `VideoReady` does not send a second email: each video remembers the result its author was told. A video that failed and is processed again gets a second email, for the new result.
 - Later: notifying the author's subscribers.

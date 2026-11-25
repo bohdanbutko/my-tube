@@ -4,9 +4,9 @@ Notification service: a local email directory fed by events, emails (to Mailpit 
 
 ## Status
 
-Skeleton only: `/health`, `/ready`, `Settings`, CORS. No domain, no database, no events yet. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
+E8-S1…S3 are done: the container `notification-consumer` (`python -m notification.consumer`, the same image) reads `identity-events`, `video-uploads`, and `video-processing`, keeps the directory `user_id → email` and what it knows of each video in its own Postgres, and sends an email to the author when a video is ready or failed (to Mailpit locally). The real-time notifications (E8-S4) are next. The HTTP side is still `/health`, `/ready`, CORS. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
 
-Publishes nothing. Consumes `identity-events` (`UserRegistered`, `UserEmailChanged`), `password-resets` (`PasswordResetRequested`), and `video-processing` (`VideoReady`, `VideoFailed`).
+Publishes nothing. Consumes `identity-events` (`UserRegistered`; `UserEmailChanged` is E8-S5), `video-uploads` (`VideoUploaded`), and `video-processing` (`VideoReady`, `VideoFailed`); `password-resets` is E8-S6.
 
 ## Run and test
 
@@ -28,9 +28,10 @@ Docker: the build fetches the common library from the private repository, so it 
 
 They live in `.claude/rules/` and load by themselves when you open the files they describe:
 
-| Rule                     | About                        |
-| ------------------------ | ---------------------------- |
-| `rules/configuration.md` | the variables of the service |
+| Rule                     | About                                                         |
+| ------------------------ | ------------------------------------------------------------- |
+| `rules/emails.md`        | the directory, the order of the events, when an email is sent |
+| `rules/configuration.md` | the variables of the service                                  |
 
 ## Local specifics
 

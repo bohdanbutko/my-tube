@@ -103,6 +103,21 @@ services:
       start_period: 20s
       start_interval: 2s
 
+  # The mail server of development (E8): it keeps every email it gets and sends none. The web page and the API are on 8025.
+  mailpit:
+    logging: *logging
+    image: axllent/mailpit:v1.33.1
+    ports:
+      - "127.0.0.1:1025:1025" # SMTP
+      - "127.0.0.1:8025:8025" # the mailbox in the browser, and its API
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+      start_interval: 2s
+
   kafka-rest:
     logging: *logging
     image: confluentinc/cp-kafka-rest:8.3.2

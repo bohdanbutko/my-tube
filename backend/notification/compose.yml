@@ -31,6 +31,68 @@ services:
     # uvicorn waits up to 20s for in-flight requests (Dockerfile); the grace period must be longer
     stop_grace_period: 30s
 
+  # Applies the migrations of the service to its database and exits (0029). It is the image of the service.
+  notification-migrate:
+    logging: *logging
+    build:
+      context: .
+      secrets:
+        - github_token
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      NOTIFICATION_DATABASE_URL: postgresql+psycopg://notification:${NOTIFICATION_DB_PASSWORD:?set NOTIFICATION_DB_PASSWORD in .env}@notification-db:5432/notification
+    depends_on:
+      notification-db:
+        condition: service_healthy
+    restart: "no"
+
+  # Reads identity-events, video-uploads and video-processing, keeps the directory of the addresses, and sends the emails
+  # (E8). The image of the service, another command. Kafka and Schema Registry come from the root Compose file; until
+  # they are up it logs the failure and tries again.
+  notification-consumer:
+    logging: *logging
+    build:
+      context: .
+      secrets:
+        - github_token
+    command: ["python", "-m", "notification.consumer"]
+    environment:
+      OTEL_SERVICE_NAME: notification-consumer
+      NOTIFICATION_DATABASE_URL: postgresql+psycopg://notification:${NOTIFICATION_DB_PASSWORD:?set NOTIFICATION_DB_PASSWORD in .env}@notification-db:5432/notification
+      NOTIFICATION_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      NOTIFICATION_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      NOTIFICATION_SMTP_HOST: mailpit
+    depends_on:
+      notification-migrate:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_healthy
+    # a signal stops the consumer after the event it is handling
+    stop_grace_period: 30s
+
+  notification-db:
+    logging: *logging
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: notification
+      POSTGRES_DB: notification
+      POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?set NOTIFICATION_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5436:5432"
+    # PostgreSQL 18 keeps its data in a versioned folder under /var/lib/postgresql
+    volumes:
+      - notification_db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "notification", "-d", "notification"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+      start_interval: 2s
+
+volumes:
+  notification_db_data:
+
 # The build fetches the common library from the private repository (see the Dockerfile).
 # Locally: export GITHUB_TOKEN=$(gh auth token), or use `mise run stack:up`, which does it.
 secrets:

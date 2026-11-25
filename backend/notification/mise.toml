@@ -22,6 +22,10 @@ run = [
   "uv run lint-imports",
 ]
 
+[tasks.migrate]
+description = "Apply the database migrations (the database of NOTIFICATION_DATABASE_URL must be running)"
+run = "uv run alembic upgrade head"
+
 [tasks.format]
 description = "Fix what can be fixed: lint fixes (including import order) and formatting"
 run = [

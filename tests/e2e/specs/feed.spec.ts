@@ -4,11 +4,13 @@ import { expect, test } from "@playwright/test";
 // preview, the catalog learns of it from the events, and the feed shows it with a preview fetched with the token.
 test("a video that is uploaded shows up in the feed with its preview, and has a page", async ({
   page,
+  request,
 }) => {
   test.setTimeout(150_000);
   const title = `Test pattern ${Date.now()}`;
   await page.goto("/signup");
-  await page.getByLabel("Email").fill(`e2e-feed-${Date.now()}@example.com`);
+  const email = `e2e-feed-${Date.now()}@example.com`;
+  await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("correct horse battery");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Latest videos" })).toBeVisible();
@@ -46,4 +48,15 @@ test("a video that is uploaded shows up in the feed with its preview, and has a 
   await expect
     .poll(() => player.evaluate((video: HTMLVideoElement) => video.currentTime))
     .toBeGreaterThan(0);
+
+  // The author is told by email too: the mail server of the stack (Mailpit) keeps it.
+  await expect(async () => {
+    const mailbox = await request.get(
+      `http://localhost:8025/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`,
+    );
+    const { messages } = await mailbox.json();
+    expect(messages.map((message: { Subject: string }) => message.Subject)).toEqual([
+      `Your video "${title}" is ready`,
+    ]);
+  }).toPass({ timeout: 30_000 });
 });
