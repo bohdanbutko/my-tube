@@ -11,7 +11,12 @@ run = ["pnpm install --frozen-lockfile", "pnpm exec playwright install chromium"
 [tasks.e2e]
 description = "Run the end-to-end tests against the running stack (starts the dev server of the web client itself)"
 depends = ["install"]
-run = "pnpm exec playwright test"
+run = "pnpm exec playwright test --project=e2e"
+
+[tasks.resilience]
+description = "Break the running stack in the ways of E11-S4 (a worker down, Kafka down, events delivered again) and check that it recovers"
+depends = ["install"]
+run = "pnpm exec playwright test --project=resilience --workers=1"
 
 [tasks.check]
 description = "Static checks, nothing is changed: format (oxfmt) and the TypeScript compiler"
