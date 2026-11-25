@@ -199,3 +199,35 @@ async def _settled(engine: AsyncEngine, first: str, second: str, third: str) -> 
         and by_id.get(third, {}).get("status") == "ready"
         and by_id[third]["title"] == "Cats"
     )
+
+
+async def test_an_event_that_cannot_be_handled_goes_to_the_dead_letters_and_the_next_one_is_handled(
+    kafka_stack: KafkaStack, database_url: str, engine: AsyncEngine
+):
+    for topic in (f"{UPLOADS}.dlq", f"{PROCESSING}.dlq"):  # the topics themselves exist from the test before
+        kafka_stack.create_topic(topic)
+    settings = ConsumerSettings(
+        database_url=database_url,
+        kafka_bootstrap_servers=kafka_stack.bootstrap_servers,
+        schema_registry_url=kafka_stack.registry_url,
+    )
+    poison, fine = str(uuid7()), str(uuid7())
+    stop = asyncio.Event()
+    consumer = asyncio.create_task(run_consumer(settings, stop))
+    broker = KafkaEventBroker(kafka_stack.bootstrap_servers, kafka_stack.registry_url, WRITER_SCHEMAS)
+    try:
+        poisoned = uploaded(poison)
+        # the author is not an id: the handler cannot make a command of it, however often it tries
+        await broker.publish(
+            UPLOADS,
+            EventEnvelope.create(UPLOADED, "video_uploading", poison, {**poisoned.payload, "author_id": "nobody"}),
+        )
+        await broker.publish(UPLOADS, uploaded(fine))
+        await until(lambda: _video(engine, fine))
+        await until(lambda: kafka_stack.message_count(f"{UPLOADS}.dlq") == 1)
+    finally:
+        await broker.close()
+        stop.set()
+        await asyncio.wait_for(consumer, timeout=30)
+
+    assert await _video(engine, poison) is None  # nothing of the poison got into the catalog

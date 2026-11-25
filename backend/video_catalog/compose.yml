@@ -18,6 +18,8 @@ services:
         required: false
     # In the container the database is reached by its Compose service name (this overrides .env).
     environment:
+      OTEL_SERVICE_NAME: video-catalog
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       VIDEO_CATALOG_DATABASE_URL: postgresql+psycopg://catalog:${VIDEO_CATALOG_DB_PASSWORD:?set VIDEO_CATALOG_DB_PASSWORD in .env}@video-catalog-db:5432/catalog
       VIDEO_CATALOG_JWKS_URL: http://auth:8000/.well-known/jwks.json
     # The schema is made before the service starts (one-shot job below), not by the service itself.
@@ -66,6 +68,7 @@ services:
     command: ["python", "-m", "video_catalog.consumer"]
     environment:
       OTEL_SERVICE_NAME: video-catalog-consumer
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       VIDEO_CATALOG_DATABASE_URL: postgresql+psycopg://catalog:${VIDEO_CATALOG_DB_PASSWORD:?set VIDEO_CATALOG_DB_PASSWORD in .env}@video-catalog-db:5432/catalog
       VIDEO_CATALOG_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       VIDEO_CATALOG_SCHEMA_REGISTRY_URL: http://schema-registry:8081
