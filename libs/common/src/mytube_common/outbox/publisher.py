@@ -3,6 +3,8 @@ import contextlib
 import logging
 from datetime import UTC
 
+from opentelemetry import metrics
+from opentelemetry.metrics import MeterProvider, Observation
 from sqlalchemy import RowMapping, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -22,11 +24,19 @@ class OutboxPublisher:
         broker: EventBroker,
         batch_size: int = 100,
         interval: float = 1.0,
+        meter_provider: MeterProvider | None = None,
     ):
         self._session_factory = session_factory
         self._broker = broker
         self._batch_size = batch_size
         self._interval = interval  # the pause, in seconds, when there is nothing to publish or a run failed
+        self._waiting = 0
+        (meter_provider or metrics.get_meter_provider()).get_meter("mytube_common.outbox").create_observable_gauge(
+            "mytube.outbox.unpublished",
+            callbacks=[lambda _options: [Observation(self._waiting)]],
+            unit="{event}",
+            description="Events saved in the outbox that are not published yet (a backlog means the broker is down)",
+        )
 
     async def run(self, stop: asyncio.Event) -> None:
         """Publish until `stop` is set. A failed run is logged and tried again after the pause."""
@@ -64,6 +74,9 @@ class OutboxPublisher:
                     break
                 await session.execute(update(OUTBOX).where(OUTBOX.c.seq == row["seq"]).values(published_at=func.now()))
                 published += 1
+        async with self._session_factory() as session:
+            query = select(func.count()).select_from(OUTBOX).where(OUTBOX.c.published_at.is_(None))
+            self._waiting = (await session.execute(query)).scalar_one()
         if failure:
             raise failure
         return published

@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid7
 
 import pytest
+from metrics_support import meters, points
 from sqlalchemy import Table, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -248,3 +249,19 @@ async def test_run_goes_on_after_the_broker_failed(engine: AsyncEngine):
     await asyncio.wait_for(running, timeout=3)
 
     assert broker.published == [("identity-events", first)]
+
+
+async def test_the_number_of_events_waiting_is_measured_after_every_run(engine: AsyncEngine):
+    provider, reader = meters()
+    await save(engine, event(1), event(2), event(3))
+    broker = FakeBroker()
+    broker.fail_at = 1  # the first is published, the run stops at the second
+    outbox_publisher = OutboxPublisher(async_sessionmaker(engine), broker, interval=0.05, meter_provider=provider)
+
+    with pytest.raises(BrokerDown):
+        await outbox_publisher.publish_pending()
+    assert points(reader, "mytube.outbox.unpublished") == [({}, 2)]
+
+    broker.fail_at = None
+    await outbox_publisher.publish_pending()
+    assert points(reader, "mytube.outbox.unpublished") == [({}, 0)]
