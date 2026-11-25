@@ -33,4 +33,7 @@ A breaking change means a new event type, not a new version of the old one.
 
 ## Verification
 
-Every new schema version is checked for compatibility through the registry API in CI before deployment. A breaking change fails the build.
+Every new schema version is checked for compatibility through the registry API in CI before deployment. A breaking change fails the build (E11-S5):
+
+- **In a pull request** the `smoke` job of `infra.yml` starts Schema Registry (`FULL_TRANSITIVE`), registers the schemas of the base commit (`SCHEMAS_ROOT=base/backend mise run schemas-register`), then those of the branch. The registry refuses a version that breaks the earlier ones, `schemas-register` prints `REJECTED` with the reason and fails, and so does the job.
+- **The rules are tests** (`libs/common/tests/integration/kafka/test_schema_compatibility.py`): the changes of the table above are registered against the registry of the test plugin, which is set up like Compose, and each is accepted or refused as the table says.

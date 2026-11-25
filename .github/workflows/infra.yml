@@ -108,7 +108,20 @@ jobs:
       - name: Create the Kafka topics again (must be idempotent)
         run: mise run kafka-topics
 
-      - name: Register the event schemas
+      # A schema is checked against the versions that are already published: those of main go in first, then those of
+      # the branch, and the registry (FULL_TRANSITIVE) refuses a branch that breaks them. A rejected schema fails the step.
+      - name: Check out the event schemas of main
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+
+      - name: Register the event schemas of main
+        if: github.event_name == 'pull_request'
+        run: SCHEMAS_ROOT=base/backend mise run schemas-register
+
+      - name: Register the event schemas (a breaking change of one fails here)
         run: mise run schemas-register
 
       - name: Register the event schemas again (must be idempotent)

@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --script
-# MISE description="Register the Avro schemas of the services (backend/*/schemas/<topic>/*.avsc) in Schema Registry (idempotent)"
+# MISE description="Register the Avro schemas of the services (backend/*/schemas/<topic>/*.avsc) in Schema Registry (idempotent); SCHEMAS_ROOT names another folder of services"
 
 # /// script
 # requires-python = ">=3.14"
@@ -15,10 +15,12 @@ from pathlib import Path
 # The registry as the host sees it (the published port). Its default compatibility mode is FULL_TRANSITIVE
 # (infra/schema-registry), so a schema that breaks the earlier versions is rejected here.
 registry = os.environ.get("SCHEMA_REGISTRY_URL", "http://localhost:8081")
+# The folder that holds the services. CI registers the schemas of `main` from a copy of it first, then those of the branch.
+root = Path(os.environ.get("SCHEMAS_ROOT", "backend"))
 rejected = False
 
 # The folder of a schema is its topic; the subject is <topic>-<full record name> (TopicRecordNameStrategy).
-for path in sorted(Path("backend").glob("*/schemas/*/*.avsc")):
+for path in sorted(root.glob("*/schemas/*/*.avsc")):
     text = path.read_text()
     schema = json.loads(text)
     name = ".".join(filter(None, [schema.get("namespace"), schema["name"]]))
