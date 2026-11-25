@@ -39,7 +39,7 @@ async def test_a_video_nobody_has_mentioned_is_new_and_what_is_saved_comes_back(
     async with unit_of_work() as work:
         record = await work.videos.get(video_id)
 
-    assert (record.author_id, record.title, record.outcome, record.failure_reason, record.notified) == (
+    assert (record.author_id, record.title, record.outcome, record.failure_reason, record.emailed) == (
         AUTHOR,
         "Cats",
         Outcome.FAILED,
@@ -61,7 +61,7 @@ async def test_the_videos_waiting_for_an_author_are_those_with_a_result_that_was
     waiting, told, no_result, somebody_elses = uuid7(), uuid7(), uuid7(), uuid7()
     async with unit_of_work() as work:
         await work.videos.save(VideoRecord(waiting).with_upload(AUTHOR, "A").with_ready())
-        await work.videos.save(VideoRecord(told).with_upload(AUTHOR, "B").with_ready().told())
+        await work.videos.save(VideoRecord(told).with_upload(AUTHOR, "B").with_ready().with_email_sent())
         await work.videos.save(VideoRecord(no_result).with_upload(AUTHOR, "C"))
         await work.videos.save(VideoRecord(somebody_elses).with_upload(uuid7(), "D").with_ready())
         await work.commit()

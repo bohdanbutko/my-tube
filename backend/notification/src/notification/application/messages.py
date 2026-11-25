@@ -11,6 +11,11 @@ EXPLANATIONS = {
 }
 
 
+def explanation(record: VideoRecord) -> str:
+    """Why a video failed, in words; the message of the event when the reason is not one of those we know."""
+    return EXPLANATIONS.get(record.failure_reason or "", record.failure_message or "Something went wrong.")
+
+
 def email_for(record: VideoRecord) -> tuple[str, str]:
     """The subject and the text of the email that tells the author the result of the video."""
     if record.outcome == Outcome.READY:
@@ -18,8 +23,7 @@ def email_for(record: VideoRecord) -> tuple[str, str]:
             f'Your video "{record.title}" is ready',
             f'Your video "{record.title}" is ready to watch. It is in the feed now.',
         )
-    explanation = EXPLANATIONS.get(record.failure_reason or "", record.failure_message or "Something went wrong.")
     return (
         f'Your video "{record.title}" could not be processed',
-        f'We could not process your video "{record.title}". {explanation} You can upload it again.',
+        f'We could not process your video "{record.title}". {explanation(record)} You can upload it again.',
     )

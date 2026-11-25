@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Index, MetaData, Table, Text, Uuid, text
+from sqlalchemy import BigInteger, Column, DateTime, Identity, Index, MetaData, Table, Text, Uuid, func, text
 
 metadata = MetaData()
 
@@ -21,12 +21,28 @@ videos = Table(
     Column("outcome", Text),
     Column("failure_reason", Text),
     Column("failure_message", Text),
-    Column("notified", Text),
+    Column("emailed", Text),  # the result the author was emailed
+    Column("announced", Text),  # the result the author was told in the application (the inbox)
 )
 
 # The videos with a result the author has not been told, found by the author when the address of the author arrives.
 Index(
     "videos_waiting",
     videos.c.author_id,
-    postgresql_where=text("outcome IS NOT NULL AND outcome IS DISTINCT FROM notified"),
+    postgresql_where=text("outcome IS NOT NULL AND outcome IS DISTINCT FROM emailed"),
 )
+
+# What the authors are told in the application. The real-time stream of the HTTP side reads it, so the process that
+# reads the events and the one that serves the browser need no other link; the number is the id of the stream event.
+notifications = Table(
+    "notifications",
+    metadata,
+    Column("id", BigInteger, Identity(), primary_key=True),
+    Column("user_id", Uuid, nullable=False),
+    Column("video_id", Uuid, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("title", Text, nullable=False),
+    Column("message", Text),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+Index("notifications_by_user", notifications.c.user_id, notifications.c.id)

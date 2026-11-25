@@ -3,6 +3,13 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     cors_origins: list[str] = []
+    database_url: str  # postgresql+psycopg://user:password@host:5432/database
+
+    # Who may follow the notifications: the keys of the access tokens come from the JWKS of auth (0034).
+    jwks_url: str
+    jwt_issuer: str = "mytube-auth"
+
+    stream_poll_seconds: float = 1.0  # how often an open stream looks for new entries
 
     model_config = SettingsConfigDict(env_prefix="NOTIFICATION_")
 

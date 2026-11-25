@@ -16,6 +16,13 @@ services:
     env_file:
       - path: .env
         required: false
+    # In the container the database is reached by its Compose service name (this overrides .env).
+    environment:
+      NOTIFICATION_DATABASE_URL: postgresql+psycopg://notification:${NOTIFICATION_DB_PASSWORD:?set NOTIFICATION_DB_PASSWORD in .env}@notification-db:5432/notification
+      NOTIFICATION_JWKS_URL: http://auth:8000/.well-known/jwks.json
+    depends_on:
+      notification-migrate:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:8005:8000"
     healthcheck:

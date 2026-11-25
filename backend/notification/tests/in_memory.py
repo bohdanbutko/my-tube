@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Self
 from uuid import UUID
 
+from notification.application.ports import InboxEntry
 from notification.domain.video_record import VideoRecord
 
 
@@ -13,6 +14,7 @@ class InMemoryDatabase:
 
     emails: dict[UUID, str] = field(default_factory=dict)
     videos: dict[UUID, VideoRecord] = field(default_factory=dict)
+    inbox: list[InboxEntry] = field(default_factory=list)
 
 
 class InMemoryEmails:
@@ -40,7 +42,26 @@ class InMemoryVideos:
 
     async def waiting_for(self, author_id: UUID) -> list[UUID]:
         every = {**self._database.videos, **self.staged}
-        return [r.video_id for r in every.values() if r.author_id == author_id and r.waits_for_a_message()]
+        return [r.video_id for r in every.values() if r.author_id == author_id and r.waits_for_an_email()]
+
+
+class InMemoryInbox:
+    """What the authors are told in the application: one list for every user, numbered as the real table numbers it."""
+
+    def __init__(self, database: InMemoryDatabase) -> None:
+        self._database = database
+        self.staged: list[InboxEntry] = []
+
+    async def add(self, user_id: UUID, video_id: UUID, kind: str, title: str, message: str | None) -> None:
+        number = len(self._database.inbox) + len(self.staged) + 1
+        self.staged.append(InboxEntry(number, user_id, video_id, kind, title, message))
+
+    async def after(self, user_id: UUID, after_id: int, limit: int) -> list[InboxEntry]:
+        every = [*self._database.inbox, *self.staged]
+        return [e for e in every if e.user_id == user_id and e.id > after_id][:limit]
+
+    async def latest_id(self, user_id: UUID) -> int:
+        return max((e.id for e in self._database.inbox if e.user_id == user_id), default=0)
 
 
 class InMemoryUnitOfWork:
@@ -50,6 +71,7 @@ class InMemoryUnitOfWork:
         self._database = database
         self.emails = InMemoryEmails(database)
         self.videos = InMemoryVideos(database)
+        self.inbox = InMemoryInbox(database)
 
     async def __aenter__(self) -> Self:
         return self
@@ -60,6 +82,7 @@ class InMemoryUnitOfWork:
     async def commit(self) -> None:
         self._database.emails.update(self.emails.staged)
         self._database.videos.update(self.videos.staged)
+        self._database.inbox.extend(self.inbox.staged)
 
 
 @dataclass(frozen=True)

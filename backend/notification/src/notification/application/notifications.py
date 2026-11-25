@@ -1,18 +1,20 @@
 from collections.abc import Callable
 from uuid import UUID
 
-from notification.application.messages import email_for
+from notification.application.messages import email_for, explanation
 from notification.application.ports import Mailer, UnitOfWork
-from notification.domain.video_record import VideoRecord
+from notification.domain.video_record import Outcome, VideoRecord
 
 
 class Notifications:
     """What the events of the other services mean for the authors: it remembers what each event tells, and when the
-    author, the title, the result, and the email address of the author are all known, sends the email, once for each
-    result.
+    author, the title, and the result of a video are known, tells the author in the application (an entry in the inbox,
+    which the real-time stream carries to the open pages) and, when the address of the author is known too, by email.
+    Each result is told once in each way.
 
-    The email is sent before the video is marked as told, in the same transaction, so a crash in between sends it again
-    (at least once) and never loses it.
+    The two are separate transactions, so a mail server that is down does not hold back the entry in the application.
+    The email is sent before the video is marked as emailed, in the same transaction, so a crash in between sends it
+    again (at least once) and never loses it.
     """
 
     def __init__(self, unit_of_work: Callable[[], UnitOfWork], mailer: Mailer) -> None:
@@ -25,7 +27,7 @@ class Notifications:
             waiting = await work.videos.waiting_for(user_id)
             await work.commit()
         for video_id in waiting:  # their author had no address until now
-            await self._deliver(video_id)
+            await self._email(video_id)
 
     async def video_uploaded(self, video_id: UUID, author_id: UUID, title: str) -> None:
         await self._learn(video_id, lambda record: record.with_upload(author_id, title))
@@ -40,17 +42,29 @@ class Notifications:
         async with self._unit_of_work() as work:
             await work.videos.save(change(await work.videos.get(video_id)))
             await work.commit()
-        await self._deliver(video_id)
+        await self._announce(video_id)
+        await self._email(video_id)
 
-    async def _deliver(self, video_id: UUID) -> None:
+    async def _announce(self, video_id: UUID) -> None:
         async with self._unit_of_work() as work:
             record = await work.videos.get(video_id)
-            if not record.can_be_told() or record.author_id is None:
+            if not record.can_be_announced() or record.author_id is None or record.title is None:
+                return
+            kind = "video_ready" if record.outcome == Outcome.READY else "video_failed"
+            message = explanation(record) if record.outcome == Outcome.FAILED else None
+            await work.inbox.add(record.author_id, video_id, kind, record.title, message)
+            await work.videos.save(record.with_announcement())
+            await work.commit()
+
+    async def _email(self, video_id: UUID) -> None:
+        async with self._unit_of_work() as work:
+            record = await work.videos.get(video_id)
+            if not record.can_be_emailed() or record.author_id is None:
                 return
             email = await work.emails.find(record.author_id)
             if email is None:
                 return
             subject, body = email_for(record)
             await self._mailer.send(email, subject, body)
-            await work.videos.save(record.told())
+            await work.videos.save(record.with_email_sent())
             await work.commit()
