@@ -72,6 +72,7 @@ services:
     command: ["python", "-m", "auth.outbox_publisher"]
     environment:
       OTEL_SERVICE_NAME: auth-outbox-publisher
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       AUTH_DATABASE_URL: postgresql+psycopg://auth:${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env}@auth-db:5432/auth
       AUTH_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       AUTH_SCHEMA_REGISTRY_URL: http://schema-registry:8081

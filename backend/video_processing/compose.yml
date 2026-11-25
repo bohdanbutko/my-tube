@@ -69,6 +69,7 @@ services:
     command: ["python", "-m", "video_processing.consumer"]
     environment:
       OTEL_SERVICE_NAME: video-processing-consumer
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       VIDEO_PROCESSING_DATABASE_URL: postgresql+psycopg://processing:${VIDEO_PROCESSING_DB_PASSWORD:?set VIDEO_PROCESSING_DB_PASSWORD in .env}@video-processing-db:5432/processing
       VIDEO_PROCESSING_RABBITMQ_URL: amqp://${RABBITMQ_USER:?set RABBITMQ_USER in .env}:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}@rabbitmq:5672/
       VIDEO_PROCESSING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
@@ -90,6 +91,7 @@ services:
     command: ["python", "-m", "video_processing.worker"]
     environment:
       OTEL_SERVICE_NAME: video-processing-worker
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       VIDEO_PROCESSING_DATABASE_URL: postgresql+psycopg://processing:${VIDEO_PROCESSING_DB_PASSWORD:?set VIDEO_PROCESSING_DB_PASSWORD in .env}@video-processing-db:5432/processing
       VIDEO_PROCESSING_RABBITMQ_URL: amqp://${RABBITMQ_USER:?set RABBITMQ_USER in .env}:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}@rabbitmq:5672/
       VIDEO_PROCESSING_STORAGE_ENDPOINT: http://storage:9000
@@ -114,6 +116,7 @@ services:
     command: ["python", "-m", "video_processing.outbox_publisher"]
     environment:
       OTEL_SERVICE_NAME: video-processing-outbox-publisher
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       VIDEO_PROCESSING_DATABASE_URL: postgresql+psycopg://processing:${VIDEO_PROCESSING_DB_PASSWORD:?set VIDEO_PROCESSING_DB_PASSWORD in .env}@video-processing-db:5432/processing
       VIDEO_PROCESSING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       VIDEO_PROCESSING_SCHEMA_REGISTRY_URL: http://schema-registry:8081
