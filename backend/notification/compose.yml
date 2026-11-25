@@ -47,8 +47,8 @@ services:
     restart: "no"
 
   # Reads identity-events, video-uploads and video-processing, keeps the directory of the addresses, and sends the emails
-  # (E8). The image of the service, another command. Kafka and Schema Registry come from the root Compose file; until
-  # they are up it logs the failure and tries again.
+  # (E8). The image of the service, another command. Kafka, Schema Registry, and Mailpit come from the root Compose file;
+  # until they are up it logs the failure and tries again.
   notification-consumer:
     logging: *logging
     build:
@@ -65,8 +65,6 @@ services:
     depends_on:
       notification-migrate:
         condition: service_completed_successfully
-      mailpit:
-        condition: service_healthy
     # a signal stops the consumer after the event it is handling
     stop_grace_period: 30s
 
