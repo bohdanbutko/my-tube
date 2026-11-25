@@ -52,6 +52,6 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
         )
     )
     app.include_router(create_video_page_router(GetVideoPageHandler(PostgresVideoPageReadModel(sessions))))
-    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins)
+    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_headers=["Authorization"])
 
     return app

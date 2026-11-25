@@ -81,3 +81,19 @@ def test_preflight_from_other_origin_is_rejected():
 
     assert response.status_code == 400
     assert ALLOW_ORIGIN not in response.headers
+
+
+def test_preflight_of_a_request_with_the_access_token_is_allowed():
+    client = _make_client(["http://allowed.test"])
+
+    response = client.options(
+        "/me/videos",
+        headers={
+            "Origin": "http://allowed.test",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization",
+        },
+    )
+
+    assert response.status_code == 200
+    assert "authorization" in response.headers["access-control-allow-headers"].lower()

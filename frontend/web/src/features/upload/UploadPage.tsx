@@ -99,8 +99,8 @@ export function UploadPage() {
       <AuthLayout title="Done">
         <p className="text-center">Your video is uploaded.</p>
         <p className="mt-2 text-center text-sm text-muted-foreground">
-          It is being processed and shows up in the feed in a minute or two (a long video takes
-          longer).
+          It is being processed (a minute or two, a long video takes longer): follow it in my
+          videos, it shows up in the feed when it is ready.
         </p>
         <button
           type="button"
@@ -112,8 +112,11 @@ export function UploadPage() {
         >
           Upload another
         </button>
-        <Link to="/" className="mt-4 block text-center text-sm text-primary hover:underline">
-          Go to the feed
+        <Link
+          to="/my-videos"
+          className="mt-4 block text-center text-sm text-primary hover:underline"
+        >
+          Go to my videos
         </Link>
       </AuthLayout>
     );

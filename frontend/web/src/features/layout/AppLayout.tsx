@@ -9,6 +9,9 @@ export function AppLayout() {
           my-tube
         </Link>
         <nav className="flex gap-6">
+          <Link to="/my-videos" className="text-primary hover:underline">
+            My videos
+          </Link>
           <Link to="/upload" className="text-primary hover:underline">
             Upload
           </Link>

@@ -5,6 +5,7 @@ import { config } from "@/config";
 
 export type FeedItem = components["schemas"]["FeedItemResponse"];
 export type VideoPage = components["schemas"]["VideoPageResponse"];
+export type MyVideo = components["schemas"]["MyVideoResponse"];
 
 const AUTHOR = "0191a0de-0000-7000-8000-0000000000aa";
 
@@ -80,6 +81,36 @@ export function fakeStreaming(options: { missing?: boolean } = {}) {
       return new HttpResponse(new Uint8Array([0xff, 0xd8, 0xff]), {
         headers: { "Content-Type": "image/jpeg" },
       });
+    }),
+  ];
+  return { state, handlers };
+}
+
+/** A video of the signed-in author. Video `n` was uploaded `n` minutes after the first one. */
+export function myVideo(n: number, status: MyVideo["status"], failureReason?: string): MyVideo {
+  const ready = status === "ready";
+  return {
+    video_id: `0191a0de-0000-7000-8000-${String(n).padStart(12, "0")}`,
+    title: `Video ${n}`,
+    status,
+    uploaded_at: new Date(Date.UTC(2026, 9, 29, 12, n)).toISOString(),
+    preview: ready ? { bucket: "processed-videos", key: `${n}/preview.jpg` } : null,
+    duration_seconds: ready ? 60 * n + 5 : null,
+    failure_reason: failureReason ?? null,
+  };
+}
+
+/**
+ * "My videos" of the catalog: each request gets the next answer of `answers` (the last one again and again), so a test
+ * can show a video that was processing and is ready a moment later. It remembers the `Authorization` it saw.
+ */
+export function fakeMyVideos(...answers: MyVideo[][]) {
+  const state = { authorizations: [] as (string | null)[] };
+  const handlers: RequestHandler[] = [
+    http.get(`${config.videoCatalogUrl}/me/videos`, ({ request }) => {
+      const items = answers[Math.min(state.authorizations.length, answers.length - 1)] ?? [];
+      state.authorizations.push(request.headers.get("Authorization"));
+      return HttpResponse.json({ items, next_cursor: null });
     }),
   ];
   return { state, handlers };

@@ -55,7 +55,10 @@ describe("the upload page", () => {
     expect(state.completed).toBe(1);
     // the video is not in the feed yet: it is made ready first, which takes a while for a long one
     expect(screen.getByText(/being processed/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Go to the feed" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Go to my videos" })).toHaveAttribute(
+      "href",
+      "/my-videos",
+    );
   });
 
   it("shows how far the upload is while the parts go, and stops when asked", async () => {

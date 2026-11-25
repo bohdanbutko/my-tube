@@ -7,6 +7,7 @@ import { SignUpPage } from "@/features/auth/SignUpPage";
 import { AppLayout } from "@/features/layout/AppLayout";
 import { UploadPage } from "@/features/upload/UploadPage";
 import { FeedPage } from "@/features/videos/FeedPage";
+import { MyVideosPage } from "@/features/videos/MyVideosPage";
 import { VideoPage } from "@/features/videos/VideoPage";
 
 export const routes: RouteObject[] = [
@@ -25,6 +26,7 @@ export const routes: RouteObject[] = [
         children: [
           { path: "/", element: <FeedPage /> },
           { path: "/videos/:videoId", element: <VideoPage /> },
+          { path: "/my-videos", element: <MyVideosPage /> },
         ],
       },
       { path: "/account", element: <AccountPage /> },
