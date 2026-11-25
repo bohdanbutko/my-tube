@@ -5,6 +5,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from mytube_common.auth import JwksClient, JwtVerifier
+from mytube_common.observability import setup_observability
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from notification.adapters.inbound.http.authentication import create_current_account
@@ -31,6 +32,7 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
         await engine.dispose()
 
     app = FastAPI(lifespan=lifespan)
+    setup_observability(app)
 
     # Routers
     app.include_router(health_router)

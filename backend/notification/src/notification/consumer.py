@@ -2,7 +2,9 @@
 
 import asyncio
 
-from mytube_common.kafka import KafkaEventConsumer
+from aiosmtplib import SMTPException
+from mytube_common.kafka import KafkaEventConsumer, RetryPolicy
+from mytube_common.process import keep_running, run_process
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from notification.adapters.inbound.messaging.events import (
@@ -16,7 +18,10 @@ from notification.adapters.outbound.postgres.unit_of_work import PostgresUnitOfW
 from notification.adapters.outbound.smtp.mailer import SmtpMailer
 from notification.application.notifications import Notifications
 from notification.settings import ConsumerSettings
-from notification.supervision import keep_running, run_process
+
+# An event that cannot be handled goes to `<topic>.dlq` after a few attempts. A mail server that is down is not a poison
+# (like a database that is down): the consumer stops, starts again, and the event is delivered again.
+RETRY = RetryPolicy(transient=(SMTPException,))
 
 
 async def run_consumer(settings: ConsumerSettings, stop: asyncio.Event) -> None:
@@ -33,6 +38,7 @@ async def run_consumer(settings: ConsumerSettings, stop: asyncio.Event) -> None:
         [IDENTITY_TOPIC, UPLOADS_TOPIC, PROCESSING_TOPIC],
         event_handlers(notifications),
         reader_schemas=READER_SCHEMAS,
+        retry=RETRY,
     )
     try:
         await keep_running(lambda: consumer.run(stop), stop, "the consumer")

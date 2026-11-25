@@ -18,6 +18,8 @@ services:
         required: false
     # In the container the database is reached by its Compose service name (this overrides .env).
     environment:
+      OTEL_SERVICE_NAME: notification
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       NOTIFICATION_DATABASE_URL: postgresql+psycopg://notification:${NOTIFICATION_DB_PASSWORD:?set NOTIFICATION_DB_PASSWORD in .env}@notification-db:5432/notification
       NOTIFICATION_JWKS_URL: http://auth:8000/.well-known/jwks.json
     depends_on:
@@ -65,6 +67,7 @@ services:
     command: ["python", "-m", "notification.consumer"]
     environment:
       OTEL_SERVICE_NAME: notification-consumer
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       NOTIFICATION_DATABASE_URL: postgresql+psycopg://notification:${NOTIFICATION_DB_PASSWORD:?set NOTIFICATION_DB_PASSWORD in .env}@notification-db:5432/notification
       NOTIFICATION_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       NOTIFICATION_SCHEMA_REGISTRY_URL: http://schema-registry:8081

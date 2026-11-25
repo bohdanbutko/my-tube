@@ -155,3 +155,35 @@ async def test_the_authors_get_one_email_each_whichever_order_the_three_topics_d
 
 async def _directory_is(engine: AsyncEngine, expected: dict[str, str]) -> bool:
     return {str(row["user_id"]): row["email"] for row in await rows(engine, emails)} == expected
+
+
+async def test_an_event_that_cannot_be_handled_goes_to_the_dead_letters_and_the_next_one_is_handled(
+    kafka_stack: KafkaStack, database_url: str, engine: AsyncEngine, mailpit: Mailpit
+):
+    for topic in (f"{UPLOADS}.dlq", f"{PROCESSING}.dlq", f"{IDENTITY}.dlq"):  # the topics themselves exist from before
+        kafka_stack.create_topic(topic)
+    settings = ConsumerSettings(
+        database_url=database_url,
+        kafka_bootstrap_servers=kafka_stack.bootstrap_servers,
+        schema_registry_url=kafka_stack.registry_url,
+        smtp_host=mailpit.host,
+        smtp_port=mailpit.smtp_port,
+    )
+    user, video = str(uuid7()), str(uuid7())
+    broker = KafkaEventBroker(kafka_stack.bootstrap_servers, kafka_stack.registry_url, WRITER_SCHEMAS)
+    stop = asyncio.Event()
+    consumer = asyncio.create_task(run_consumer(settings, stop))
+    try:
+        # the author is not an id: the handler cannot make anything of it, however often it tries
+        await broker.publish(UPLOADS, uploaded(str(uuid7()), "nobody", "Poison"))
+        await broker.publish(IDENTITY, registered(user, "fine@example.com"))
+        await broker.publish(UPLOADS, uploaded(video, user, "Fine"))
+        await broker.publish(PROCESSING, ready(video))
+        await until(lambda: len(mailpit.messages()) == 1)
+        await until(lambda: kafka_stack.message_count(f"{UPLOADS}.dlq") == 1)
+    finally:
+        await broker.close()
+        stop.set()
+        await asyncio.wait_for(consumer, timeout=30)
+
+    assert [m["Subject"] for m in mailpit.messages()] == ['Your video "Fine" is ready']
