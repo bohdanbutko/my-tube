@@ -3,6 +3,8 @@ paths:
   - "src/video_catalog/application/queries/**"
   - "src/video_catalog/infrastructure/postgres/feed.py"
   - "src/video_catalog/infrastructure/postgres/video_page.py"
+  - "src/video_catalog/application/queries/get_my_videos.py"
+  - "src/video_catalog/infrastructure/postgres/my_videos.py"
   - "src/video_catalog/presentation/http/**"
   - "migrations/**"
 ---
@@ -20,6 +22,15 @@ paths:
 
 ## The page of a video
 
-`GET /videos/{video_id}` is public too. It is a query like the feed (`GetVideoPageHandler`, `VideoPageReadModel`, `PostgresVideoPageReadModel`) and shows the same videos: ready and described. For any other video (unknown, still processing, failed, no upload event read yet) the answer is a **404**, so the page does not tell that a hidden video exists; the author sees the statuses of their own videos in "my videos" (E6-S4). A value that is not an id is a 422.
+`GET /videos/{video_id}` is public too. It is a query like the feed (`GetVideoPageHandler`, `VideoPageReadModel`, `PostgresVideoPageReadModel`) and shows the same videos: ready and described. For any other video (unknown, still processing, failed, no upload event read yet) the answer is a **404**, so the page does not tell that a hidden video exists; the author sees the statuses of their own videos in "my videos" (below). A value that is not an id is a 422.
 
 The answer has the id, title, description, author id, `ready_at`, the duration, the `preview` (`bucket`, `key`), and `playback`: the `bucket`, the key of the master playlist, and the renditions (name, size, bitrate, the key of the playlist). Keys, not URLs, as in the feed: how the player reaches the files is the job of `video_streaming` (E7).
+
+## My videos (E6-S4)
+
+`GET /me/videos?cursor=&limit=` is the one endpoint that needs an access token (the same JWKS check as `video_uploading`, `presentation/http/authentication.py`; a missing or bad token is a 401, keys of `auth` that cannot be had a 503). It answers `{items, next_cursor}`: the videos of the author in the token, in **any** status, newest upload first.
+
+- **A query like the feed** (`GetMyVideosHandler`, `MyVideosReadModel`, `PostgresMyVideosReadModel`); the page is cut by the same `cut_page` and the cursor is the same opaque string (`presentation/http/cursor.py`).
+- **The order is the time of the upload** (`uploaded_at`, the time of the `VideoUploaded` event), then the id: the feed's `ready_at` does not exist while a video is processing. The index is `videos_by_author (author_id, uploaded_at DESC, video_id DESC)`. A video whose upload event has not been read has no author and is not listed. Migration `a3c1f0b8d2e4` fills `uploaded_at` of the old videos with `ready_at` (the real time was not kept), or with the time of the migration.
+- **An item** has the id, title, `status` (`uploaded` is a video that is being processed, `ready`, `failed`), `uploaded_at`, and only when they exist: the `preview` and the duration (ready), the `failure_reason` code (failed; the message is not shown).
+- The path is `/me/videos`, not `/videos/mine`: `/videos/{video_id}` would take `mine` and answer 422.

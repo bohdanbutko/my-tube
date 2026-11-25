@@ -18,6 +18,7 @@ videos = Table(
     Column("preview_key", Text),
     Column("duration_seconds", Double),
     Column("renditions", JSONB(none_as_null=True)),
+    Column("uploaded_at", DateTime(timezone=True)),
     Column("ready_at", DateTime(timezone=True)),
     Column("failure_reason", Text),
     Column("failure_message", Text),
@@ -30,3 +31,6 @@ Index(
     videos.c.video_id.desc(),
     postgresql_where=text("status = 'ready' AND author_id IS NOT NULL"),
 )
+
+# "My videos": the videos of one author in any status, newest upload first.
+Index("videos_by_author", videos.c.author_id, videos.c.uploaded_at.desc(), videos.c.video_id.desc())

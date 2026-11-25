@@ -45,6 +45,7 @@ class Video:
     title: str | None = None
     description: str | None = None
     player_data: PlayerData | None = None
+    uploaded_at: datetime | None = None  # the time of the upload event; it orders "my videos"
     ready_at: datetime | None = None
     failure_reason: str | None = None
     failure_message: str | None = None
@@ -53,10 +54,11 @@ class Video:
     def new(cls, video_id: UUID) -> Video:
         return cls(video_id, VideoStatus.UPLOADED)
 
-    def register_upload(self, author_id: UUID, title: str, description: str) -> Video:
+    def register_upload(self, author_id: UUID, title: str, description: str, at: datetime) -> Video:
+        """`at` is the time of the event. A second upload event of the video changes nothing."""
         if self.author_id is not None:
             return self
-        return replace(self, author_id=author_id, title=title, description=description)
+        return replace(self, author_id=author_id, title=title, description=description, uploaded_at=at)
 
     def mark_ready(self, player_data: PlayerData, at: datetime) -> Video:
         """`at` is the time of the event, and the first one stays: it orders the feed."""

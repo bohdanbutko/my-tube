@@ -5,6 +5,7 @@ from typing import Self
 from uuid import UUID
 
 from video_catalog.application.queries.get_feed import FeedCursor, FeedItem
+from video_catalog.application.queries.get_my_videos import MyVideo, MyVideosCursor
 from video_catalog.application.queries.get_video_page import VideoPage
 from video_catalog.domain.video import Video
 
@@ -67,3 +68,20 @@ class InMemoryVideoPages:
 
     async def find(self, video_id: UUID) -> VideoPage | None:
         return self._pages.get(video_id)
+
+
+class InMemoryMyVideos:
+    """The videos of authors; like the real read model it gives one author's, newest upload first, then by id."""
+
+    def __init__(self, videos: list[tuple[UUID, MyVideo]] | None = None) -> None:
+        self.videos = videos or []  # (author, video)
+        self.asked: list[tuple[UUID, MyVideosCursor | None, int]] = []
+
+    async def after(self, author_id: UUID, cursor: MyVideosCursor | None, limit: int) -> list[MyVideo]:
+        self.asked.append((author_id, cursor, limit))
+        own = sorted(
+            (v for a, v in self.videos if a == author_id), key=lambda v: (v.uploaded_at, v.video_id), reverse=True
+        )
+        if cursor is not None:
+            own = [v for v in own if (v.uploaded_at, v.video_id) < (cursor.uploaded_at, cursor.video_id)]
+        return own[:limit]

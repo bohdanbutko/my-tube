@@ -8,6 +8,7 @@ from video_catalog.domain.video import PlayerData, Rendition, Video, VideoStatus
 
 READY_AT = datetime(2026, 10, 29, 12, 0, tzinfo=UTC)
 AUTHOR = uuid7()
+UPLOADED_AT = datetime(2026, 10, 29, 11, 0, tzinfo=UTC)
 PLAYER_DATA = PlayerData(
     bucket="processed-videos",
     master_playlist_key="v/hls/master.m3u8",
@@ -22,7 +23,7 @@ def new_video() -> Video:
 
 
 def uploaded(video: Video) -> Video:
-    return video.register_upload(AUTHOR, "A title", "A description")
+    return video.register_upload(AUTHOR, "A title", "A description", UPLOADED_AT)
 
 
 def ready(video: Video) -> Video:
@@ -44,13 +45,14 @@ def test_the_upload_gives_the_author_and_the_text_and_leaves_the_status():
     video = uploaded(new_video())
 
     assert (video.author_id, video.title, video.description) == (AUTHOR, "A title", "A description")
+    assert video.uploaded_at == UPLOADED_AT
     assert video.status == VideoStatus.UPLOADED
 
 
 def test_a_second_upload_of_the_same_video_changes_nothing():
     video = uploaded(new_video())
 
-    assert video.register_upload(uuid7(), "Another title", "Another text") == video
+    assert video.register_upload(uuid7(), "Another title", "Another text", UPLOADED_AT + timedelta(hours=1)) == video
 
 
 def test_a_video_that_is_ready_has_its_player_data_and_the_time_it_became_ready():

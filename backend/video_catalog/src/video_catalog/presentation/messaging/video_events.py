@@ -71,7 +71,9 @@ def video_event_handlers(
 
     async def on_uploaded(event: EventEnvelope) -> None:
         p = event.payload
-        await register(RegisterUploadedVideo(UUID(p["video_id"]), UUID(p["author_id"]), p["title"], p["description"]))
+        await register(
+            RegisterUploadedVideo(UUID(p["video_id"]), UUID(p["author_id"]), p["title"], p["description"], event.time)
+        )
 
     async def on_ready(event: EventEnvelope) -> None:
         p = event.payload

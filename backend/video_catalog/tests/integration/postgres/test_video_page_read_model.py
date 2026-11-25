@@ -13,6 +13,7 @@ pytestmark = pytest.mark.integration
 
 READY_AT = datetime(2026, 10, 29, 12, 0, 0, 123456, tzinfo=UTC)
 AUTHOR = uuid7()
+UPLOADED_AT = datetime(2026, 10, 29, 11, 0, tzinfo=UTC)
 
 
 def player_data(video_id: UUID) -> PlayerData:
@@ -50,7 +51,9 @@ async def store(unit_of_work, change: Callable[[Video], Video]) -> UUID:
 async def test_the_page_of_a_ready_described_video_has_all_it_needs_to_show_and_to_play_it(unit_of_work, pages):
     video_id = await store(
         unit_of_work,
-        lambda v: v.register_upload(AUTHOR, "Cats", "Two cats").mark_ready(player_data(v.video_id), READY_AT),
+        lambda v: v.register_upload(AUTHOR, "Cats", "Two cats", UPLOADED_AT).mark_ready(
+            player_data(v.video_id), READY_AT
+        ),
     )
 
     page = await pages.find(video_id)
@@ -72,8 +75,10 @@ async def test_the_page_of_a_ready_described_video_has_all_it_needs_to_show_and_
 
 
 async def test_a_video_that_is_unknown_not_ready_failed_or_not_described_has_no_page(unit_of_work, pages):
-    still_processing = await store(unit_of_work, lambda v: v.register_upload(AUTHOR, "Cats", "Two cats"))
-    failed = await store(unit_of_work, lambda v: v.register_upload(AUTHOR, "Cats", "Two cats").mark_failed("x", "y"))
+    still_processing = await store(unit_of_work, lambda v: v.register_upload(AUTHOR, "Cats", "Two cats", UPLOADED_AT))
+    failed = await store(
+        unit_of_work, lambda v: v.register_upload(AUTHOR, "Cats", "Two cats", UPLOADED_AT).mark_failed("x", "y")
+    )
     not_described = await store(unit_of_work, lambda v: v.mark_ready(player_data(v.video_id), READY_AT))
 
     for video_id in (uuid7(), still_processing, failed, not_described):

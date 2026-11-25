@@ -5,6 +5,10 @@ class Settings(BaseSettings):
     cors_origins: list[str] = []
     database_url: str  # postgresql+psycopg://user:password@host:5432/database
 
+    # Who asks for "my videos": the keys of the access tokens come from the JWKS of auth (0034).
+    jwks_url: str
+    jwt_issuer: str = "mytube-auth"
+
     model_config = SettingsConfigDict(env_prefix="VIDEO_CATALOG_")
 
 
