@@ -21,7 +21,7 @@ OTHER_DATA = PlayerData("processed-videos", "v/hls/master.m3u8", "v/preview.jpg"
 
 UPLOADED = UploadRegistered(AUTHOR, "A title", "A text", AT)
 READY = VideoBecameReady(DATA, AT)
-FAILED = ProcessingFailed("not_a_video", "no video stream")
+FAILED = ProcessingFailed("not_a_video", "no video stream", retryable=False)
 
 Command = Callable[[Video], Video]
 
@@ -53,7 +53,11 @@ def when(given: list[VideoEvent], command: Command) -> Video:
         ([READY], ready(OTHER_DATA, AT + timedelta(days=1)), [VideoBecameReady(OTHER_DATA, AT + timedelta(days=1))]),
         ([FAILED], fail, []),
         ([FAILED], ready(DATA), [READY]),
-        ([FAILED], lambda v: v.mark_failed("too_long", "an hour"), [ProcessingFailed("too_long", "an hour")]),
+        (
+            [FAILED],
+            lambda v: v.mark_failed("too_long", "an hour"),
+            [ProcessingFailed("too_long", "an hour", retryable=False)],
+        ),
         ([UPLOADED], ready(DATA), [READY]),
         (
             [READY],
@@ -101,3 +105,22 @@ def test_each_event_counts_in_the_version_and_the_first_time_of_ready_stays():
     video = Video.replay(uuid7(), [READY, VideoBecameReady(OTHER_DATA, AT + timedelta(days=1))])
 
     assert (video.version, video.ready_at, video.player_data) == (2, AT, OTHER_DATA)
+
+
+@pytest.mark.parametrize(
+    ("reason", "retryable"),
+    [
+        ("transcoding_failed", True),
+        ("retries_exhausted", True),
+        ("not_a_video", False),
+        ("too_long", False),
+        ("source_missing", False),
+        ("a_reason_nobody_knows_yet", True),
+    ],
+)
+def test_a_failure_says_whether_processing_the_video_again_could_help(reason, retryable):
+    """When the file itself is the problem (not a video, too long, gone) another try gives the same."""
+    video = Video.new(uuid7()).mark_failed(reason, "a message")
+
+    assert video.failure_retryable is retryable
+    assert video.new_events == (ProcessingFailed(reason, "a message", retryable),)

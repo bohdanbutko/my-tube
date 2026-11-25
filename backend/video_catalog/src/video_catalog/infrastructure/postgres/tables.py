@@ -44,6 +44,7 @@ video_events = Table(
     Column("video_id", Uuid, primary_key=True),
     Column("version", Integer, primary_key=True),
     Column("type", Text, nullable=False),
+    Column("schema_version", Integer, nullable=False, server_default=text("1")),
     Column("data", JSONB, nullable=False),
     Column("recorded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )

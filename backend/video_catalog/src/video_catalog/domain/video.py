@@ -8,6 +8,9 @@ from video_catalog.domain.errors import InvalidTransition
 from video_catalog.domain.events import ProcessingFailed, UploadRegistered, VideoBecameReady, VideoEvent
 from video_catalog.domain.player_data import PlayerData
 
+# The reasons (of `video_processing`) for which the file itself is the problem: processing it again gives the same.
+PERMANENT_FAILURES = frozenset({"not_a_video", "too_long", "source_missing"})
+
 
 class VideoStatus(StrEnum):
     UPLOADED = "uploaded"
@@ -38,6 +41,7 @@ class Video:
     ready_at: datetime | None = None
     failure_reason: str | None = None
     failure_message: str | None = None
+    failure_retryable: bool | None = None
     version: int = 0  # how many events the video has, stored or not
     new_events: tuple[VideoEvent, ...] = field(default=(), compare=False)
 
@@ -71,10 +75,15 @@ class Video:
                     ready_at=self.ready_at or event.at,  # the first time stays: it orders the feed
                     failure_reason=None,
                     failure_message=None,
+                    failure_retryable=None,
                 )
             case ProcessingFailed():
                 changed = replace(
-                    self, status=VideoStatus.FAILED, failure_reason=event.reason, failure_message=event.message
+                    self,
+                    status=VideoStatus.FAILED,
+                    failure_reason=event.reason,
+                    failure_message=event.message,
+                    failure_retryable=event.retryable,
                 )
             case _:
                 assert_never(event)
@@ -101,4 +110,4 @@ class Video:
             raise InvalidTransition(f"the video {self.video_id} is ready and cannot fail")
         if self.status == VideoStatus.FAILED and (self.failure_reason, self.failure_message) == (reason, message):
             return self
-        return self._record(ProcessingFailed(reason, message))
+        return self._record(ProcessingFailed(reason, message, retryable=reason not in PERMANENT_FAILURES))
