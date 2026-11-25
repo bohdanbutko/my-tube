@@ -32,4 +32,12 @@ class ProcessingFailed:
     retryable: bool  # whether processing the video again could help (not when the file itself is the problem)
 
 
-type VideoEvent = UploadRegistered | VideoBecameReady | ProcessingFailed
+@dataclass(frozen=True)
+class DetailsChanged:
+    """The author changed the title and the description (both are kept whole, as they are after the change)."""
+
+    title: str
+    description: str
+
+
+type VideoEvent = UploadRegistered | VideoBecameReady | ProcessingFailed | DetailsChanged

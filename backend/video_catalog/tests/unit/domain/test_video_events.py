@@ -7,8 +7,14 @@ from uuid import uuid7
 
 import pytest
 
-from video_catalog.domain.errors import InvalidTransition
-from video_catalog.domain.events import ProcessingFailed, UploadRegistered, VideoBecameReady, VideoEvent
+from video_catalog.domain.errors import InvalidDetails, InvalidTransition, NotTheAuthor, UnknownVideo
+from video_catalog.domain.events import (
+    DetailsChanged,
+    ProcessingFailed,
+    UploadRegistered,
+    VideoBecameReady,
+    VideoEvent,
+)
 from video_catalog.domain.player_data import PlayerData, Rendition
 from video_catalog.domain.video import Video, VideoStatus
 
@@ -124,3 +130,73 @@ def test_a_failure_says_whether_processing_the_video_again_could_help(reason, re
 
     assert video.failure_retryable is retryable
     assert video.new_events == (ProcessingFailed(reason, "a message", retryable),)
+
+
+def change(video: Video) -> Video:
+    return video.change_details(AUTHOR, "  A better title  ", "A better text")
+
+
+CHANGED = DetailsChanged("A better title", "A better text")
+
+
+@pytest.mark.parametrize(
+    ("given", "command", "then"),
+    [
+        ([UPLOADED], change, [CHANGED]),
+        ([UPLOADED, READY], change, [CHANGED]),
+        ([UPLOADED, FAILED], change, [CHANGED]),
+        ([UPLOADED, CHANGED], change, []),
+        ([UPLOADED], lambda v: v.change_details(AUTHOR, "A title", "A text"), []),
+        ([UPLOADED], lambda v: v.change_details(AUTHOR, "  A title ", "A text"), []),
+        ([UPLOADED], lambda v: v.change_details(AUTHOR, "A title", ""), [DetailsChanged("A title", "")]),
+    ],
+    ids=[
+        "the-author-changes-the-text",
+        "of-a-ready-video-too",
+        "of-a-failed-video-too",
+        "the-same-change-again-records-nothing",
+        "no-change-records-nothing",
+        "spaces-around-the-title-are-not-a-change",
+        "an-empty-description-is-allowed",
+    ],
+)
+def test_the_author_changes_the_title_and_the_description_and_a_change_that_changes_nothing_is_no_event(
+    given, command, then
+):
+    assert when(given, command).new_events == tuple(then)
+
+
+def test_the_change_is_in_the_state_and_the_status_stays():
+    video = when([UPLOADED, READY], change)
+
+    assert (video.title, video.description, video.status) == ("A better title", "A better text", VideoStatus.READY)
+
+
+def test_somebody_else_cannot_change_the_text():
+    with pytest.raises(NotTheAuthor):
+        when([UPLOADED], lambda v: v.change_details(uuid7(), "Hijacked", "Hijacked"))
+
+
+def test_a_video_whose_upload_has_not_been_read_is_unknown_to_everybody_even_to_its_author():
+    with pytest.raises(UnknownVideo):
+        when([READY], change)  # ready, but no author yet
+    with pytest.raises(UnknownVideo):
+        when([], change)
+
+
+@pytest.mark.parametrize(
+    ("title", "description", "field"),
+    [("", "", "title"), ("   ", "", "title"), ("x" * 101, "", "title"), ("A title", "x" * 5001, "description")],
+    ids=["empty-title", "blank-title", "long-title", "long-description"],
+)
+def test_a_title_has_1_to_100_characters_and_a_description_at_most_5000(title, description, field):
+    with pytest.raises(InvalidDetails) as refused:
+        when([UPLOADED], lambda v: v.change_details(AUTHOR, title, description))
+
+    assert refused.value.field == field
+
+
+def test_the_longest_title_and_description_are_allowed():
+    video = when([UPLOADED], lambda v: v.change_details(AUTHOR, "x" * 100, "y" * 5000))
+
+    assert (len(video.title or ""), len(video.description or "")) == (100, 5000)

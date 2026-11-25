@@ -26,6 +26,7 @@ async def store(unit_of_work: Callable[[], PostgresUnitOfWork]) -> None:
         lambda v: v.register_upload(AUTHOR, "Ready", "A text", AT).mark_ready(DATA, AT),
         lambda v: v.register_upload(AUTHOR, "Failed", "A text", AT).mark_failed("not_a_video", "no video stream"),
         lambda v: v.mark_ready(DATA, AT),  # the upload event is not read yet
+        lambda v: v.register_upload(AUTHOR, "Before", "A text", AT).change_details(AUTHOR, "After", "Another text"),
     ):
         async with unit_of_work() as uow:
             video = await uow.videos.get(uuid7())
@@ -45,7 +46,7 @@ async def test_after_the_table_of_the_screens_is_emptied_the_rebuild_gives_back_
 
     count = await rebuild_projection(engine)
 
-    assert count == 4
+    assert count == 5
     assert await by_id(engine) == before
 
 
@@ -61,3 +62,15 @@ async def test_the_rebuild_corrects_a_row_that_disagrees_with_the_events_and_dro
     await rebuild_projection(engine)
 
     assert await by_id(engine) == before
+
+
+async def test_a_changed_title_is_what_the_screens_read_and_what_a_rebuild_gives_back(unit_of_work, engine):
+    await store(unit_of_work)
+
+    rows_now = await by_id(engine)
+    assert {row["title"] for row in rows_now.values()} >= {"After"}
+    assert "Before" not in {row["title"] for row in rows_now.values()}
+    async with engine.begin() as connection:
+        await connection.execute(text("TRUNCATE videos"))
+    await rebuild_projection(engine)
+    assert await by_id(engine) == rows_now

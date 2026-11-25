@@ -8,13 +8,14 @@ from uuid import UUID, uuid7
 import pytest
 from in_memory import InMemoryDatabase, InMemoryUnitOfWork, InMemoryVideos
 
+from video_catalog.application.commands.change_video_details import ChangeVideoDetails, ChangeVideoDetailsHandler
 from video_catalog.application.commands.mark_video_failed import MarkVideoFailed, MarkVideoFailedHandler
 from video_catalog.application.commands.mark_video_ready import MarkVideoReady, MarkVideoReadyHandler
 from video_catalog.application.commands.register_uploaded_video import (
     RegisterUploadedVideo,
     RegisterUploadedVideoHandler,
 )
-from video_catalog.domain.errors import ConcurrentChange
+from video_catalog.domain.errors import ConcurrentChange, NotTheAuthor, UnknownVideo
 from video_catalog.domain.player_data import PlayerData
 from video_catalog.domain.video import VideoStatus
 
@@ -128,3 +129,26 @@ async def test_a_change_that_keeps_meeting_a_concurrent_one_gives_up_after_a_few
         await register(RegisterUploadedVideo(video_id, AUTHOR, "A title", "A text", UPLOADED_AT))
 
     assert database.videos[video_id].title is None  # the upload never got in
+
+
+async def test_the_author_changes_the_text_through_the_command_and_somebody_else_does_not(database, handlers):
+    register, _, _ = handlers
+    video_id = uuid7()
+    await register(RegisterUploadedVideo(video_id, AUTHOR, "A title", "A text", UPLOADED_AT))
+    change = ChangeVideoDetailsHandler(lambda: InMemoryUnitOfWork(database))
+
+    await change(ChangeVideoDetails(video_id, AUTHOR, "A better title", "A better text"))
+    with pytest.raises(NotTheAuthor):
+        await change(ChangeVideoDetails(video_id, uuid7(), "Hijacked", "Hijacked"))
+
+    video = database.videos[video_id]
+    assert (video.title, video.description, video.version) == ("A better title", "A better text", 2)
+
+
+async def test_a_video_nobody_knows_cannot_be_changed(database):
+    change = ChangeVideoDetailsHandler(lambda: InMemoryUnitOfWork(database))
+
+    with pytest.raises(UnknownVideo):
+        await change(ChangeVideoDetails(uuid7(), AUTHOR, "A title", ""))
+
+    assert database.streams == {}  # nothing was made of it

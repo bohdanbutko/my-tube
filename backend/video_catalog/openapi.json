@@ -291,6 +291,24 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VideoDetailsRequest": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "description"
+        ],
+        "title": "VideoDetailsRequest",
+        "type": "object"
+      },
       "VideoPageResponse": {
         "properties": {
           "author_id": {
@@ -566,6 +584,61 @@
           }
         },
         "summary": "Video Page"
+      }
+    },
+    "/videos/{video_id}/details": {
+      "put": {
+        "description": "The author sets the title and the description (the same text again changes nothing).",
+        "operationId": "put_details_videos__video_id__details_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoDetailsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not the author"
+          },
+          "404": {
+            "description": "No such video"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Put Details"
       }
     }
   }
