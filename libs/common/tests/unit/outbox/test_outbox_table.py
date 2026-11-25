@@ -25,6 +25,7 @@ def test_the_table_is_called_outbox_is_added_to_the_given_metadata_and_has_the_e
         "key",
         "time",
         "payload",
+        "traceparent",
         "published_at",
     ]
     assert isinstance(columns.seq.type, BigInteger)
@@ -43,10 +44,10 @@ def test_seq_is_the_primary_key_and_the_id_is_unique():
     assert table.c.id.unique is True
 
 
-def test_only_published_at_may_be_empty():
+def test_only_the_trace_context_and_published_at_may_be_empty():
     nullable = [column.name for column in make().c if column.nullable]
 
-    assert nullable == ["published_at"]
+    assert nullable == ["traceparent", "published_at"]
 
 
 def test_unpublished_rows_have_a_partial_index_on_seq():

@@ -16,5 +16,6 @@ async def save_event(session: AsyncSession, topic: str, envelope: EventEnvelope)
             key=envelope.key,
             time=envelope.time,
             payload=dict(envelope.payload),
+            traceparent=envelope.traceparent,
         )
     )

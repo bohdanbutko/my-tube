@@ -1,4 +1,5 @@
 import logging
+import os
 import sys
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -30,11 +31,36 @@ def setup_observability(app: FastAPI, span_processor: SpanProcessor | None = Non
     resource = Resource.create()
     provider = TracerProvider(resource=resource)
     provider.add_span_processor(span_processor or BatchSpanProcessor(OTLPSpanExporter()))
+    _make_global(provider)
     FastAPIInstrumentor.instrument_app(
         app, tracer_provider=provider, excluded_urls=EXCLUDED_URLS, exclude_spans=["receive", "send"]
     )
     _shutdown_with(app, provider)
     setup_logging(str(resource.attributes["service.name"]))
+
+
+def setup_tracing(span_processor: SpanProcessor | None = None) -> TracerProvider:
+    """Spans for a process without an HTTP application (a consumer, a worker, the outbox publisher): what the library
+    does (publishing and handling an event) and what the code does by hand are spans of the traces of the events.
+
+    The spans go to the collector when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and nowhere otherwise (the trace ids
+    exist all the same). A test passes its own `span_processor`. Returns the provider: `shutdown()` it before the
+    process ends, so the spans that are still waiting are sent.
+    """
+    provider = TracerProvider(resource=Resource.create())
+    if span_processor is None and os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
+        span_processor = BatchSpanProcessor(OTLPSpanExporter())
+    if span_processor is not None:
+        provider.add_span_processor(span_processor)
+    _make_global(provider)
+    return provider
+
+
+def _make_global(provider: TracerProvider) -> None:
+    """The provider of the process, for the spans of the library (`trace.get_tracer`). It is set once: a second call
+    (a test, a second setup) keeps the first, as OpenTelemetry does not allow replacing it."""
+    if isinstance(trace.get_tracer_provider(), trace.ProxyTracerProvider):
+        trace.set_tracer_provider(provider)
 
 
 def _shutdown_with(app: FastAPI, provider: TracerProvider) -> None:

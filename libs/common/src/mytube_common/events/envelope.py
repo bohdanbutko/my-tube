@@ -1,8 +1,10 @@
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Self
 from uuid import UUID, uuid7
+
+from mytube_common.tracing import current_traceparent, is_traceparent
 
 SPEC_VERSION = "1.0"
 
@@ -26,6 +28,9 @@ class EventEnvelope:
     time: datetime  # aware, UTC
     key: str  # id of the entity, keeps its events ordered
     payload: Mapping[str, Any]
+    # The trace the event was made in (W3C `traceparent`): the publisher and the consumer continue it. It describes how
+    # the event travels, not what it is, so two events that differ only in it are equal.
+    traceparent: str | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         for name in ("type", "source", "key"):
@@ -46,8 +51,12 @@ class EventEnvelope:
         payload: Mapping[str, Any],
         id: UUID | None = None,
         time: datetime | None = None,
+        traceparent: str | None = None,
     ) -> Self:
-        return cls(id or uuid7(), type, source, time or datetime.now(UTC), key, payload)
+        """`traceparent` is the trace context of the span the event is made in, unless it is given."""
+        return cls(
+            id or uuid7(), type, source, time or datetime.now(UTC), key, payload, traceparent or current_traceparent()
+        )
 
     def to_headers(self) -> dict[str, bytes]:
         time = self.time.isoformat(timespec="microseconds").removesuffix("+00:00") + "Z"
@@ -58,6 +67,8 @@ class EventEnvelope:
             "ce_source": self.source,
             "ce_time": time,
         }
+        if self.traceparent:
+            values["traceparent"] = self.traceparent
         return {name: value.encode() for name, value in values.items()}
 
     @classmethod
@@ -85,4 +96,13 @@ class EventEnvelope:
             raise InvalidEnvelope("header ce_time is not a date and time") from None
         if time.tzinfo is None:
             raise InvalidEnvelope("header ce_time has no time zone")
-        return cls(id, required("ce_type"), required("ce_source"), time.astimezone(UTC), key, payload)
+        traceparent = text.get("traceparent")
+        return cls(
+            id,
+            required("ce_type"),
+            required("ce_source"),
+            time.astimezone(UTC),
+            key,
+            payload,
+            traceparent if is_traceparent(traceparent) else None,
+        )

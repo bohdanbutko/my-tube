@@ -4,7 +4,7 @@ The shared infrastructure library (epic E2): infrastructure code only, no busine
 
 ## Status
 
-Done: the event envelope (`events`), the outbox with its publisher (`outbox`), Kafka with Avro through Schema Registry (`kafka`). Observability (`observability`): `setup_observability(app)` and `setup_logging()`; the outbox publisher process (`run_outbox_publisher`, the main of a service's `<service>-outbox-publisher` container); test plugins (`testing`). Verification of access tokens (`auth`, E2-S6). `common-v0.2.0` is the first release a service uses (auth).
+Done: the event envelope (`events`), the outbox with its publisher (`outbox`), Kafka with Avro through Schema Registry (`kafka`). Observability (`observability`): `setup_observability(app)` and `setup_logging()`; the outbox publisher process (`run_outbox_publisher`, the main of a service's `<service>-outbox-publisher` container); test plugins (`testing`). Verification of access tokens (`auth`, E2-S6). Retries and dead-letter topics for the consumer (`kafka.RetryPolicy`, E2-S8), the trace context of an event (`tracing`, E2-S9), `setup_tracing`, and the main of a process without HTTP (`process.run_process`, `keep_running`). `common-v0.2.0` is the first release a service uses (auth).
 
 ## Run and test
 
@@ -23,11 +23,12 @@ The same tasks run from the repository root: `mise run test common`, `mise run c
 
 They live in `.claude/rules/` and load by themselves when you open the files they describe:
 
-| Rule                         | About                                                     |
-| ---------------------------- | --------------------------------------------------------- |
-| `rules/releasing.md`         | how a version is released and how services upgrade        |
-| `rules/testing-plugins.md`   | the pytest plugins with real infrastructure in containers |
-| `rules/auth-verification.md` | `JwtVerifier`, `JwksClient`, 401 and 503                  |
+| Rule                         | About                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------- |
+| `rules/releasing.md`         | how a version is released and how services upgrade                        |
+| `rules/testing-plugins.md`   | the pytest plugins with real infrastructure in containers                 |
+| `rules/auth-verification.md` | `JwtVerifier`, `JwksClient`, 401 and 503                                  |
+| `rules/events-and-traces.md` | retries and dead letters, the trace context of an event, the process main |
 
 ## Local specifics
 

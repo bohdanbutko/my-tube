@@ -46,7 +46,7 @@ Rule: **a topic holds events that must stay ordered relative to each other, and 
 - **Ordering does not replace defensive handling:** the `Video` aggregate in the catalog rejects invalid state transitions on its own.
 - **Retries and DLQs:**
   - RabbitMQ (transcoding jobs): attempts counted in the job, a delayed retry through a queue whose messages expire back into the work queue, and a DLQ via a dead letter exchange; after the last attempt `VideoFailed` is published (0037).
-  - Kafka (all consumers): a few retries inside the handler, then the message goes to a DLQ topic.
+  - Kafka (all consumers): a few retries inside the handler (`RetryPolicy` of `common`, E2-S8), then the message goes to the DLQ topic `<topic>.dlq` with the error in its headers; a message that cannot be read goes there at once, and an outage (a database that is down) stops the consumer instead, so it is not mistaken for a poison.
 - **Correlation ID** is implemented through OpenTelemetry trace context (see `observability.md`).
 
 ## Event-carried state transfer

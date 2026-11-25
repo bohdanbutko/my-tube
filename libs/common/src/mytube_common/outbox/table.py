@@ -15,6 +15,7 @@ def outbox_table(metadata: MetaData) -> Table:
         Column("key", Text, nullable=False),
         Column("time", DateTime(timezone=True), nullable=False),
         Column("payload", JSONB, nullable=False),
+        Column("traceparent", Text),  # the trace the event was made in, continued by the publisher
         Column("published_at", DateTime(timezone=True)),
         # the publisher reads only the rows that are not published yet
         Index("outbox_unpublished", "seq", postgresql_where=text("published_at IS NULL")),
