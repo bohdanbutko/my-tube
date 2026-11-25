@@ -16,4 +16,14 @@ class UserEmailChanged:
     email: Email  # the new address
 
 
-type DomainEvent = UserRegistered | UserEmailChanged
+@dataclass(frozen=True)
+class PasswordResetRequested:
+    """A user asked for a new password. The link carries the secret of the token: it goes to the email and nowhere else,
+    so its topic is kept for an hour only (`architecture/security.md`)."""
+
+    user_id: UUID
+    email: Email
+    reset_link: str
+
+
+type DomainEvent = UserRegistered | UserEmailChanged | PasswordResetRequested

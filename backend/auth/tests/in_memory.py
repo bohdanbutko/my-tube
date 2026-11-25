@@ -1,7 +1,7 @@
 """In-memory implementations of the outbound ports (the rule for unit tests: no database, no mocks)."""
 
 import hashlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Self
 from uuid import UUID
@@ -11,6 +11,7 @@ from auth.application.ports import AccessToken
 from auth.domain.account import Account
 from auth.domain.email import Email
 from auth.domain.events import DomainEvent
+from auth.domain.password_reset_token import PasswordResetToken
 from auth.domain.refresh_token import RefreshToken
 
 NOW = datetime(2026, 10, 16, 12, 0, 0, tzinfo=UTC)
@@ -24,6 +25,7 @@ class InMemoryDatabase:
 
     accounts: dict = field(default_factory=dict)
     refresh_tokens: dict = field(default_factory=dict)
+    password_reset_tokens: dict = field(default_factory=dict)
     events: list[DomainEvent] = field(default_factory=list)
 
 
@@ -73,6 +75,23 @@ class InMemoryRefreshTokens:
                 self.staged[token.id] = token.revoke(now)
 
 
+class InMemoryPasswordResetTokens:
+    def __init__(self, database: InMemoryDatabase) -> None:
+        self._database = database
+        self.staged: dict = {}
+
+    async def add(self, token: PasswordResetToken) -> None:
+        self.staged[token.id] = token
+
+    async def use(self, token_hash: str, now: datetime) -> PasswordResetToken | None:
+        known = {**self._database.password_reset_tokens, **self.staged}
+        found = next((token for token in known.values() if token.token_hash == token_hash), None)
+        if found is None or not found.is_usable(now):
+            return None
+        self.staged[found.id] = replace(found, used_at=now)
+        return found
+
+
 class InMemoryEvents:
     def __init__(self) -> None:
         self.staged: list[DomainEvent] = []
@@ -88,6 +107,7 @@ class InMemoryUnitOfWork:
         self._database = database
         self.accounts = InMemoryAccountRepository(database)
         self.refresh_tokens = InMemoryRefreshTokens(database)
+        self.password_reset_tokens = InMemoryPasswordResetTokens(database)
         self.events = InMemoryEvents()
 
     async def __aenter__(self) -> Self:
@@ -99,6 +119,7 @@ class InMemoryUnitOfWork:
     async def commit(self) -> None:
         self._database.accounts.update({account.id: account for account in self.accounts.staged})
         self._database.refresh_tokens.update(self.refresh_tokens.staged)
+        self._database.password_reset_tokens.update(self.password_reset_tokens.staged)
         self._database.events.extend(self.events.staged)
 
 

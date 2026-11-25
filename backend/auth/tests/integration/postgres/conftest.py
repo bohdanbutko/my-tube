@@ -22,7 +22,7 @@ async def engine(database_url: str) -> AsyncGenerator[AsyncEngine]:
     engine = create_async_engine(database_url, poolclass=NullPool)
     yield engine
     async with engine.begin() as connection:
-        await connection.execute(text("TRUNCATE accounts, outbox, refresh_tokens"))
+        await connection.execute(text("TRUNCATE accounts, outbox, refresh_tokens, password_reset_tokens"))
     await engine.dispose()
 
 

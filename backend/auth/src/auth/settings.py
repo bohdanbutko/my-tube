@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     refresh_token_lifetime: timedelta = timedelta(days=30)
     # Browsers refuse a Secure cookie over plain HTTP on some platforms; switch it off for local development only.
     cookie_secure: bool = True
+    # The page of the client that sets a new password; the link in the email is this address with `?token=<secret>`.
+    password_reset_url: str = "http://localhost:5173/reset-password"
+    password_reset_lifetime: timedelta = timedelta(minutes=30)
 
     model_config = SettingsConfigDict(env_prefix="AUTH_")
 

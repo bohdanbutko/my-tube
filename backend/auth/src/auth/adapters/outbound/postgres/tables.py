@@ -28,5 +28,17 @@ refresh_tokens = Table(
     Column("revoked_at", DateTime(timezone=True)),
 )
 
+# A link to set a new password: only the hash of the secret is stored, the link works once and for a short time.
+password_reset_tokens = Table(
+    "password_reset_tokens",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("account_id", Uuid, ForeignKey("accounts.id"), nullable=False),
+    Column("token_hash", Text, nullable=False, unique=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("expires_at", DateTime(timezone=True), nullable=False),
+    Column("used_at", DateTime(timezone=True)),
+)
+
 # The events of the service wait here until the outbox publisher sends them (0030).
 outbox = outbox_table(metadata)
