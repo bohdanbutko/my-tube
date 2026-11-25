@@ -9,3 +9,7 @@ buckets:
   # The HLS renditions and the previews that video-processing makes (E5). Read by the services that show the videos
   # (not by the browser directly), so it has no CORS rule.
   - name: processed-videos
+  # The avatars of the users (E9-S3). The browser sends a picture here with a presigned URL, and the service that
+  # shows the videos serves it back (`/files/avatars/...`).
+  - name: avatars
+    cors_origins: ["http://localhost:5173"]

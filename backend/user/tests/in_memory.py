@@ -1,9 +1,12 @@
 """In-memory implementations of the ports of the application (unit tests use no database)."""
 
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Self
 from uuid import UUID
 
+from user.application.errors import StorageUnavailable
+from user.application.ports import SignedUpload
 from user.domain.profile import Profile
 
 
@@ -45,3 +48,19 @@ class InMemoryUnitOfWork:
 
     async def commit(self) -> None:
         self._database.profiles.update(self.profiles.staged)
+
+
+class InMemoryAvatarStorage:
+    """The storage of the pictures: it signs for any key and holds the sizes of the objects a test "uploaded"."""
+
+    def __init__(self) -> None:
+        self.objects: dict[str, int] = {}
+        self.down = False
+
+    def sign_upload(self, key: str, content_type: str, size: int, lifetime: timedelta) -> SignedUpload:
+        return SignedUpload(f"https://storage.test/avatars/{key}", {"Content-Type": content_type}, lifetime)
+
+    async def object_size(self, key: str) -> int | None:
+        if self.down:
+            raise StorageUnavailable
+        return self.objects.get(key)

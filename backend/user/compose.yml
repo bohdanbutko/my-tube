@@ -22,6 +22,12 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       USER_DATABASE_URL: postgresql+psycopg://profiles:${USER_DB_PASSWORD:?set USER_DB_PASSWORD in .env}@user-db:5432/profiles
       USER_JWKS_URL: http://auth:8000/.well-known/jwks.json
+      # The service signs the upload URLs for the address the browser reaches (the storage of the Compose network is
+      # not reachable from it).
+      USER_STORAGE_ENDPOINT: http://storage:9000
+      USER_STORAGE_PUBLIC_ENDPOINT: http://localhost:9000
+      USER_STORAGE_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?set RUSTFS_ACCESS_KEY in .env}
+      USER_STORAGE_SECRET_KEY: ${RUSTFS_SECRET_KEY:?set RUSTFS_SECRET_KEY in .env}
     depends_on:
       user-migrate:
         condition: service_completed_successfully
