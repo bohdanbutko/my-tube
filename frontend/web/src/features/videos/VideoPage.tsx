@@ -2,7 +2,7 @@ import { Link, useParams } from "react-router";
 
 import { formatDuration } from "@/lib/format";
 
-import { Preview } from "./Preview";
+import { Player } from "./Player";
 import { useVideo } from "./use-video";
 
 export function VideoPage() {
@@ -30,7 +30,12 @@ export function VideoPage() {
       <Link to="/" className="text-sm text-primary hover:underline">
         All videos
       </Link>
-      <Preview bucket={video.preview.bucket} fileKey={video.preview.key} title={video.title} />
+      <Player
+        title={video.title}
+        bucket={video.playback.bucket}
+        masterKey={video.playback.master_playlist_key}
+        preview={video.preview}
+      />
       <h1 className="text-2xl font-semibold">{video.title}</h1>
       <p className="text-sm text-muted-foreground">
         {formatDuration(video.duration_seconds)} · {new Date(video.ready_at).toLocaleDateString()}
