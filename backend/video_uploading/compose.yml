@@ -73,6 +73,7 @@ services:
     command: ["python", "-m", "video_uploading.outbox_publisher"]
     environment:
       OTEL_SERVICE_NAME: video-uploading-outbox-publisher
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       VIDEO_UPLOADING_DATABASE_URL: postgresql+psycopg://uploading:${VIDEO_UPLOADING_DB_PASSWORD:?set VIDEO_UPLOADING_DB_PASSWORD in .env}@video-uploading-db:5432/uploading
       VIDEO_UPLOADING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       VIDEO_UPLOADING_SCHEMA_REGISTRY_URL: http://schema-registry:8081
