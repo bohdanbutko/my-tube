@@ -20,3 +20,5 @@ jobs:
     with:
       folder: backend/user
       service: user
+      image_env: |
+        USER_DB_PASSWORD=ci-user-db-password

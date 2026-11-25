@@ -11,6 +11,11 @@ paths:
 
 Environment variables with the `USER_` prefix, read once into `Settings` (`src/user/settings.py`). Locally mise loads `.env` (git-ignored); `.env.example` lists every variable. Put a JSON value in single quotes (`USER_CORS_ORIGINS='["http://localhost:5173"]'`): mise removes the double quotes inside an unquoted value, and the JSON breaks.
 
-| Variable            | Meaning                            | Default |
-| ------------------- | ---------------------------------- | ------- |
-| `USER_CORS_ORIGINS` | Allowed browser origins, JSON list | `[]`    |
+| Variable            | Meaning                                                                           | Default       |
+| ------------------- | --------------------------------------------------------------------------------- | ------------- |
+| `USER_CORS_ORIGINS` | Allowed browser origins, JSON list                                                | `[]`          |
+| `USER_DATABASE_URL` | SQLAlchemy URL of the service's Postgres, driver psycopg                          | required      |
+| `USER_JWKS_URL`     | The keys of `auth` (`<auth>/.well-known/jwks.json`), to check who edits a profile | required      |
+| `USER_JWT_ISSUER`   | The `iss` the tokens must have                                                    | `mytube-auth` |
+
+The consumer has its own settings, `ConsumerSettings`: `USER_DATABASE_URL`, `USER_KAFKA_BOOTSTRAP_SERVERS`, `USER_SCHEMA_REGISTRY_URL`, and `USER_CONSUMER_GROUP` (default `user`). The password of the database is `USER_DB_PASSWORD` in the `.env` at the root of the repository (Compose reads it); the Postgres is published on `localhost:5437`.
