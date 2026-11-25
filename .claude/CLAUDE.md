@@ -26,6 +26,7 @@ Read a file when the question touches its topic. Do not load everything up front
 | File                              | Read when                                                                                 |
 | --------------------------------- | ----------------------------------------------------------------------------------------- |
 | `backlog.md`                      | Phases, stories, and acceptance criteria (IDs like `E6-S6`)                               |
+| `improvements.md`                 | Ideas to improve the working application after the plan is done; add one when you notice  |
 | `decisions/README.md`             | Why a decision was made and which options were rejected — before proposing an alternative |
 | `architecture/overview.md`        | Goals, stack, services and their boundaries, repository layout                            |
 | `architecture/hexagonal.md`       | Python service structure, where code goes                                                 |
