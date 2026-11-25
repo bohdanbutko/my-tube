@@ -5,6 +5,7 @@ from uuid import uuid7
 import pytest
 from db_helpers import rows
 from in_memory import PASSWORD
+from opentelemetry.sdk.trace import TracerProvider
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from auth.adapters.outbound.argon2_hasher import Argon2PasswordHasher
@@ -40,6 +41,20 @@ async def test_registration_saves_the_account_and_the_event_in_one_commit(
     )
     assert event["payload"] == {"user_id": str(account_id), "email": "ada@example.com"}
     assert event["published_at"] is None
+
+
+async def test_an_event_made_in_a_request_keeps_the_trace_of_the_request(
+    engine: AsyncEngine, unit_of_work: Callable[[], PostgresUnitOfWork], monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("OTEL_SDK_DISABLED", "false")  # the tests switch tracing off; this one needs real spans
+    register_account = RegisterAccount(unit_of_work, Argon2PasswordHasher(), lambda: datetime.now(UTC))
+
+    with TracerProvider().get_tracer("test").start_as_current_span("request") as request:
+        await register_account("ada@example.com", PASSWORD)
+
+    (event,) = await rows(engine, outbox)
+    context = request.get_span_context()
+    assert event["traceparent"].startswith(f"00-{context.trace_id:032x}-{context.span_id:016x}-")
 
 
 async def test_leaving_without_a_commit_saves_neither_the_account_nor_the_event(
