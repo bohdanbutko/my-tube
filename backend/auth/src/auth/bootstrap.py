@@ -13,6 +13,7 @@ from auth.adapters.inbound.http.errors import register_error_handlers
 from auth.adapters.inbound.http.health import router as health_router
 from auth.adapters.inbound.http.jwks import create_jwks_router
 from auth.adapters.inbound.http.login import create_login_router
+from auth.adapters.inbound.http.password_reset import create_password_reset_router
 from auth.adapters.inbound.http.ready import create_ready_router
 from auth.adapters.inbound.http.session import create_session_router
 from auth.adapters.outbound.argon2_hasher import Argon2PasswordHasher
@@ -25,6 +26,8 @@ from auth.application.login import Login
 from auth.application.logout import Logout
 from auth.application.refresh_access_token import RefreshAccessToken
 from auth.application.register_account import RegisterAccount
+from auth.application.request_password_reset import RequestPasswordReset
+from auth.application.reset_password import ResetPassword
 from auth.settings import Settings
 
 DATABASE_CONNECT_TIMEOUT = 3  # seconds; a readiness check must not hang on a database that is down
@@ -50,6 +53,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     logout = Logout(unit_of_work, _now)
     change_password = ChangePassword(unit_of_work, hasher, _now)
     change_email = ChangeEmail(unit_of_work, hasher)
+    request_password_reset = RequestPasswordReset(
+        unit_of_work, _now, settings.password_reset_lifetime, settings.password_reset_url
+    )
+    reset_password = ResetPassword(unit_of_work, hasher, _now)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
@@ -67,6 +74,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(create_jwks_router([access_tokens.public_jwk]))
     app.include_router(create_login_router(login, settings.cookie_secure, settings.refresh_token_lifetime))
     app.include_router(create_account_router(change_password, change_email, access_tokens))
+    app.include_router(create_password_reset_router(request_password_reset, reset_password))
     app.include_router(create_session_router(refresh_access_token, logout, settings.cookie_secure))
 
     # Middlewares

@@ -12,3 +12,7 @@ class InvalidRefreshToken(Exception):
 
 class InvalidAccessToken(Exception):
     """The access token is missing, forged, expired, or not ours; which of these is never told."""
+
+
+class InvalidResetToken(Exception):
+    """The link to set a new password is unknown, expired, or used; which of the three is never told."""

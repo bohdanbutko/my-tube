@@ -102,3 +102,52 @@ async def test_all_the_open_refresh_tokens_of_an_account_are_revoked_and_the_oth
     assert revoked[first.id] == NOW  # the first revocation stays
     assert revoked[second.id] == later
     assert revoked[third.id] is None
+
+
+async def test_a_reset_token_is_taken_once_and_not_after_it_expired(unit_of_work: Callable[[], PostgresUnitOfWork]):
+    from datetime import timedelta
+
+    from auth.domain.password_reset_token import PasswordResetToken
+
+    ada = an_account()
+    fresh, _ = PasswordResetToken.issue(ada.id, NOW, timedelta(minutes=30))
+    old, _ = PasswordResetToken.issue(ada.id, NOW - timedelta(hours=1), timedelta(minutes=30))
+    async with unit_of_work() as uow:
+        await uow.accounts.add(ada)
+        await uow.password_reset_tokens.add(fresh)
+        await uow.password_reset_tokens.add(old)
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        taken = await uow.password_reset_tokens.use(fresh.token_hash, NOW)
+        assert taken is not None and (taken.id, taken.account_id, taken.used_at) == (fresh.id, ada.id, NOW)
+        assert await uow.password_reset_tokens.use(old.token_hash, NOW) is None  # expired
+        assert await uow.password_reset_tokens.use("no such hash", NOW) is None
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        assert await uow.password_reset_tokens.use(fresh.token_hash, NOW) is None  # used
+
+
+async def test_of_two_requests_with_the_same_link_only_one_gets_it(unit_of_work: Callable[[], PostgresUnitOfWork]):
+    import asyncio
+    from datetime import timedelta
+
+    from auth.domain.password_reset_token import PasswordResetToken
+
+    ada = an_account()
+    token, _ = PasswordResetToken.issue(ada.id, NOW, timedelta(minutes=30))
+    async with unit_of_work() as uow:
+        await uow.accounts.add(ada)
+        await uow.password_reset_tokens.add(token)
+        await uow.commit()
+
+    async def take() -> object:
+        async with unit_of_work() as uow:
+            taken = await uow.password_reset_tokens.use(token.token_hash, NOW)
+            await uow.commit()
+            return taken
+
+    results = await asyncio.gather(take(), take(), take())
+
+    assert sum(result is not None for result in results) == 1

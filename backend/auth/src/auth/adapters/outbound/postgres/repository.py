@@ -6,10 +6,11 @@ from sqlalchemy import insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth.adapters.outbound.postgres.tables import EMAIL_UNIQUE, accounts, refresh_tokens
+from auth.adapters.outbound.postgres.tables import EMAIL_UNIQUE, accounts, password_reset_tokens, refresh_tokens
 from auth.application.errors import EmailAlreadyRegistered
 from auth.domain.account import Account
 from auth.domain.email import Email
+from auth.domain.password_reset_token import PasswordResetToken
 from auth.domain.refresh_token import RefreshToken
 
 
@@ -97,4 +98,45 @@ class PostgresRefreshTokenRepository:
             update(refresh_tokens)
             .where(refresh_tokens.c.account_id == account_id, refresh_tokens.c.revoked_at.is_(None))
             .values(revoked_at=now)
+        )
+
+
+class PostgresPasswordResetTokenRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, token: PasswordResetToken) -> None:
+        await self._session.execute(
+            insert(password_reset_tokens).values(
+                id=token.id,
+                account_id=token.account_id,
+                token_hash=token.token_hash,
+                created_at=token.created_at,
+                expires_at=token.expires_at,
+                used_at=token.used_at,
+            )
+        )
+
+    async def use(self, token_hash: str, now: datetime) -> PasswordResetToken | None:
+        # One statement checks and spends: of two requests with the same link the second finds the token used.
+        row = (
+            (
+                await self._session.execute(
+                    update(password_reset_tokens)
+                    .where(
+                        password_reset_tokens.c.token_hash == token_hash,
+                        password_reset_tokens.c.used_at.is_(None),
+                        password_reset_tokens.c.expires_at > now,
+                    )
+                    .values(used_at=now)
+                    .returning(password_reset_tokens)
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if row is None:
+            return None
+        return PasswordResetToken(
+            row["id"], row["account_id"], row["token_hash"], row["created_at"], row["expires_at"], row["used_at"]
         )

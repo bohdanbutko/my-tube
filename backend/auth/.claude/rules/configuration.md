@@ -11,15 +11,17 @@ paths:
 
 Environment variables with the `AUTH_` prefix, read once into `Settings` (`src/auth/settings.py`). Locally mise loads `.env` (git-ignored); `.env.example` lists every variable. Put a JSON value in single quotes (`AUTH_CORS_ORIGINS='["http://localhost:5173"]'`): mise removes the double quotes inside an unquoted value, and the JSON breaks.
 
-| Variable                      | Meaning                                                                      | Default       |
-| ----------------------------- | ---------------------------------------------------------------------------- | ------------- |
-| `AUTH_CORS_ORIGINS`           | Allowed browser origins, JSON list                                           | `[]`          |
-| `AUTH_DATABASE_URL`           | SQLAlchemy URL of the service's Postgres, driver psycopg                     | required      |
-| `AUTH_JWT_PRIVATE_KEY_FILE`   | PEM file with the ES256 (P-256) signing key; in Compose a file secret        | required      |
-| `AUTH_JWT_ISSUER`             | `iss` of the access tokens                                                   | `mytube-auth` |
-| `AUTH_ACCESS_TOKEN_LIFETIME`  | Access token lifetime (seconds or ISO 8601)                                  | 15 minutes    |
-| `AUTH_REFRESH_TOKEN_LIFETIME` | Refresh token and cookie lifetime                                            | 30 days       |
-| `AUTH_COOKIE_SECURE`          | `Secure` flag of the refresh cookie; `false` only for plain-HTTP development | `true`        |
+| Variable                       | Meaning                                                                                                  | Default                                |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `AUTH_CORS_ORIGINS`            | Allowed browser origins, JSON list                                                                       | `[]`                                   |
+| `AUTH_DATABASE_URL`            | SQLAlchemy URL of the service's Postgres, driver psycopg                                                 | required                               |
+| `AUTH_JWT_PRIVATE_KEY_FILE`    | PEM file with the ES256 (P-256) signing key; in Compose a file secret                                    | required                               |
+| `AUTH_JWT_ISSUER`              | `iss` of the access tokens                                                                               | `mytube-auth`                          |
+| `AUTH_ACCESS_TOKEN_LIFETIME`   | Access token lifetime (seconds or ISO 8601)                                                              | 15 minutes                             |
+| `AUTH_REFRESH_TOKEN_LIFETIME`  | Refresh token and cookie lifetime                                                                        | 30 days                                |
+| `AUTH_COOKIE_SECURE`           | `Secure` flag of the refresh cookie; `false` only for plain-HTTP development                             | `true`                                 |
+| `AUTH_PASSWORD_RESET_URL`      | The page of the client that sets a new password; the emailed link is this address with `?token=<secret>` | `http://localhost:5173/reset-password` |
+| `AUTH_PASSWORD_RESET_LIFETIME` | How long a link works (once)                                                                             | `30 minutes`                           |
 
 OpenTelemetry is configured by the standard variables, read by the SDK and not by `Settings`: `OTEL_SERVICE_NAME` (`auth`) and `OTEL_EXPORTER_OTLP_ENDPOINT` (the collector: `http://localhost:4318` when run on the host, `http://otel-collector:4318` in Compose, set in `compose.yml`). The tests set `OTEL_SDK_DISABLED=true`.
 

@@ -1,9 +1,10 @@
 from mytube_common.events import EventEnvelope
 
-from auth.domain.events import DomainEvent, UserEmailChanged, UserRegistered
+from auth.domain.events import DomainEvent, PasswordResetRequested, UserEmailChanged, UserRegistered
 
 SOURCE = "auth"
 IDENTITY_EVENTS = "identity-events"
+PASSWORD_RESETS = "password-resets"
 
 
 class OutboxEvents:
@@ -35,3 +36,11 @@ def to_message(event: DomainEvent) -> tuple[str, EventEnvelope]:
                 payload={"user_id": str(user_id), "email": email.value},
             )
             return IDENTITY_EVENTS, envelope
+        case PasswordResetRequested(user_id=user_id, email=email, reset_link=reset_link):
+            envelope = EventEnvelope.create(
+                type="mytube.auth.PasswordResetRequested",
+                source=SOURCE,
+                key=str(user_id),
+                payload={"user_id": str(user_id), "email": email.value, "reset_link": reset_link},
+            )
+            return PASSWORD_RESETS, envelope

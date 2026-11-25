@@ -6,6 +6,7 @@ from uuid import UUID
 from auth.domain.account import Account
 from auth.domain.email import Email
 from auth.domain.events import DomainEvent
+from auth.domain.password_reset_token import PasswordResetToken
 from auth.domain.refresh_token import RefreshToken
 
 
@@ -55,6 +56,15 @@ class RefreshTokenRepository(Protocol):
         ...
 
 
+class PasswordResetTokenRepository(Protocol):
+    async def add(self, token: PasswordResetToken) -> None: ...
+
+    async def use(self, token_hash: str, now: datetime) -> PasswordResetToken | None:
+        """Takes the token with this hash if it is not used and not expired, and marks it used, in one step: of two
+        requests with the same token only one gets it. None for an unknown, used, or expired one."""
+        ...
+
+
 class Events(Protocol):
     """The events of the unit of work; they are saved together with its data (the outbox)."""
 
@@ -69,6 +79,9 @@ class UnitOfWork(Protocol):
 
     @property
     def refresh_tokens(self) -> RefreshTokenRepository: ...
+
+    @property
+    def password_reset_tokens(self) -> PasswordResetTokenRepository: ...
 
     @property
     def events(self) -> Events: ...

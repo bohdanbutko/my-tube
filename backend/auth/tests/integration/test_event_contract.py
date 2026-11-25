@@ -8,24 +8,25 @@ from mytube_common.kafka import load_schemas
 
 from auth.adapters.outbound.postgres.events import to_message
 from auth.domain.email import Email
-from auth.domain.events import UserEmailChanged, UserRegistered
+from auth.domain.events import PasswordResetRequested, UserEmailChanged, UserRegistered
 
-SCHEMAS = Path(__file__).parents[2] / "schemas" / "identity-events"
+SCHEMAS = Path(__file__).parents[2] / "schemas"
+ADA = Email("ada@example.com")
 
 
 @pytest.mark.parametrize(
-    "event",
+    ("event", "topic"),
     [
-        UserRegistered(user_id=UUID(int=1), email=Email("ada@example.com")),
-        UserEmailChanged(user_id=UUID(int=1), email=Email("ada@lovelace.test")),
+        (UserRegistered(user_id=UUID(int=1), email=ADA), "identity-events"),
+        (UserEmailChanged(user_id=UUID(int=1), email=Email("ada@lovelace.test")), "identity-events"),
+        (PasswordResetRequested(UUID(int=1), ADA, "http://x/reset?token=t"), "password-resets"),
     ],
-    ids=["user-registered", "user-email-changed"],
+    ids=["user-registered", "user-email-changed", "password-reset-requested"],
 )
-def test_the_message_of_an_event_matches_its_avro_schema_and_its_topic_folder(event):
+def test_the_message_of_an_event_matches_its_avro_schema_and_its_topic_folder(event, topic: str):
+    published_topic, envelope = to_message(event)
 
-    topic, envelope = to_message(event)
-
-    schemas = load_schemas(SCHEMAS)
-    assert topic == SCHEMAS.name
+    schemas = load_schemas(SCHEMAS / topic)  # schemas/<topic>/<Record>.avsc: the folder is the topic
+    assert published_topic == topic
     assert envelope.type in schemas  # the type of the envelope is the full name of the record
     validate(envelope.payload, parse_schema(json.loads(schemas[envelope.type])), strict=True)
