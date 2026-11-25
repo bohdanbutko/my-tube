@@ -17,8 +17,20 @@ describe("the page of a video", () => {
     expect(await screen.findByRole("heading", { name: "Video 2" })).toBeInTheDocument();
     expect(screen.getByText("About video 2")).toBeInTheDocument();
     expect(screen.getByText(/^2:05 · /)).toBeInTheDocument();
-    expect(await screen.findByRole("img", { name: "Preview of Video 2" })).toBeInTheDocument();
+    expect(await screen.findByLabelText("Video 2")).toHaveAttribute("poster", "blob:preview");
     expect(screen.getByRole("link", { name: "All videos" })).toHaveAttribute("href", "/");
+  });
+
+  it("has a player for the video, and says so when the browser cannot play it", async () => {
+    useSession.getState().setSignedIn("the-token");
+    server.use(...fakeCatalog([feedItem(1)]).handlers, ...fakeStreaming().handlers);
+
+    renderApp(`/videos/${feedItem(1).video_id}`);
+
+    expect(await screen.findByLabelText("Video 1")).toBeInstanceOf(HTMLVideoElement); // jsdom has no media: the unsupported branch
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This browser cannot play the video.",
+    );
   });
 
   it("says that a video that is not there, or not ready, is not available", async () => {

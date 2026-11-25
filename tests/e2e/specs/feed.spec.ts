@@ -29,5 +29,16 @@ test("a video that is uploaded shows up in the feed with its preview, and has a 
 
   await card.click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
-  await expect(page.getByRole("img", { name: `Preview of ${title}` })).toBeVisible();
+
+  // The player loads nothing until play, then every request of the manifests and segments carries the token.
+  const player = page.getByLabel(title, { exact: true });
+  const segment = page.waitForRequest((request) => /\/files\/.+\.(ts|m4s)$/.test(request.url()));
+  await player.evaluate((video: HTMLVideoElement) => {
+    video.muted = true; // the browser allows a muted video to start without a gesture
+    return video.play();
+  });
+  expect((await segment).headers()["authorization"]).toMatch(/^Bearer /);
+  await expect
+    .poll(() => player.evaluate((video: HTMLVideoElement) => video.currentTime))
+    .toBeGreaterThan(0);
 });
