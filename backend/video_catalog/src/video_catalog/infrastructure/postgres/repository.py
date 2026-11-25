@@ -1,70 +1,47 @@
-from collections.abc import Mapping
-from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select, update
-from sqlalchemy.dialects.postgresql import insert
+from psycopg.errors import UniqueViolation
+from sqlalchemy import insert, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from video_catalog.domain.video import PlayerData, Rendition, Video, VideoStatus
-from video_catalog.infrastructure.postgres.tables import videos
+from video_catalog.domain.errors import ConcurrentChange
+from video_catalog.domain.video import Video
+from video_catalog.infrastructure.postgres.event_records import from_record, to_record
+from video_catalog.infrastructure.postgres.projection import VideosTableProjection
+from video_catalog.infrastructure.postgres.tables import video_events
 
 
 class PostgresVideoRepository:
-    def __init__(self, session: AsyncSession) -> None:
+    """The videos as the events in the event store (0040)."""
+
+    def __init__(self, session: AsyncSession, projection: VideosTableProjection) -> None:
         self._session = session
+        self._projection = projection
 
     async def get(self, video_id: UUID) -> Video:
-        # One statement makes the row when nobody has mentioned the video yet (two events at the same moment cannot both
-        # make it), and the lock makes the next change of the same video wait until this transaction ends.
-        await self._session.execute(
-            insert(videos).values(video_id=video_id, status=VideoStatus.UPLOADED.value).on_conflict_do_nothing()
+        query = (
+            select(video_events.c.type, video_events.c.data)
+            .where(video_events.c.video_id == video_id)
+            .order_by(video_events.c.version)
         )
-        query = select(videos).where(videos.c.video_id == video_id).with_for_update()
-        return _video((await self._session.execute(query)).mappings().one())
+        rows = (await self._session.execute(query)).all()
+        return Video.replay(video_id, [from_record(event_type, data) for event_type, data in rows])
 
     async def save(self, video: Video) -> None:
-        await self._session.execute(update(videos).where(videos.c.video_id == video.video_id).values(**_columns(video)))
-
-
-def _video(row: Mapping[str, Any]) -> Video:
-    player_data = None
-    if row["master_playlist_key"] is not None:
-        player_data = PlayerData(
-            bucket=row["bucket"],
-            master_playlist_key=row["master_playlist_key"],
-            preview_key=row["preview_key"],
-            duration_seconds=row["duration_seconds"],
-            renditions=tuple(Rendition(**rendition) for rendition in row["renditions"]),
-        )
-    return Video(
-        video_id=row["video_id"],
-        status=VideoStatus(row["status"]),
-        author_id=row["author_id"],
-        title=row["title"],
-        description=row["description"],
-        player_data=player_data,
-        uploaded_at=row["uploaded_at"],
-        ready_at=row["ready_at"],
-        failure_reason=row["failure_reason"],
-        failure_message=row["failure_message"],
-    )
-
-
-def _columns(video: Video) -> dict[str, Any]:
-    data = video.player_data
-    return {
-        "status": video.status.value,
-        "author_id": video.author_id,
-        "title": video.title,
-        "description": video.description,
-        "bucket": data.bucket if data else None,
-        "master_playlist_key": data.master_playlist_key if data else None,
-        "preview_key": data.preview_key if data else None,
-        "duration_seconds": data.duration_seconds if data else None,
-        "renditions": [vars(rendition) for rendition in data.renditions] if data else None,
-        "uploaded_at": video.uploaded_at,
-        "ready_at": video.ready_at,
-        "failure_reason": video.failure_reason,
-        "failure_message": video.failure_message,
-    }
+        if not video.new_events:
+            return
+        first_version = video.version - len(video.new_events) + 1
+        records = [to_record(event) for event in video.new_events]
+        rows = [
+            {"video_id": video.video_id, "version": first_version + offset, "type": event_type, "data": data}
+            for offset, (event_type, data) in enumerate(records)
+        ]
+        try:
+            await self._session.execute(insert(video_events), rows)
+        except IntegrityError as error:
+            # Somebody stored the version this change wanted to be, so it was decided from events that are old now.
+            if isinstance(error.orig, UniqueViolation):
+                raise ConcurrentChange(f"the video {video.video_id} was changed meanwhile") from error
+            raise
+        await self._projection.update(video)

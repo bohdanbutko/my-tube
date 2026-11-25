@@ -62,3 +62,4 @@ The rules for keeping decisions (one per file, never rewritten, superseded by a 
 | [0037](0037-job-retries-and-dead-letter-queue.md)      | Job retries: attempts in the database, a retry queue, a dead letter queue                      | accepted                               |
 | [0038](0038-video-catalog-layers-and-cqrs.md)          | `video_catalog`: classic DDD layers and a read side apart from the write side                  | accepted                               |
 | [0039](0039-video-streaming-service.md)                | `video_streaming`: one route for the files, the token on every request, the S3 SDK             | accepted                               |
+| [0040](0040-video-catalog-event-sourcing.md)           | `video_catalog`: the `Video` aggregate as events, with optimistic concurrency                  | accepted                               |

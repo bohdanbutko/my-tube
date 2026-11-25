@@ -5,7 +5,8 @@ from uuid import UUID, uuid7
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from video_catalog.domain.video import PlayerData, Rendition, Video
+from video_catalog.domain.player_data import PlayerData, Rendition
+from video_catalog.domain.video import Video
 from video_catalog.infrastructure.postgres.unit_of_work import PostgresUnitOfWork
 from video_catalog.infrastructure.postgres.video_page import PostgresVideoPageReadModel
 

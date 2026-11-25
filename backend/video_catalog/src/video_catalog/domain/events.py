@@ -1,0 +1,34 @@
+"""The domain events of the `Video` aggregate: what happened to a video, as the catalog keeps it for ever (0040).
+
+They are not the integration events of Kafka. `VideoReady` of `video_processing` is a contract between services; the
+`VideoBecameReady` here is a record of the catalog, which it may change (with an upcaster for the old records).
+"""
+
+from dataclasses import dataclass
+from datetime import datetime
+from uuid import UUID
+
+from video_catalog.domain.player_data import PlayerData
+
+
+@dataclass(frozen=True)
+class UploadRegistered:
+    author_id: UUID
+    title: str
+    description: str
+    at: datetime
+
+
+@dataclass(frozen=True)
+class VideoBecameReady:
+    player_data: PlayerData
+    at: datetime
+
+
+@dataclass(frozen=True)
+class ProcessingFailed:
+    reason: str
+    message: str
+
+
+type VideoEvent = UploadRegistered | VideoBecameReady | ProcessingFailed

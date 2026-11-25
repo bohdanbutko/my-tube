@@ -7,27 +7,37 @@ from uuid import UUID
 from video_catalog.application.queries.get_feed import FeedCursor, FeedItem
 from video_catalog.application.queries.get_my_videos import MyVideo, MyVideosCursor
 from video_catalog.application.queries.get_video_page import VideoPage
+from video_catalog.domain.errors import ConcurrentChange
+from video_catalog.domain.events import VideoEvent
 from video_catalog.domain.video import Video
 
 
 @dataclass
 class InMemoryDatabase:
-    """What is committed."""
+    """What is committed: the events of each video, as the event store keeps them."""
 
-    videos: dict[UUID, Video] = field(default_factory=dict)
+    streams: dict[UUID, list[VideoEvent]] = field(default_factory=dict)
+
+    @property
+    def videos(self) -> dict[UUID, Video]:
+        return {video_id: Video.replay(video_id, events) for video_id, events in self.streams.items()}
 
 
 class InMemoryVideos:
     def __init__(self, database: InMemoryDatabase) -> None:
         self._database = database
-        self.staged: dict[UUID, Video] = {}
+        self.staged: dict[UUID, list[VideoEvent]] = {}
 
     async def get(self, video_id: UUID) -> Video:
-        known = {**self._database.videos, **self.staged}.get(video_id)
-        return known if known is not None else Video.new(video_id)
+        return Video.replay(video_id, self._database.streams.get(video_id, []))
 
     async def save(self, video: Video) -> None:
-        self.staged[video.video_id] = video
+        if not video.new_events:
+            return
+        stored = self._database.streams.get(video.video_id, [])
+        if len(stored) != video.version - len(video.new_events):
+            raise ConcurrentChange(f"the video {video.video_id} was changed meanwhile")
+        self.staged[video.video_id] = [*stored, *video.new_events]
 
 
 class InMemoryUnitOfWork:
@@ -44,7 +54,7 @@ class InMemoryUnitOfWork:
         return None
 
     async def commit(self) -> None:
-        self._database.videos.update(self.videos.staged)
+        self._database.streams.update(self.videos.staged)
 
 
 class InMemoryFeed:

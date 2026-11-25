@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from in_memory import InMemoryVideoPages
 
 from video_catalog.application.queries.get_video_page import GetVideoPageHandler, VideoPage
-from video_catalog.domain.video import Rendition
+from video_catalog.domain.player_data import Rendition
 from video_catalog.presentation.http.video_page import create_video_page_router
 
 pytestmark = pytest.mark.integration
