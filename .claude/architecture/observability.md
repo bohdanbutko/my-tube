@@ -24,3 +24,8 @@ There is no custom mechanism. Its role is played by OpenTelemetry trace context:
 
 - **Python:** OTel setup lives in `common` (`setup_observability(app)`, called in the service's `bootstrap.py`; configured by the standard `OTEL_*` variables). Auto-instrumentation is used for FastAPI, Postgres drivers, HTTP clients, and Kafka and RabbitMQ clients.
 - **Rust:** the `tracing` crate with an OpenTelemetry exporter.
+
+## Metrics and the dashboard (E11-S2, E11-S3)
+
+- **Where the numbers come from.** The services send their own over OTLP (`mytube_common.observability.setup_metrics`, 0.7.0): the requests (`http_server_duration_milliseconds_*`, by method and status, never by address), what a consumer did with the events (`mytube_events_handled_total{result}`, `mytube_events_retried_total`), and the backlog of the outbox (`mytube_outbox_unpublished`). The rest is scraped by Prometheus from the infrastructure: `kafka-exporter` (consumer lag, and the offsets of the topics, whose difference is the size of a `.dlq` topic) and the plugin `rabbitmq_prometheus` of the broker (`/metrics/detailed?family=queue_coarse_metrics`, the queues one by one).
+- **The dashboard `my-tube: overview`** is a file (`infra/grafana/dashboards/overview.json`), loaded at start (`infra/grafana/provisioning/dashboards`); an edit in the UI is not kept. The top row answers "where is a video stuck": events not published (outbox), events waiting in Kafka (lag), jobs waiting for ffmpeg, jobs being transcoded, dead letters, and errors in the logs; below it the path of an event as graphs, and the rate, the errors, and the duration of the requests.

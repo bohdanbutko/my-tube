@@ -1,0 +1,11 @@
+apiVersion: 1
+
+# The dashboards are files of the repository (infra/grafana/dashboards), loaded at start: nothing is clicked together
+# in the UI. A change in the UI is not kept; change the file.
+providers:
+  - name: my-tube
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards

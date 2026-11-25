@@ -212,12 +212,17 @@ jobs:
                 | jq -e '.status == "OK"' || return 1
             done
           }
+          dashboard_provisioned() {
+            curl -fsS -u "admin:$GRAFANA_ADMIN_PASSWORD" http://localhost:3000/api/dashboards/uid/overview \
+              | jq -e '.dashboard.panels | length > 0'
+          }
           wait_for "trace $TRACE_ID in Tempo" trace_in_tempo
           wait_for "log of the trace in Loki" log_in_loki
           wait_for "log line from the stdout of a container in Loki" stdout_log_in_loki
           wait_for "metric probe_runs_total in Prometheus" metric_in_prometheus
           wait_for "all Prometheus targets up" all_targets_up
           wait_for "Grafana data sources healthy" datasources_healthy
+          wait_for "the overview dashboard is loaded in Grafana" dashboard_provisioned
 
       - name: Show container logs on failure
         if: failure()

@@ -241,6 +241,15 @@ services:
       start_period: 15s
       start_interval: 2s
 
+  # Consumer lag and the offsets of every topic for Prometheus (the Kafka broker has no metrics endpoint of its own).
+  kafka-exporter:
+    logging: *logging
+    image: danielqsj/kafka-exporter:v1.11.0
+    command: ["--kafka.server=kafka:19092"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+
   prometheus:
     logging: *logging
     image: prom/prometheus:v3.15.0
@@ -282,6 +291,7 @@ services:
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
     volumes:
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana_data:/var/lib/grafana
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
