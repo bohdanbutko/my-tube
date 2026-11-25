@@ -61,4 +61,12 @@ test("a video that is uploaded shows up in the feed with its preview, and has a 
       `Your video "${title}" is ready`,
     ]);
   }).toPass({ timeout: 30_000 });
+
+  // The author changes the title on the page of the video: the page and the feed show the new one.
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Title").fill(`${title} (edited)`);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: `${title} (edited)` })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: new RegExp(`${title} \\(edited\\)`) })).toBeVisible();
 });

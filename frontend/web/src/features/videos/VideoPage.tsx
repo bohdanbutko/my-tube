@@ -1,13 +1,21 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 
+import { useSession } from "@/features/auth/session-store";
+import { userIdOf } from "@/features/auth/user-id";
 import { formatDuration } from "@/lib/format";
 
+import { EditDetails } from "./EditDetails";
 import { Player } from "./Player";
 import { useVideo } from "./use-video";
 
 export function VideoPage() {
   const { videoId = "" } = useParams();
   const result = useVideo(videoId);
+  const queryClient = useQueryClient();
+  const user = useSession((state) => userIdOf(state.accessToken));
+  const [editing, setEditing] = useState(false);
 
   if (result.isPending)
     return (
@@ -36,11 +44,41 @@ export function VideoPage() {
         masterKey={video.playback.master_playlist_key}
         preview={video.preview}
       />
-      <h1 className="text-2xl font-semibold">{video.title}</h1>
-      <p className="text-sm text-muted-foreground">
-        {formatDuration(video.duration_seconds)} · {new Date(video.ready_at).toLocaleDateString()}
-      </p>
-      <p className="whitespace-pre-line">{video.description}</p>
+      {editing ? (
+        <EditDetails
+          videoId={video.video_id}
+          title={video.title}
+          description={video.description}
+          onCancel={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false);
+            // what shows the text is read again: this page, the feed, and "my videos"
+            void queryClient.invalidateQueries({ queryKey: ["video", videoId] });
+            void queryClient.invalidateQueries({ queryKey: ["feed"] });
+            void queryClient.invalidateQueries({ queryKey: ["my-videos"] });
+          }}
+        />
+      ) : (
+        <>
+          <div className="flex items-start justify-between gap-4">
+            <h1 className="text-2xl font-semibold">{video.title}</h1>
+            {user === video.author_id && (
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                className="shrink-0 rounded-full border border-input px-4 py-1.5 text-sm transition-colors hover:bg-muted"
+              >
+                Edit
+              </button>
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {formatDuration(video.duration_seconds)} ·{" "}
+            {new Date(video.ready_at).toLocaleDateString()}
+          </p>
+          <p className="whitespace-pre-line">{video.description}</p>
+        </>
+      )}
     </article>
   );
 }

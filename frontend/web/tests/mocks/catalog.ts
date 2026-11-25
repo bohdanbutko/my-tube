@@ -1,4 +1,5 @@
 import { http, HttpResponse, type RequestHandler } from "msw";
+import { z } from "zod";
 
 import type { components } from "@/api/video-catalog/schema";
 import { config } from "@/config";
@@ -7,7 +8,14 @@ export type FeedItem = components["schemas"]["FeedItemResponse"];
 export type VideoPage = components["schemas"]["VideoPageResponse"];
 export type MyVideo = components["schemas"]["MyVideoResponse"];
 
-const AUTHOR = "0191a0de-0000-7000-8000-0000000000aa";
+export const AUTHOR = "0191a0de-0000-7000-8000-0000000000aa";
+
+/** A token that has the account in its `sub` (the client reads it; the signature is nobody's business here). */
+export function tokenOf(account: string): string {
+  const part = (value: object) =>
+    btoa(JSON.stringify(value)).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
+  return `${part({ alg: "ES256" })}.${part({ sub: account })}.signature`;
+}
 
 /** Video `n` became ready `n` minutes after the first one: a greater number is a newer video. */
 export function feedItem(n: number): FeedItem {
@@ -48,8 +56,12 @@ export function videoPage(n: number): VideoPage {
 }
 
 /** A catalog that holds `items` (newest first). The cursor it hands out is the position of the next item. */
-export function fakeCatalog(items: FeedItem[]) {
-  const state = { feedRequests: [] as { cursor: string | null; limit: string | null }[] };
+export function fakeCatalog(items: FeedItem[], editing: { status?: number } = {}) {
+  const state = {
+    feedRequests: [] as { cursor: string | null; limit: string | null }[],
+    edits: [] as { videoId: string; authorization: string | null; body: unknown }[],
+    texts: new Map<string, { title: string; description: string }>(), // what the author has set
+  };
   const handlers: RequestHandler[] = [
     http.get(`${config.videoCatalogUrl}/videos`, ({ request }) => {
       const url = new URL(request.url);
@@ -64,7 +76,22 @@ export function fakeCatalog(items: FeedItem[]) {
     http.get(`${config.videoCatalogUrl}/videos/:id`, ({ params }) => {
       const found = items.findIndex((item) => item.video_id === params.id);
       if (found < 0) return HttpResponse.json({ detail: "no such video" }, { status: 404 });
-      return HttpResponse.json(videoPage(Number(items[found]?.title.replace("Video ", ""))));
+      const page = videoPage(Number(items[found]?.title.replace("Video ", "")));
+      return HttpResponse.json({ ...page, ...state.texts.get(page.video_id) });
+    }),
+    http.put(`${config.videoCatalogUrl}/videos/:id/details`, async ({ params, request }) => {
+      const body = z
+        .object({ title: z.string(), description: z.string() })
+        .parse(await request.json());
+      state.edits.push({
+        videoId: String(params.id),
+        authorization: request.headers.get("Authorization"),
+        body,
+      });
+      if (editing.status)
+        return HttpResponse.json({ detail: "refused" }, { status: editing.status });
+      state.texts.set(String(params.id), body);
+      return new HttpResponse(null, { status: 204 });
     }),
   ];
   return { state, handlers };
