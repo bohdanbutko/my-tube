@@ -5,6 +5,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from mytube_common.auth import JwksClient, JwtVerifier
+from mytube_common.observability import setup_observability
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from video_catalog.application.queries.get_feed import GetFeedHandler
@@ -43,6 +44,7 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
         await engine.dispose()
 
     app = FastAPI(lifespan=lifespan)
+    setup_observability(app)
     app.include_router(health_router)
     app.include_router(create_ready_router(lambda: database_is_up(engine)))
     app.include_router(create_feed_router(GetFeedHandler(PostgresFeedReadModel(sessions))))
