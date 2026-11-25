@@ -3,7 +3,7 @@ from opentelemetry import trace
 from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-from opentelemetry.trace import SpanKind
+from opentelemetry.trace import NoOpTracerProvider, SpanKind
 from test_kafka_events import REGISTERED, SCHEMAS, consumer_of, consuming, register_all, registered, until
 
 from mytube_common.events import EventEnvelope
@@ -58,7 +58,10 @@ async def test_an_event_without_a_trace_context_starts_a_trace_in_the_consumer(k
     async def handler(envelope: EventEnvelope) -> None:
         seen.append(envelope)
 
-    broker = KafkaEventBroker(kafka_stack.bootstrap_servers, kafka_stack.registry_url, SCHEMAS)  # no tracing here
+    # a publisher that does no tracing, whatever the provider of the process is
+    broker = KafkaEventBroker(
+        kafka_stack.bootstrap_servers, kafka_stack.registry_url, SCHEMAS, tracer_provider=NoOpTracerProvider()
+    )
     try:
         async with consuming(consumer_of(kafka_stack, topic, {REGISTERED: handler}, tracer_provider=provider)):
             await broker.publish(topic, registered())

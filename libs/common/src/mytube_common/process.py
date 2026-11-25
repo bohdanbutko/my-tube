@@ -4,7 +4,7 @@ import logging
 import signal
 from collections.abc import Awaitable, Callable
 
-from mytube_common.observability import setup_logging, setup_tracing
+from mytube_common.observability import setup_logging, setup_metrics, setup_tracing
 
 log = logging.getLogger(__name__)
 
@@ -31,6 +31,7 @@ def run_process(run: Callable[[asyncio.Event], Awaitable[None]]) -> None:
     the event it is given, then the spans that are still waiting are sent."""
     setup_logging()
     provider = setup_tracing()
+    meter_provider = setup_metrics()
 
     async def main() -> None:
         stop = asyncio.Event()
@@ -43,3 +44,4 @@ def run_process(run: Callable[[asyncio.Event], Awaitable[None]]) -> None:
         asyncio.run(main())
     finally:
         provider.shutdown()
+        meter_provider.shutdown()

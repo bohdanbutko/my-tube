@@ -6,7 +6,8 @@ from confluent_kafka.aio import AIOConsumer
 from confluent_kafka.schema_registry import AsyncSchemaRegistryClient
 from confluent_kafka.schema_registry.avro import AsyncAvroDeserializer
 from confluent_kafka.serialization import MessageField, SerializationContext, SerializationError
-from opentelemetry import trace
+from opentelemetry import metrics, trace
+from opentelemetry.metrics import MeterProvider
 from opentelemetry.trace import SpanKind, TracerProvider
 
 from mytube_common.events import EventEnvelope
@@ -43,7 +44,19 @@ class KafkaEventConsumer:
         poll_timeout: float = 1.0,
         retry: RetryPolicy | None = None,
         tracer_provider: TracerProvider | None = None,  # the one of the process, unless a test gives its own
+        meter_provider: MeterProvider | None = None,
     ):
+        meter = (meter_provider or metrics.get_meter_provider()).get_meter("mytube_common.kafka")
+        self._handled = meter.create_counter(
+            "mytube.events.handled",
+            unit="{event}",
+            description="Events a consumer is done with, by what became of them",
+        )
+        self._retried = meter.create_counter(
+            "mytube.events.retried",
+            unit="{attempt}",
+            description="Attempts to handle an event that failed and were repeated",
+        )
         self._tracer = (tracer_provider or trace.get_tracer_provider()).get_tracer("mytube_common.kafka")
         self._config = {
             "bootstrap.servers": bootstrap_servers,
@@ -110,16 +123,20 @@ class KafkaEventConsumer:
 
     async def _settle(self, message: Message, deliver: Callable[[Message], Awaitable[None]]) -> None:
         """Delivers the message; with a retry policy, tries again and in the end gives up on a poison."""
+        attributes = {"topic": message.topic() or "", "type": header_bytes(message).get("ce_type", b"").decode()}
         attempts = 0
         while True:
             attempts += 1
             try:
                 await deliver(message)
+                self._handled.add(1, {**attributes, "result": "handled"})
                 return
             except Exception as error:
                 if self._retry is None or self._dead_letters is None or self._retry.is_transient(error):
                     raise
                 if isinstance(error, UNREADABLE) or attempts >= self._retry.max_attempts:
                     await self._dead_letters.send(message, error, attempts)
+                    self._handled.add(1, {**attributes, "result": "dead_lettered"})
                     return
+                self._retried.add(1, attributes)
                 await asyncio.sleep(self._retry.delay * 2 ** (attempts - 1))

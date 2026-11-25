@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 from confluent_kafka import Consumer, Message, Producer
+from metrics_support import meters, points
 from test_kafka_events import (
     REGISTERED,
     Received,
@@ -158,3 +159,22 @@ async def test_an_error_the_service_names_as_transient_is_not_a_poison_either(ka
             await asyncio.wait_for(consumer.run(asyncio.Event()), 30)
 
     assert kafka_stack.message_count(f"{topic}.dlq") == 0
+
+
+async def test_what_happened_to_each_event_is_counted(kafka_stack: KafkaStack, topic: str):
+    provider, reader = meters()
+    handler = Poison("poison")
+    register_all(kafka_stack, topic)
+    kafka_stack.create_topic(f"{topic}.dlq")
+    consumer = consumer_of(kafka_stack, topic, {REGISTERED: handler}, retry=FAST, meter_provider=provider)
+    async with consuming(consumer), publishing(kafka_stack) as broker:
+        await broker.publish(topic, registered("poison"))
+        await broker.publish(topic, registered("fine"))
+        await until(lambda: len(handler.handled) == 1 and handler.attempts == FAST.max_attempts)
+        await until(lambda: kafka_stack.message_count(f"{topic}.dlq") == 1)
+
+    def counted(name: str) -> dict[str, int]:
+        return {a["result"]: n for a, n in points(reader, name)}
+
+    assert counted("mytube.events.handled") == {"handled": 1, "dead_lettered": 1}
+    assert [n for _, n in points(reader, "mytube.events.retried")] == [FAST.max_attempts - 1]

@@ -4,7 +4,7 @@ The shared infrastructure library (epic E2): infrastructure code only, no busine
 
 ## Status
 
-Done: the event envelope (`events`), the outbox with its publisher (`outbox`), Kafka with Avro through Schema Registry (`kafka`). Observability (`observability`): `setup_observability(app)` and `setup_logging()`; the outbox publisher process (`run_outbox_publisher`, the main of a service's `<service>-outbox-publisher` container); test plugins (`testing`). Verification of access tokens (`auth`, E2-S6). Retries and dead-letter topics for the consumer (`kafka.RetryPolicy`, E2-S8), the trace context of an event (`tracing`, E2-S9), `setup_tracing`, and the main of a process without HTTP (`process.run_process`, `keep_running`). `common-v0.2.0` is the first release a service uses (auth).
+Done: the event envelope (`events`), the outbox with its publisher (`outbox`), Kafka with Avro through Schema Registry (`kafka`). Observability (`observability`): `setup_observability(app)` and `setup_logging()`; the outbox publisher process (`run_outbox_publisher`, the main of a service's `<service>-outbox-publisher` container); test plugins (`testing`). Verification of access tokens (`auth`, E2-S6). Retries and dead-letter topics for the consumer (`kafka.RetryPolicy`, E2-S8), the trace context of an event (`tracing`, E2-S9), `setup_tracing`, and the main of a process without HTTP (`process.run_process`, `keep_running`). Metrics (E11-S2): the requests of an HTTP service, the events a consumer handled, retried, or sent to the dead letters, and the size of the outbox backlog (`setup_metrics`). This is version 0.7.0. `common-v0.2.0` is the first release a service uses (auth).
 
 ## Run and test
 

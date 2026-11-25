@@ -6,9 +6,13 @@ from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
 
 import structlog
-from opentelemetry import trace
+from opentelemetry import metrics, trace
+from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import MetricReader, PeriodicExportingMetricReader
+from opentelemetry.sdk.metrics.view import View
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import SpanProcessor, TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
@@ -16,26 +20,41 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor
 if TYPE_CHECKING:
     from fastapi import FastAPI
 
+METRIC_INTERVAL_MS = 15_000  # the scrape interval of Prometheus
+# The measurements of the requests keep the method and the status only: the address has ids in it, and every id would be
+# a series of its own in Prometheus.
+VIEWS = [
+    View(instrument_name=name, attribute_keys={"http.method", "http.status_code"})
+    for name in ("http.server.duration", "http.server.response.size", "http.server.request.size")
+]
 HANDLER_NAME = "mytube-json-stdout"
 # Health checks run every few seconds; they would flood the traces. The send/receive spans of ASGI only add noise.
 EXCLUDED_URLS = "/health$,/ready$"
 UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 
 
-def setup_observability(app: FastAPI, span_processor: SpanProcessor | None = None) -> None:
-    """Traces of the HTTP requests over OTLP and JSON logs with the trace ids on stdout (0033).
+def setup_observability(
+    app: FastAPI, span_processor: SpanProcessor | None = None, metric_reader: MetricReader | None = None
+) -> None:
+    """Traces and metrics of the HTTP requests over OTLP, and JSON logs with the trace ids on stdout (0033).
 
     Called by the service's composition root. The standard OTEL_* variables configure it
-    (OTEL_SERVICE_NAME, OTEL_EXPORTER_OTLP_ENDPOINT, ...). A test passes its own `span_processor`.
+    (OTEL_SERVICE_NAME, OTEL_EXPORTER_OTLP_ENDPOINT, ...). A test passes its own `span_processor` and `metric_reader`.
+    The metrics are the rate, the errors, and the duration of the requests (`http.server.duration`, by status).
     """
     resource = Resource.create()
     provider = TracerProvider(resource=resource)
     provider.add_span_processor(span_processor or BatchSpanProcessor(OTLPSpanExporter()))
     _make_global(provider)
+    meter_provider = setup_metrics(metric_reader)
     FastAPIInstrumentor.instrument_app(
-        app, tracer_provider=provider, excluded_urls=EXCLUDED_URLS, exclude_spans=["receive", "send"]
+        app,
+        tracer_provider=provider,
+        meter_provider=meter_provider,
+        excluded_urls=EXCLUDED_URLS,
+        exclude_spans=["receive", "send"],
     )
-    _shutdown_with(app, provider)
+    _shutdown_with(app, provider, meter_provider)
     setup_logging(str(resource.attributes["service.name"]))
 
 
@@ -56,6 +75,21 @@ def setup_tracing(span_processor: SpanProcessor | None = None) -> TracerProvider
     return provider
 
 
+def setup_metrics(metric_reader: MetricReader | None = None) -> MeterProvider:
+    """Metrics for a service: a meter provider whose measurements go to the collector every 15 seconds when
+    `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and nowhere otherwise. A test passes its own `metric_reader`. The library
+    (consumers, the outbox publisher) and the code of the service measure through the provider of the process; call
+    `shutdown()` on the returned provider before the process ends, so the last measurements are sent."""
+    if metric_reader is None and os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
+        metric_reader = PeriodicExportingMetricReader(OTLPMetricExporter(), export_interval_millis=METRIC_INTERVAL_MS)
+    provider = MeterProvider(
+        resource=Resource.create(), metric_readers=[metric_reader] if metric_reader else [], views=VIEWS
+    )
+    if type(metrics.get_meter_provider()).__name__ == "_ProxyMeterProvider":  # not set yet
+        metrics.set_meter_provider(provider)
+    return provider
+
+
 def _make_global(provider: TracerProvider) -> None:
     """The provider of the process, for the spans of the library (`trace.get_tracer`). It is set once: a second call
     (a test, a second setup) keeps the first, as OpenTelemetry does not allow replacing it."""
@@ -63,8 +97,8 @@ def _make_global(provider: TracerProvider) -> None:
         trace.set_tracer_provider(provider)
 
 
-def _shutdown_with(app: FastAPI, provider: TracerProvider) -> None:
-    """Sends the spans that are still waiting when the application stops."""
+def _shutdown_with(app: FastAPI, provider: TracerProvider, meter_provider: MeterProvider) -> None:
+    """Sends the spans and the measurements that are still waiting when the application stops."""
     lifespan = app.router.lifespan_context
 
     @asynccontextmanager
@@ -74,6 +108,7 @@ def _shutdown_with(app: FastAPI, provider: TracerProvider) -> None:
                 yield state
         finally:
             provider.shutdown()
+            meter_provider.shutdown()
 
     app.router.lifespan_context = with_flush
 
