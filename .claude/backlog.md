@@ -89,9 +89,11 @@ Done when: redelivering the same event does not change state.
 
 **E2-S8 [P4] Retries and DLQ for Kafka consumers.** A few retries inside the handler, then sending to a DLQ topic with error details.
 Done when: a poison message ends up in the DLQ and the consumer keeps processing the next ones.
+**Status:** done on 2026-11-25: `RetryPolicy` of `common` 0.7.0 (retries, then `<topic>.dlq` with the error in the headers; an outage still stops the consumer); used by `video_catalog`, `notification`, and `video_processing`.
 
 **E2-S9 [P4] Trace context propagation through brokers.** Passing the context in Kafka and RabbitMQ message headers.
 Done when: publishing and handling an event appear in a single trace.
+**Status:** done on 2026-11-25: `EventEnvelope.traceparent`, the column `traceparent` of the outbox, spans of the publisher and the consumer, and the header of the RabbitMQ job (`common` 0.7.0).
 
 ## E3. Identity: `auth`
 
@@ -162,6 +164,7 @@ Done when: given a `video_id`, the client gets everything needed to display and 
 
 **E6-S4 [P4] My videos.** The author's videos with processing status.
 Done when: authors see their own videos in any status.
+**Status:** done on 2026-11-25: `GET /me/videos` (decision of the layers 0038).
 
 **E6-S5 [P5] Metadata editing.** The author changes the title and description.
 Done when: only the author can edit.
@@ -191,20 +194,25 @@ Done when: the video plays in hls.js with resolution switching.
 
 **E7-S4 [P4] Observability.** Traces and logs through `tracing` with an OpenTelemetry exporter.
 Done when: streaming requests appear in Grafana alongside traces from the Python services.
+**Status:** done on 2026-11-25: spans over OTLP and JSON logs with the ids of the trace (`rules/observability.md`).
 
 ## E8. Notifications: `notification`
 
 **E8-S1 [P4] Email directory.** A `UserRegistered` consumer fills a local `user_id → email` table. On first start the service replays `identity-events` from the beginning.
 Done when: the directory contains the emails of all users who registered before the service existed.
+**Status:** done on 2026-11-25: the directory in the Postgres of `notification`, filled from `identity-events` read from the start.
 
 **E8-S2 [P4] Video-ready email.** On `VideoReady`, an email to the author (to Mailpit), using the directory.
 Done when: redelivering `VideoReady` does not send a second email, and `auth` being down does not prevent sending.
+**Status:** done on 2026-11-25: the email goes to Mailpit; each result is told once (`rules/emails.md`).
 
 **E8-S3 [P4] Processing failure notification.** On `VideoFailed`.
 Done when: the author receives an email with a clear explanation.
+**Status:** done on 2026-11-25: the email has the reason of the failure in words.
 
 **E8-S4 [P4] Real-time notifications.** Delivery to the browser over WebSocket or SSE (choose during implementation), with JWT verification.
 Done when: an open client tab receives the video-ready notification without a reload.
+**Status:** done on 2026-11-25: server-sent events, `GET /notifications/stream` (decision 0041).
 
 **E8-S5 [P5] Directory updates.** A `UserEmailChanged` consumer.
 Done when: after an email change, the next notification goes to the new address.
@@ -243,9 +251,11 @@ Done when: the video plays and the resolution switches when network speed change
 
 **E10-S6 [P4] My videos and processing status.**
 Done when: the status updates without a page reload.
+**Status:** done on 2026-11-25: `/my-videos`, asked again while a video is processing (idea I-44 for a push).
 
 **E10-S7 [P4] Real-time notifications.**
 Done when: the video-ready notification appears in the UI.
+**Status:** done on 2026-11-25: a toast over the stream of `notification` (0041).
 
 **E10-S8 [P5] Profile and avatar.**
 
@@ -255,21 +265,27 @@ Done when: the video-ready notification appears in the UI.
 
 **E11-S1 [P4] End-to-end tracing.** A video's path from upload to notification in a single trace.
 Done when: Grafana shows the trace upload → `VideoUploaded` → transcoding job → `VideoReady` → catalog → notification.
+**Status:** done on 2026-11-25: `tests/e2e/specs/trace.spec.ts` finds one trace through seven services.
 
 **E11-S2 [P4] Metrics.** HTTP RED metrics, Kafka consumer lag, RabbitMQ queue depth, DLQ sizes, transcoding duration, unpublished outbox size.
 Done when: all metrics are available in Prometheus.
+**Status:** done on 2026-11-25: the requests, the events, the outbox backlog, and the time of a job from the services; the lag, the queues, and the dead letters from `kafka-exporter` and RabbitMQ.
 
 **E11-S3 [P4] Grafana dashboard.** An overview of system health on one screen.
 Done when: the dashboard shows where a video is stuck.
+**Status:** done on 2026-11-25: the dashboard `my-tube: overview` (`infra/grafana/dashboards`).
 
 **E11-S4 [P4] Resilience checks.** Scenarios: a service stopping mid-processing, Kafka unavailable, event redelivery.
 Done when: after recovery, every video reaches a final status with no losses and no duplicates.
+**Status:** done on 2026-11-25: `mise run resilience` (a worker down, Kafka down, events delivered again).
 
 **E11-S5 [P4] Contract tests.** Schema compatibility checks through the Schema Registry API in CI.
 Done when: a breaking schema change fails the build.
+**Status:** done on 2026-11-25: the `smoke` job registers the schemas of `main`, then those of the branch.
 
 **E11-S6 [P4] E2E test.** Sign-up → upload → processing → watching, as a separate project in `tests/e2e/`.
 Done when: the test passes against a running Docker Compose stack.
+**Status:** done on 2026-11-25: `tests/e2e/specs/feed.spec.ts` goes from the sign-up to the playing of the video.
 
 ## E12. Kubernetes
 
