@@ -4,6 +4,11 @@ const web = "http://localhost:5173"; // the origin that auth allows in AUTH_CORS
 
 export default defineConfig({
   testDir: "specs",
+  // The resilience scenarios stop containers of the stack: they run alone (`mise run resilience`), never with the others.
+  projects: [
+    { name: "e2e", testIgnore: /resilience/ },
+    { name: "resilience", testMatch: /resilience\.spec\.ts/ },
+  ],
   use: { baseURL: web, trace: "retain-on-failure" },
   webServer: {
     command: "mise run dev",

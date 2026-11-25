@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Run the 'resilience' task of every project that defines it: scenarios that stop containers of the running stack and check that it recovers (E11-S4)"
+set -o pipefail
+
+# shellcheck source-path=SCRIPTDIR/..
+# shellcheck source=lib/projects.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/projects.sh"
+run_in_projects resilience "$@"
