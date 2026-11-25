@@ -19,6 +19,7 @@ Phase P3 (E6-S6…S9) changes how the catalog keeps its videos: not as the prese
 - **Optimistic concurrency.** `save` appends with versions after the one the video was loaded at; a unique violation becomes `ConcurrentChange` and nothing is stored. `change_video` runs the whole load-decide-save again, up to 5 times, then gives up (the consumer does not commit the offset, and the event is delivered again). The commands are safe to repeat: a decision has no effect outside the transaction.
 - **The projection** is the table `videos`, one row per video with its present state, written in the same transaction as the events (`VideosTableProjection`). The feed, the page, and "my videos" read it as before, so their code and the API did not change. A rebuild from the events (E6-S7) writes the same rows by the same code.
 - **Domain events stay inside the catalog**: not published to Kafka, not registered in Schema Registry.
+- **The rebuild** (E6-S7): `mise run rebuild` empties `videos` and writes every video again from its events, in one transaction (`infrastructure/postgres/projection_rebuild.py`).
 - **The migration** `b7d4e2a91c05` makes the events of the videos that exist from their rows, with the times the rows have.
 - **No second version kept.** The comparison asked for by E6-S8 is the notes in this record and what the author saw on the way: the unit tests of the aggregate need no database now; the pessimistic version waited, and the optimistic one retries; the store is bigger than the row and needs a projection to be read quickly.
 
