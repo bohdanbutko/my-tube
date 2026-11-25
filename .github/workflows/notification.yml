@@ -20,3 +20,5 @@ jobs:
     with:
       folder: backend/notification
       service: notification
+      image_env: |
+        NOTIFICATION_DB_PASSWORD=ci-notification-db-password

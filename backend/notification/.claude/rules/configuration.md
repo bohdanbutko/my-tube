@@ -14,3 +14,17 @@ Environment variables with the `NOTIFICATION_` prefix, read once into `Settings`
 | Variable                    | Meaning                            | Default |
 | --------------------------- | ---------------------------------- | ------- |
 | `NOTIFICATION_CORS_ORIGINS` | Allowed browser origins, JSON list | `[]`    |
+
+The consumer has its own settings, `ConsumerSettings`:
+
+| Variable                               | Meaning                                                  | Default                           |
+| -------------------------------------- | -------------------------------------------------------- | --------------------------------- |
+| `NOTIFICATION_DATABASE_URL`            | SQLAlchemy URL of the service's Postgres, driver psycopg | required                          |
+| `NOTIFICATION_KAFKA_BOOTSTRAP_SERVERS` | `host:port` of Kafka                                     | required                          |
+| `NOTIFICATION_SCHEMA_REGISTRY_URL`     | Schema Registry                                          | required                          |
+| `NOTIFICATION_CONSUMER_GROUP`          | The consumer group                                       | `notification`                    |
+| `NOTIFICATION_SMTP_HOST`               | The mail server (`mailpit` in Compose)                   | required                          |
+| `NOTIFICATION_SMTP_PORT`               | Its SMTP port                                            | `1025`                            |
+| `NOTIFICATION_MAIL_FROM`               | The sender of the emails                                 | `my-tube <noreply@my-tube.local>` |
+
+The password of the database is `NOTIFICATION_DB_PASSWORD` in the `.env` at the root of the repository (Compose reads it). The Postgres is published on `localhost:5436`, Mailpit on `localhost:1025` (SMTP) and `localhost:8025` (the mailbox in the browser and its API).

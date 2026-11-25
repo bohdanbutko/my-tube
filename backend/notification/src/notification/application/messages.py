@@ -1,0 +1,25 @@
+from notification.domain.video_record import Outcome, VideoRecord
+
+# The reasons of `VideoFailed` (video_processing) in words for the author; one that is not here gets the message of the
+# event as it came.
+EXPLANATIONS = {
+    "not_a_video": "The file is not a video that we can read.",
+    "transcoding_failed": "We could not convert the video to a format that plays in the browser.",
+    "too_long": "The video is too long.",
+    "source_missing": "The uploaded file was lost before we could process it.",
+    "retries_exhausted": "We tried several times to process the video and it did not work.",
+}
+
+
+def email_for(record: VideoRecord) -> tuple[str, str]:
+    """The subject and the text of the email that tells the author the result of the video."""
+    if record.outcome == Outcome.READY:
+        return (
+            f'Your video "{record.title}" is ready',
+            f'Your video "{record.title}" is ready to watch. It is in the feed now.',
+        )
+    explanation = EXPLANATIONS.get(record.failure_reason or "", record.failure_message or "Something went wrong.")
+    return (
+        f'Your video "{record.title}" could not be processed',
+        f'We could not process your video "{record.title}". {explanation} You can upload it again.',
+    )
