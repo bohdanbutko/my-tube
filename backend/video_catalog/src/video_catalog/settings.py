@@ -21,3 +21,11 @@ class ConsumerSettings(BaseSettings):
     consumer_group: str = "video-catalog"
 
     model_config = SettingsConfigDict(env_prefix="VIDEO_CATALOG_")
+
+
+class ProjectionSettings(BaseSettings):
+    """The settings of the rebuild of the projection, which needs only the database."""
+
+    database_url: str  # postgresql+psycopg://user:password@host:5432/database
+
+    model_config = SettingsConfigDict(env_prefix="VIDEO_CATALOG_")

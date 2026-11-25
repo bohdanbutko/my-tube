@@ -20,6 +20,10 @@ paths:
 - **An item** has the id, the title, the author id, the preview (`bucket` and `key`, not a URL: how the client reaches the storage is not the catalog's business), the duration, and `ready_at`. The name of the author is in the `user` service; the catalog holds only the id.
 - `/ready` answers 503 while the database is down (0020).
 
+## The rebuild of the table (E6-S7)
+
+`videos` is a projection of `video_events` (0040), so it can be dropped and made again: `mise run rebuild` (`python -m video_catalog.rebuild`, also in the image: `docker compose run --rm video-catalog python -m video_catalog.rebuild`) replays every stream and writes the rows with the same code that writes them on each change (`VideosTableProjection`), in one transaction: a reader sees the old rows or the new ones, a row that disagreed with the events is corrected, and one that has no events is gone. Use it after a change of how the rows are made from the events (a new column, an upcaster), and when a row looks wrong. A rebuild of unchanged data leaves the same rows (checked on the dev database by the hash of the table).
+
 ## The page of a video
 
 `GET /videos/{video_id}` is public too. It is a query like the feed (`GetVideoPageHandler`, `VideoPageReadModel`, `PostgresVideoPageReadModel`) and shows the same videos: ready and described. For any other video (unknown, still processing, failed, no upload event read yet) the answer is a **404**, so the page does not tell that a hidden video exists; the author sees the statuses of their own videos in "my videos" (below). A value that is not an id is a 422.
