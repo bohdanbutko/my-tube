@@ -19,6 +19,11 @@ test("a video that is uploaded shows up in the feed with its preview, and has a 
   await page.getByRole("button", { name: "Upload" }).click();
   await expect(page.getByText("Your video is uploaded.")).toBeVisible({ timeout: 30_000 });
 
+  // The author follows the video in "my videos": it is there at once, and turns ready without a reload.
+  await page.getByRole("link", { name: "Go to my videos" }).click();
+  const mine = page.getByRole("link", { name: new RegExp(title) });
+  await expect(mine).toBeVisible({ timeout: 100_000 });
+
   // The processing takes a few seconds and the events a few more: the feed is asked again until the video is there.
   const card = page.getByRole("link", { name: new RegExp(title) });
   await expect(async () => {

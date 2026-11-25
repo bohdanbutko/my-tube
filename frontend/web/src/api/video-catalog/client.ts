@@ -1,5 +1,6 @@
 import createClient, { type ClientOptions } from "openapi-fetch";
 
+import { createSessionMiddleware } from "@/api/session-middleware";
 import { config } from "@/config";
 
 import type { paths } from "./schema";
@@ -15,3 +16,15 @@ export function createVideoCatalogClient(fetch?: ClientOptions["fetch"]) {
 
 /** The only way the client talks to video-catalog. */
 export const videoCatalogClient = createVideoCatalogClient();
+
+/**
+ * The same service for what only a signed-in user may ask ("my videos"): it sends the access token and renews it when
+ * the service answers 401, like the other clients of a service that checks the token (E10-S2).
+ */
+export function createAccountVideoCatalogClient(fetch?: ClientOptions["fetch"]) {
+  const client = createVideoCatalogClient(fetch);
+  client.use(createSessionMiddleware());
+  return client;
+}
+
+export const accountVideoCatalogClient = createAccountVideoCatalogClient();
