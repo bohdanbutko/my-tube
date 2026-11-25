@@ -4,6 +4,7 @@ import { MotionGlobalConfig } from "motion/react";
 import { afterAll, afterEach, beforeEach } from "vitest";
 
 import { useSession } from "@/features/auth/session-store";
+import { useToasts } from "@/features/notifications/toast-store";
 import { queryClient } from "@/lib/query-client";
 
 import { server } from "./mocks/server";
@@ -23,6 +24,7 @@ afterAll(() => server.close());
 // Every test starts as the application does: nobody known yet, nothing loaded.
 beforeEach(() => {
   useSession.setState({ status: "loading", accessToken: null });
+  useToasts.setState({ toasts: [] });
   queryClient.clear();
 });
 

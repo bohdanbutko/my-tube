@@ -12,4 +12,5 @@ export const config = {
   videoUploadingUrl: required("VITE_VIDEO_UPLOADING_URL"),
   videoCatalogUrl: required("VITE_VIDEO_CATALOG_URL"),
   videoStreamingUrl: required("VITE_VIDEO_STREAMING_URL"),
+  notificationUrl: required("VITE_NOTIFICATION_URL"),
 };
