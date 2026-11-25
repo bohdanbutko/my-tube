@@ -3,6 +3,7 @@
 import asyncio
 from datetime import UTC, datetime
 
+from mytube_common.process import keep_running, run_process
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from video_processing.adapters.inbound.rabbitmq.worker import TranscodingWorker
@@ -13,7 +14,6 @@ from video_processing.adapters.outbound.s3.storage import S3ObjectStorage
 from video_processing.application.ports import MediaToolkit
 from video_processing.application.process_video import ProcessingLimits, ProcessVideo
 from video_processing.settings import WorkerSettings
-from video_processing.supervision import keep_running, run_process
 
 
 async def run_worker(settings: WorkerSettings, media: MediaToolkit, stop: asyncio.Event) -> None:
