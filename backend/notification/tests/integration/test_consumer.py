@@ -46,7 +46,7 @@ def _string(name: str) -> dict:
 # The schemas of the publishers as test fixtures: this service never imports the code of another one.
 WRITER_SCHEMAS = {
     REGISTERED: _schema("UserRegistered", "mytube.auth", _string("user_id"), _string("email")),
-    EMAIL_CHANGED: _schema("UserEmailChanged", "mytube.auth", _string("user_id"), _string("email")),
+    EMAIL_CHANGED: _schema("UserEmailChanged", "mytube.auth", _string("user_id"), _string("new_email")),
     RESET_REQUESTED: _schema(
         "PasswordResetRequested", "mytube.auth", _string("user_id"), _string("email"), _string("reset_link")
     ),
@@ -67,7 +67,7 @@ WRITER_SCHEMAS = {
 
 
 def email_changed(user_id: str, email: str) -> EventEnvelope:
-    return EventEnvelope.create(EMAIL_CHANGED, "auth", user_id, {"user_id": user_id, "email": email})
+    return EventEnvelope.create(EMAIL_CHANGED, "auth", user_id, {"user_id": user_id, "new_email": email})
 
 
 def reset_requested(user_id: str, email: str, link: str) -> EventEnvelope:

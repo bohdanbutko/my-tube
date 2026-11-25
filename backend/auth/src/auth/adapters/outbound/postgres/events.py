@@ -33,7 +33,7 @@ def to_message(event: DomainEvent) -> tuple[str, EventEnvelope]:
                 type="mytube.auth.UserEmailChanged",
                 source=SOURCE,
                 key=str(user_id),
-                payload={"user_id": str(user_id), "email": email.value},
+                payload={"user_id": str(user_id), "new_email": email.value},
             )
             return IDENTITY_EVENTS, envelope
         case PasswordResetRequested(user_id=user_id, email=email, reset_link=reset_link):

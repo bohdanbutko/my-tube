@@ -33,7 +33,7 @@ def _record(name: str, namespace: str, *fields: str) -> str:
 # schema of an event belongs to the service that publishes it.
 READER_SCHEMAS = {
     USER_REGISTERED: _record("UserRegistered", "mytube.auth", "user_id", "email"),
-    USER_EMAIL_CHANGED: _record("UserEmailChanged", "mytube.auth", "user_id", "email"),
+    USER_EMAIL_CHANGED: _record("UserEmailChanged", "mytube.auth", "user_id", "new_email"),
     PASSWORD_RESET_REQUESTED: _record("PasswordResetRequested", "mytube.auth", "email", "reset_link"),
     VIDEO_UPLOADED: _record("VideoUploaded", "mytube.video_uploading", "video_id", "author_id", "title"),
     VIDEO_READY: _record("VideoReady", "mytube.video_processing", "video_id"),
@@ -52,7 +52,7 @@ def event_handlers(notifications: Notifications) -> dict[str, Handler]:
 
     async def on_user_email_changed(event: EventEnvelope) -> None:
         p = event.payload
-        await notifications.email_changed(UUID(p["user_id"]), p["email"])
+        await notifications.email_changed(UUID(p["user_id"]), p["new_email"])
 
     async def on_password_reset_requested(event: EventEnvelope) -> None:
         p = event.payload
