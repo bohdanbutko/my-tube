@@ -25,6 +25,8 @@ test("a video that is uploaded shows up in the feed with its preview, and has a 
   await page.getByRole("link", { name: "Go to my videos" }).click();
   const mine = page.getByRole("link", { name: new RegExp(title) });
   await expect(mine).toBeVisible({ timeout: 100_000 });
+  // The page is told when it is ready, without a reload: the notification of the service comes over the open stream.
+  await expect(page.getByRole("status")).toContainText(`Your video "${title}" is ready`);
 
   // The processing takes a few seconds and the events a few more: the feed is asked again until the video is there.
   const card = page.getByRole("link", { name: new RegExp(title) });

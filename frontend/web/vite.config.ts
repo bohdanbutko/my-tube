@@ -17,6 +17,7 @@ export default defineConfig({
       VITE_VIDEO_UPLOADING_URL: "http://uploading.test",
       VITE_VIDEO_CATALOG_URL: "http://catalog.test",
       VITE_VIDEO_STREAMING_URL: "http://streaming.test",
+      VITE_NOTIFICATION_URL: "http://notification.test",
     },
   },
 });
