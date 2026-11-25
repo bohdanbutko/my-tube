@@ -4,7 +4,7 @@ Streaming service (Rust, epic E7): checks the access token and serves the files 
 
 ## Status
 
-E7 is done: the skeleton (S1), the verification of the token against the keys of `auth` (S2), and the serving of the files from the storage (S3): `GET /files/{bucket}/{key}`, with `Range` and `ETag`, for a valid token only (0039). `/ready` is 503 while the storage is down. Traces and logs through OpenTelemetry (E7-S4) are later.
+E7 is done: the skeleton (S1), the verification of the token against the keys of `auth` (S2), and the serving of the files from the storage (S3): `GET /files/{bucket}/{key}`, with `Range` and `ETag`, for a valid token only (0039). `/ready` is 503 while the storage is down. Traces and logs through OpenTelemetry (E7-S4) are done too: a request is a span in Tempo, in the trace of its caller when it sends `traceparent`, and the logs are JSON lines like those of the Python services, with the ids of the trace.
 
 ## Run and test
 
@@ -29,6 +29,7 @@ They live in `.claude/rules/` and load by themselves when you open the files the
 | ------------------------- | --------------------------------------------------------------------------- |
 | `rules/authentication.md` | the keys of auth, the rules of the token, the 401 and the 503               |
 | `rules/files.md`          | the route of the files, the paths that are served, the headers, the storage |
+| `rules/observability.md`  | the spans of the requests, the JSON logs, the export over OTLP              |
 | `rules/configuration.md`  | the variables, the ports, the settings                                      |
 
 ## Local specifics

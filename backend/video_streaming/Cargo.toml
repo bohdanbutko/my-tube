@@ -7,14 +7,18 @@ edition = "2024"
 aws-sdk-s3 = "1.161.0"
 axum = "0.8.9"
 jsonwebtoken = { version = "12.0.0", features = ["rust_crypto"] }
+opentelemetry = "0.33.1"
+opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client"] }
+opentelemetry_sdk = "0.33.1"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-util = { version = "0.7.20", features = ["io"] }
-tower-http = { version = "0.7.1", features = ["cors"] }
+tower-http = { version = "0.7.1", features = ["cors", "trace"] }
 tracing = "0.1.44"
+tracing-opentelemetry = "0.34.0"
 tracing-subscriber = { version = "0.3.23", features = ["json", "env-filter"] }
 uuid = "1.29.3"
 
@@ -22,5 +26,6 @@ uuid = "1.29.3"
 base64 = "0.23.1"
 dtor = "1.0.7"
 http-body-util = "0.1.5"
+opentelemetry_sdk = { version = "0.33.1", features = ["testing"] }
 testcontainers = "0.28.0"
 tower = "0.5.3"

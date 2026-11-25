@@ -12,6 +12,8 @@ services:
     build:
       context: .
     environment:
+      OTEL_SERVICE_NAME: video-streaming
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       VIDEO_STREAMING_CORS_ORIGINS: '["http://localhost:5173"]'
       # The keys are fetched at the first request, not at the start, so the service starts without auth too.
       VIDEO_STREAMING_JWKS_URL: http://auth:8000/.well-known/jwks.json

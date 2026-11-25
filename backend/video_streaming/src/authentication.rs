@@ -31,12 +31,15 @@ impl FromRequestParts<AppState> for Principal {
 impl IntoResponse for TokenError {
     fn into_response(self) -> Response {
         match self {
-            TokenError::Invalid(reason) => (
-                StatusCode::UNAUTHORIZED,
-                [(header::WWW_AUTHENTICATE, "Bearer")],
-                Json(json!({"detail": reason})),
-            )
-                .into_response(),
+            TokenError::Invalid(reason) => {
+                tracing::warn!(%reason, "the token was refused");
+                (
+                    StatusCode::UNAUTHORIZED,
+                    [(header::WWW_AUTHENTICATE, "Bearer")],
+                    Json(json!({"detail": reason})),
+                )
+                    .into_response()
+            }
             TokenError::KeysUnavailable(problem) => {
                 tracing::error!(%problem, "the keys of auth cannot be had");
                 (

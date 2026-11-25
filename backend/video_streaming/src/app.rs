@@ -2,7 +2,9 @@ use crate::authentication::AppState;
 use crate::files;
 use crate::settings::Settings;
 use crate::storage::ObjectStore;
+use crate::telemetry;
 use crate::token::TokenVerifier;
+use axum::body::Body;
 use axum::extract::State;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::routing::get;
@@ -11,6 +13,7 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
 use tower_http::cors::{AllowOrigin, CorsLayer};
+use tower_http::trace::TraceLayer;
 
 pub fn router(
     settings: &Settings,
@@ -27,6 +30,11 @@ pub fn router(
             buckets: Arc::new(settings.buckets.clone()),
         })
         .layer(cors(&settings.cors_origins))
+        .layer(
+            TraceLayer::new_for_http()
+                .make_span_with(telemetry::request_span::<Body>)
+                .on_response(telemetry::record_response::<Body>),
+        )
 }
 
 /// Ready when the storage answers: without it the service can serve nothing.
