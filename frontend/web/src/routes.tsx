@@ -1,7 +1,9 @@
 import type { RouteObject } from "react-router";
 
 import { AccountPage } from "@/features/account/AccountPage";
+import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
 import { RequireGuest, RequireUser } from "@/features/auth/guards";
+import { ResetPasswordPage } from "@/features/auth/ResetPasswordPage";
 import { SignInPage } from "@/features/auth/SignInPage";
 import { SignUpPage } from "@/features/auth/SignUpPage";
 import { AppLayout } from "@/features/layout/AppLayout";
@@ -11,6 +13,9 @@ import { MyVideosPage } from "@/features/videos/MyVideosPage";
 import { VideoPage } from "@/features/videos/VideoPage";
 
 export const routes: RouteObject[] = [
+  // Open to everyone: the link in the email is opened by whoever has it, signed in or not.
+  { path: "/forgot-password", element: <ForgotPasswordPage /> },
+  { path: "/reset-password", element: <ResetPasswordPage /> },
   {
     element: <RequireGuest />,
     children: [
