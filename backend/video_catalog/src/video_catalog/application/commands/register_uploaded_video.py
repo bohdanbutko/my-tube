@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from video_catalog.application.commands.change_video import change_video
@@ -12,6 +13,7 @@ class RegisterUploadedVideo:
     author_id: UUID
     title: str
     description: str
+    uploaded_at: datetime
 
 
 class RegisterUploadedVideoHandler:
@@ -22,5 +24,7 @@ class RegisterUploadedVideoHandler:
         await change_video(
             self._unit_of_work,
             command.video_id,
-            lambda video: video.register_upload(command.author_id, command.title, command.description),
+            lambda video: video.register_upload(
+                command.author_id, command.title, command.description, command.uploaded_at
+            ),
         )

@@ -14,3 +14,4 @@ def _clean_video_catalog_env(monkeypatch):
             monkeypatch.delenv(name)
     # the setting without a default; nothing connects before it is used
     monkeypatch.setenv("VIDEO_CATALOG_DATABASE_URL", "postgresql+psycopg://catalog:catalog@localhost/catalog")
+    monkeypatch.setenv("VIDEO_CATALOG_JWKS_URL", "http://auth.test/.well-known/jwks.json")

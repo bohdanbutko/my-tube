@@ -14,6 +14,7 @@ pytestmark = pytest.mark.integration
 
 NOW = datetime(2026, 10, 29, 12, 0, 0, 123456, tzinfo=UTC)
 AUTHOR = uuid7()
+UPLOADED_AT = datetime(2026, 10, 29, 11, 0, tzinfo=UTC)
 
 
 def player_data(video_id: UUID) -> PlayerData:
@@ -38,7 +39,7 @@ async def ready(unit_of_work, minutes: int, title: str | None = "A title", video
     video_id = video_id or uuid7()
     video = Video.new(video_id).mark_ready(player_data(video_id), NOW + timedelta(minutes=minutes))
     if title is not None:
-        video = video.register_upload(AUTHOR, title, "A text")
+        video = video.register_upload(AUTHOR, title, "A text", UPLOADED_AT)
     return await store(unit_of_work, video)
 
 
@@ -75,8 +76,10 @@ async def test_the_feed_shows_the_ready_videos_newest_first_with_what_a_screen_n
 async def test_a_video_that_is_not_ready_or_not_described_yet_is_hidden(unit_of_work, feed):
     visible = await ready(unit_of_work, 1, "Visible")
     await ready(unit_of_work, 2, title=None)  # ready, but the upload event has not been read: no author, no title
-    await store(unit_of_work, Video.new(uuid7()).register_upload(AUTHOR, "Still processing", "A text"))
-    await store(unit_of_work, Video.new(uuid7()).register_upload(AUTHOR, "Failed", "A text").mark_failed("x", "y"))
+    await store(unit_of_work, Video.new(uuid7()).register_upload(AUTHOR, "Still processing", "A text", UPLOADED_AT))
+    await store(
+        unit_of_work, Video.new(uuid7()).register_upload(AUTHOR, "Failed", "A text", UPLOADED_AT).mark_failed("x", "y")
+    )
 
     assert [i.video_id for i in await feed.after(None, 10)] == [visible.video_id]
 

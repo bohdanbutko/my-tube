@@ -15,6 +15,7 @@ pytestmark = pytest.mark.integration
 
 READY_AT = datetime(2026, 10, 29, 12, 0, 0, 123456, tzinfo=UTC)
 AUTHOR = uuid7()
+UPLOADED_AT = datetime(2026, 10, 29, 11, 0, tzinfo=UTC)
 PLAYER_DATA = PlayerData(
     bucket="processed-videos",
     master_playlist_key="v/hls/master.m3u8",
@@ -39,7 +40,7 @@ async def test_leaving_without_a_commit_saves_nothing_not_even_the_empty_video(
 ):
     async with unit_of_work() as uow:
         video = await uow.videos.get(uuid7())
-        await uow.videos.save(video.register_upload(AUTHOR, "A title", "A text"))
+        await uow.videos.save(video.register_upload(AUTHOR, "A title", "A text", UPLOADED_AT))
 
     assert await rows(engine, videos) == []
 
@@ -48,17 +49,20 @@ async def test_a_video_comes_back_with_all_it_had(unit_of_work: Callable[[], Pos
     video_id = uuid7()
     async with unit_of_work() as uow:
         video = await uow.videos.get(video_id)
-        await uow.videos.save(video.register_upload(AUTHOR, "A title", "A text").mark_ready(PLAYER_DATA, READY_AT))
+        await uow.videos.save(
+            video.register_upload(AUTHOR, "A title", "A text", UPLOADED_AT).mark_ready(PLAYER_DATA, READY_AT)
+        )
         await uow.commit()
 
     async with unit_of_work() as uow:
         saved = await uow.videos.get(video_id)
 
-    assert (saved.status, saved.author_id, saved.title, saved.description) == (
+    assert (saved.status, saved.author_id, saved.title, saved.description, saved.uploaded_at) == (
         VideoStatus.READY,
         AUTHOR,
         "A title",
         "A text",
+        UPLOADED_AT,
     )
     assert (saved.player_data, saved.ready_at) == (PLAYER_DATA, READY_AT)
 
@@ -99,7 +103,7 @@ async def test_two_changes_of_one_video_one_after_the_other_both_stay(
         await asyncio.sleep(0.5)
         assert not waiting.done()
 
-        await first.videos.save(before.register_upload(AUTHOR, "A title", "A text"))
+        await first.videos.save(before.register_upload(AUTHOR, "A title", "A text", UPLOADED_AT))
         await first.commit()
         await second.videos.save((await waiting).mark_ready(PLAYER_DATA, READY_AT))
         await second.commit()

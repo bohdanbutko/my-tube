@@ -3,6 +3,8 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
+from video_catalog.application.pagination import cut_page
+
 
 @dataclass(frozen=True)
 class FeedCursor:
@@ -48,6 +50,5 @@ class GetFeedHandler:
 
     async def __call__(self, query: GetFeed) -> FeedPage:
         found = await self._feed.after(query.cursor, query.limit + 1)  # one more tells whether a next page exists
-        page = found[: query.limit]
-        last = page[-1] if len(found) > query.limit else None
-        return FeedPage(tuple(page), FeedCursor(last.ready_at, last.video_id) if last else None)
+        items, next_cursor = cut_page(found, query.limit, lambda item: FeedCursor(item.ready_at, item.video_id))
+        return FeedPage(items, next_cursor)

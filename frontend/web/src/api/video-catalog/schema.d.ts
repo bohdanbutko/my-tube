@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Videos */
+        get: operations["my_videos_me_videos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ready": {
         parameters: {
             query?: never;
@@ -111,6 +128,34 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** MyVideoResponse */
+        MyVideoResponse: {
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** Failure Reason */
+            failure_reason: string | null;
+            preview: components["schemas"]["Preview"] | null;
+            status: components["schemas"]["VideoStatus"];
+            /** Title */
+            title: string;
+            /**
+             * Uploaded At
+             * Format: date-time
+             */
+            uploaded_at: string;
+            /**
+             * Video Id
+             * Format: uuid
+             */
+            video_id: string;
+        };
+        /** MyVideosResponse */
+        MyVideosResponse: {
+            /** Items */
+            items: components["schemas"]["MyVideoResponse"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** Playback */
         Playback: {
             /** Bucket */
@@ -179,6 +224,11 @@ export interface components {
              */
             video_id: string;
         };
+        /**
+         * VideoStatus
+         * @enum {string}
+         */
+        VideoStatus: "uploaded" | "ready" | "failed";
     };
     responses: never;
     parameters: never;
@@ -206,6 +256,38 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    my_videos_me_videos_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyVideosResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -14,6 +14,7 @@ def main() -> None:
     for name in [name for name in os.environ if name.startswith("VIDEO_CATALOG_")]:
         del os.environ[name]  # the document must not depend on the .env of whoever runs this
     os.environ["VIDEO_CATALOG_DATABASE_URL"] = "postgresql+psycopg://openapi:openapi@localhost/openapi"
+    os.environ["VIDEO_CATALOG_JWKS_URL"] = "http://auth.invalid/.well-known/jwks.json"
 
     from video_catalog.bootstrap import create_app
     from video_catalog.presentation.http.openapi import render_openapi
