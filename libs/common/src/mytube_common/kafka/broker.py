@@ -1,12 +1,16 @@
 import asyncio
 from collections.abc import Mapping
+from dataclasses import replace
 
 from confluent_kafka import KafkaException, Producer
 from confluent_kafka.schema_registry import AsyncSchemaRegistryClient, topic_record_subject_name_strategy
 from confluent_kafka.schema_registry.avro import AsyncAvroSerializer
 from confluent_kafka.serialization import MessageField, SerializationContext
+from opentelemetry import trace
+from opentelemetry.trace import SpanKind, TracerProvider
 
 from mytube_common.events import EventEnvelope
+from mytube_common.tracing import context_of, current_traceparent
 
 DELIVERY_TIMEOUT = 30
 
@@ -35,13 +39,33 @@ def settle_delivery(future: asyncio.Future[None], error: object) -> None:
 class KafkaEventBroker:
     """Publishes an event to Kafka: the attributes as `ce_*` headers, the key as the key, the payload as Avro."""
 
-    def __init__(self, bootstrap_servers: str, registry_url: str, schemas: Mapping[str, str]):
+    def __init__(
+        self,
+        bootstrap_servers: str,
+        registry_url: str,
+        schemas: Mapping[str, str],
+        tracer_provider: TracerProvider | None = None,  # the one of the process, unless a test gives its own
+    ):
+        self._tracer = (tracer_provider or trace.get_tracer_provider()).get_tracer("mytube_common.kafka")
         self._schemas = schemas  # by the full record name, see `load_schemas`
         self._registry = AsyncSchemaRegistryClient({"url": registry_url})
         self._producer = Producer({"bootstrap.servers": bootstrap_servers, "enable.idempotence": True})
         self._serializers: dict[str, AsyncAvroSerializer] = {}
 
     async def publish(self, topic: str, envelope: EventEnvelope) -> None:
+        """Publishes the event inside a span of the trace it was made in, and passes that span on in the headers, so the
+        consumer continues the same trace."""
+        attributes = {
+            "messaging.system": "kafka",
+            "messaging.destination.name": topic,
+            "messaging.message.id": str(envelope.id),
+        }
+        with self._tracer.start_as_current_span(
+            f"{topic} publish", context=context_of(envelope.traceparent), kind=SpanKind.PRODUCER, attributes=attributes
+        ):
+            await self._publish(topic, replace(envelope, traceparent=current_traceparent()))
+
+    async def _publish(self, topic: str, envelope: EventEnvelope) -> None:
         serializer = await self._serializer(envelope.type)
         value = await serializer(dict(envelope.payload), SerializationContext(topic, MessageField.VALUE))
 

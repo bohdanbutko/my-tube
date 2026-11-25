@@ -71,4 +71,12 @@ class OutboxPublisher:
 
 def _envelope(row: RowMapping) -> EventEnvelope:
     # the database returns the time in the session's time zone
-    return EventEnvelope(row["id"], row["type"], row["source"], row["time"].astimezone(UTC), row["key"], row["payload"])
+    return EventEnvelope(
+        row["id"],
+        row["type"],
+        row["source"],
+        row["time"].astimezone(UTC),
+        row["key"],
+        row["payload"],
+        row["traceparent"],
+    )

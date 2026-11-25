@@ -103,6 +103,25 @@ async def test_the_events_are_published_in_the_order_they_were_saved_and_marked_
     assert await published_flags(engine, outbox) == [True, True, True]
 
 
+async def test_the_trace_context_saved_with_the_event_goes_to_the_broker(engine: AsyncEngine):
+    traced = EventEnvelope(
+        id=uuid7(),
+        type="UserRegistered",
+        source="auth",
+        time=START,
+        key="user-1",
+        payload={"user_id": "user-1"},
+        traceparent="00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+    )
+    await save(engine, traced)
+    broker = FakeBroker()
+
+    await publisher(engine, broker).publish_pending()
+
+    [(_, published)] = broker.published
+    assert published.traceparent == traced.traceparent
+
+
 async def test_published_events_are_not_published_again(engine: AsyncEngine):
     await save(engine, event(1), event(2))
     broker = FakeBroker()

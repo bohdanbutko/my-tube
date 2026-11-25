@@ -1,0 +1,15 @@
+---
+paths:
+  - "src/mytube_common/kafka/**"
+  - "src/mytube_common/events/**"
+  - "src/mytube_common/tracing.py"
+  - "src/mytube_common/process.py"
+  - "src/mytube_common/observability/**"
+---
+
+# Retries, dead letters, and the trace of an event
+
+- **`RetryPolicy` (E2-S8)** is the optional `retry=` of `KafkaEventConsumer`. Without it a handler that fails stops the consumer and the event is delivered again after a restart (as before). With it: the handler is tried up to `max_attempts` times (a pause of `delay`, then twice as long, ...), and an event that still fails is sent to `<topic>.dlq` (the topic must exist: `infra/kafka/topics.yml`) as it came, with the headers `dlq_error`, `dlq_attempts`, `dlq_source_topic`, `dlq_source_partition`, `dlq_source_offset`, `dlq_consumer_group`, `dlq_time`; the consumer goes on with the next event. A message that cannot be read (no valid envelope, not Avro) goes there at once, without a retry.
+- **An outage is not a poison.** An error that is an `OSError` (a lost connection, a timeout), a SQLAlchemy `OperationalError` or `InterfaceError`, or one of `RetryPolicy.transient` (a service names its own, for example a conflict that its own retries did not end) is raised and stops the consumer, so a database that is down for a minute does not empty the topic into the dead-letter topic. Sending a dead letter that fails stops the consumer too.
+- **The trace context (E2-S9).** `EventEnvelope.traceparent` (W3C, one string; not part of the equality of two events) is the trace the event was made in: `EventEnvelope.create` takes it from the current span. It is a column of the outbox (`traceparent`; a service adds it with a migration when it moves to this version), a header of the Kafka message, and an attribute of the envelope that the consumer reads. `KafkaEventBroker.publish` makes a PRODUCER span (`<topic> publish`) in the trace of the event and passes that span on; `KafkaEventConsumer` runs the handler inside a CONSUMER span (`<type> process`) that continues it, so the request, the publishing, and the handling are one trace. A header that is not a `traceparent` is read as none.
+- **The tracer** is the global provider of the process (`setup_observability` for an HTTP application sets it, `setup_tracing` for a process without one); a test gives its own with `tracer_provider=`. `run_process` is the main of such a process: logs, spans (sent when `OTEL_EXPORTER_OTLP_ENDPOINT` is set), SIGTERM and SIGINT, and the spans that are still waiting are sent at the end; `keep_running` starts a run again after an error.

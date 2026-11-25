@@ -27,3 +27,20 @@ topics:
     partitions: 3
     config:
       retention.ms: 604800000
+
+  # The dead letters (E2-S8): the events a consumer gave up on, as they came, with the error in the headers. Named
+  # `<topic>.dlq`; one partition is enough for what should be rare. Kept long enough to look at and send again.
+  - name: identity-events.dlq
+    partitions: 1
+    config:
+      retention.ms: 1209600000 # 14 days
+
+  - name: video-uploads.dlq
+    partitions: 1
+    config:
+      retention.ms: 1209600000
+
+  - name: video-processing.dlq
+    partitions: 1
+    config:
+      retention.ms: 1209600000

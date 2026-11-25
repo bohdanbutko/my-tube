@@ -1,13 +1,12 @@
 import asyncio
-import signal
 from collections.abc import Mapping
 from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from mytube_common.kafka import KafkaEventBroker
-from mytube_common.observability import setup_logging
 from mytube_common.outbox.publisher import OutboxPublisher
+from mytube_common.process import run_process
 
 
 @dataclass(frozen=True)
@@ -33,13 +32,4 @@ async def publish_outbox_until(stop: asyncio.Event, config: OutboxPublisherConfi
 
 def run_outbox_publisher(config: OutboxPublisherConfig) -> None:
     """The main of the outbox publisher process of a service: SIGTERM and SIGINT stop it after the current run."""
-    setup_logging()
-    asyncio.run(_run(config))
-
-
-async def _run(config: OutboxPublisherConfig) -> None:
-    stop = asyncio.Event()
-    loop = asyncio.get_running_loop()
-    for signal_number in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(signal_number, stop.set)
-    await publish_outbox_until(stop, config)
+    run_process(lambda stop: publish_outbox_until(stop, config))

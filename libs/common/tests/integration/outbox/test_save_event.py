@@ -35,6 +35,25 @@ async def test_a_saved_event_is_a_row_with_all_its_fields_and_is_not_published(e
     assert row["published_at"] is None
 
 
+async def test_the_trace_context_of_the_event_is_kept_with_it(engine: AsyncEngine, outbox: Table):
+    traced = EventEnvelope(
+        ENVELOPE.id,
+        ENVELOPE.type,
+        ENVELOPE.source,
+        ENVELOPE.time,
+        ENVELOPE.key,
+        ENVELOPE.payload,
+        traceparent="00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+    )
+    async with AsyncSession(engine) as session:
+        await save_event(session, "identity-events", traced)
+        await session.commit()
+
+    async with engine.connect() as connection:
+        row = (await connection.execute(select(outbox))).mappings().one()
+    assert row["traceparent"] == traced.traceparent
+
+
 async def test_the_event_is_invisible_to_others_until_the_commit(engine: AsyncEngine, outbox: Table):
     async with AsyncSession(engine) as session:
         await save_event(session, "identity-events", ENVELOPE)
