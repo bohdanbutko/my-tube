@@ -9,6 +9,7 @@ import httpx
 import pytest
 from db_helpers import rows
 from flow_support import SIZE, MiB, send_parts, start
+from opentelemetry.sdk.trace import TracerProvider
 from rustfs import ACCESS_KEY, BUCKET, SECRET_KEY
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -57,6 +58,21 @@ async def test_confirming_a_whole_upload_makes_the_object_and_writes_one_event(
     assert (event["payload"]["bucket"], event["payload"]["object_key"]) == (BUCKET, f"{video_id}/source")
     (upload,) = await rows(engine, uploads)
     assert upload["status"] == "confirmed"
+
+
+async def test_the_event_keeps_the_trace_of_the_request_that_confirmed_the_upload(
+    client: httpx.AsyncClient, engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("OTEL_SDK_DISABLED", "false")  # the tests switch tracing off; this one needs real spans
+    video_id = (await start(client))["video_id"]
+    await send_parts(client, video_id, [1, 2, 3])
+
+    with TracerProvider().get_tracer("test").start_as_current_span("request") as request:
+        await client.post(f"/uploads/{video_id}/complete")
+
+    (event,) = await rows(engine, outbox)
+    context = request.get_span_context()
+    assert event["traceparent"].startswith(f"00-{context.trace_id:032x}-{context.span_id:016x}-")
 
 
 async def test_an_upload_that_is_not_whole_is_refused_with_the_missing_parts_and_nothing_is_written(

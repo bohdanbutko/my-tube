@@ -8,6 +8,8 @@ E4 is done: an upload in parts (E4-S1) and its confirmation with the `VideoUploa
 
 Not yet (E14): a key of the storage that is limited to one bucket, and cleaning the records of uploads that were never completed.
 
+Moved to `common` 0.7.0: the outbox has the column `traceparent` (migration `a7b8c9d0e1f2`), so `VideoUploaded` keeps the trace of the request that confirmed the upload, and the processing, the catalog, and the notification continue it; the publisher sends metrics too (the backlog of the outbox).
+
 ## Run and test
 
 From `backend/video_uploading` (mise activates the `.venv`):
