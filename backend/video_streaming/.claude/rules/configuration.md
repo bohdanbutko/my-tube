@@ -21,4 +21,6 @@ Environment variables with the `VIDEO_STREAMING_` prefix, read once at the start
 | `VIDEO_STREAMING_STORAGE_SECRET_KEY` | Secret key of the storage; never printed (`Secret`)                           | required               |
 | `VIDEO_STREAMING_BUCKETS`            | The buckets that are served, JSON list                                        | `["processed-videos"]` |
 
+The export of the spans is configured by the standard variables, read by `telemetry::init` (`rules/observability.md`): `OTEL_SERVICE_NAME` (default `video-streaming`) and `OTEL_EXPORTER_OTLP_ENDPOINT` (in Compose `http://otel-collector:4318`; without it the spans are not exported and the logs stay).
+
 In Compose the service listens on host port 8006. Logs are JSON on stdout; the level is `RUST_LOG` (default `info`).

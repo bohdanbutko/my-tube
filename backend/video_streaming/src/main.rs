@@ -3,24 +3,27 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tracing_subscriber::EnvFilter;
 use video_streaming::app::router;
 use video_streaming::jwks::JwksClient;
 use video_streaming::settings::Settings;
 use video_streaming::storage::ObjectStore;
+use video_streaming::telemetry;
 use video_streaming::token::TokenVerifier;
 
 const JWKS_TIMEOUT: Duration = Duration::from_secs(3); // a request must not wait long for the keys of auth
 
-#[tokio::main]
-async fn main() -> ExitCode {
-    tracing_subscriber::fmt()
-        .json()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .init();
+/// The logs and the export of the spans are set up before the runtime of tokio starts (the exporter makes a blocking HTTP
+/// client, which cannot be made inside it), and the spans that are still waiting are sent when the program ends.
+fn main() -> ExitCode {
+    let telemetry = telemetry::init("video-streaming");
+    let code = tokio::runtime::Runtime::new()
+        .expect("the runtime of tokio")
+        .block_on(run());
+    telemetry.shutdown();
+    code
+}
 
+async fn run() -> ExitCode {
     let settings = match Settings::from_env() {
         Ok(settings) => settings,
         Err(error) => {
