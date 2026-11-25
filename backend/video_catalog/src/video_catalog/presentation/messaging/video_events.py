@@ -10,7 +10,7 @@ from video_catalog.application.commands.register_uploaded_video import (
     RegisterUploadedVideo,
     RegisterUploadedVideoHandler,
 )
-from video_catalog.domain.video import PlayerData, Rendition
+from video_catalog.domain.player_data import PlayerData, Rendition
 
 UPLOADS_TOPIC = "video-uploads"
 PROCESSING_TOPIC = "video-processing"

@@ -7,8 +7,11 @@ import pytest
 from db_helpers import rows
 from sqlalchemy import text
 
-from video_catalog.domain.video import PlayerData, Rendition, Video, VideoStatus
-from video_catalog.infrastructure.postgres.tables import videos
+from video_catalog.application.commands.change_video import change_video
+from video_catalog.domain.errors import ConcurrentChange
+from video_catalog.domain.player_data import PlayerData, Rendition
+from video_catalog.domain.video import Video, VideoStatus
+from video_catalog.infrastructure.postgres.tables import video_events, videos
 from video_catalog.infrastructure.postgres.unit_of_work import PostgresUnitOfWork
 
 pytestmark = pytest.mark.integration
@@ -86,28 +89,60 @@ async def test_a_video_that_failed_comes_back_with_the_reason(unit_of_work: Call
         assert (await connection.execute(text("SELECT renditions IS NULL FROM videos"))).scalar_one()
 
 
+async def test_the_events_are_stored_in_order_with_their_versions_and_the_row_of_the_screens_follows(
+    unit_of_work: Callable[[], PostgresUnitOfWork], engine
+):
+    video_id = uuid7()
+    async with unit_of_work() as uow:
+        video = await uow.videos.get(video_id)
+        await uow.videos.save(
+            video.register_upload(AUTHOR, "A title", "A text", UPLOADED_AT).mark_ready(PLAYER_DATA, READY_AT)
+        )
+        await uow.commit()
+
+    stored = await rows(engine, video_events)
+    assert [(row["version"], row["type"]) for row in sorted(stored, key=lambda row: row["version"])] == [
+        (1, "UploadRegistered"),
+        (2, "VideoBecameReady"),
+    ]
+    [projected] = await rows(engine, videos)
+    assert (projected["video_id"], projected["status"], projected["title"]) == (video_id, "ready", "A title")
+
+
+async def test_a_change_decided_from_old_events_is_refused_and_stores_nothing(
+    unit_of_work: Callable[[], PostgresUnitOfWork], engine
+):
+    video_id = uuid7()
+    async with unit_of_work() as first, unit_of_work() as second:
+        before_first = await first.videos.get(video_id)
+        before_second = await second.videos.get(video_id)  # both have read the same (empty) events
+
+        await first.videos.save(before_first.register_upload(AUTHOR, "A title", "A text", UPLOADED_AT))
+        await first.commit()
+        with pytest.raises(ConcurrentChange):
+            await second.videos.save(before_second.mark_ready(PLAYER_DATA, READY_AT))
+
+    assert [row["type"] for row in await rows(engine, video_events)] == ["UploadRegistered"]
+
+
 @pytest.mark.parametrize("saved_before", [False, True], ids=["new-video", "video-already-saved"])
-async def test_two_changes_of_one_video_one_after_the_other_both_stay(
+async def test_two_commands_at_the_same_moment_both_stay(
     unit_of_work: Callable[[], PostgresUnitOfWork], saved_before: bool
 ):
-    """Both events of a video may be handled at the same moment: the second waits for the first and sees its part."""
+    """The upload and the processing of one video are handled together: the one that finds the stream moved is decided
+    again after the other, and nothing is lost."""
     video_id = uuid7()
-    if saved_before:  # the row exists, so only the lock of the row makes the second wait
-        async with unit_of_work() as uow:
-            await uow.videos.save(await uow.videos.get(video_id))
-            await uow.commit()
+    if saved_before:
+        await change_video(unit_of_work, video_id, lambda video: video.mark_failed("transcoding_failed", "once"))
 
-    async with unit_of_work() as first, unit_of_work() as second:
-        before = await first.videos.get(video_id)  # holds the video until the first one ends
-        waiting = asyncio.create_task(second.videos.get(video_id))
-        await asyncio.sleep(0.5)
-        assert not waiting.done()
-
-        await first.videos.save(before.register_upload(AUTHOR, "A title", "A text", UPLOADED_AT))
-        await first.commit()
-        await second.videos.save((await waiting).mark_ready(PLAYER_DATA, READY_AT))
-        await second.commit()
+    await asyncio.gather(
+        change_video(
+            unit_of_work, video_id, lambda video: video.register_upload(AUTHOR, "A title", "A text", UPLOADED_AT)
+        ),
+        change_video(unit_of_work, video_id, lambda video: video.mark_ready(PLAYER_DATA, READY_AT)),
+    )
 
     async with unit_of_work() as uow:
         final = await uow.videos.get(video_id)
     assert (final.status, final.title, final.player_data) == (VideoStatus.READY, "A title", PLAYER_DATA)
+    assert final.version == (3 if saved_before else 2)

@@ -2,7 +2,7 @@
 
 ## Where it is used
 
-Only in `video_catalog`, for the `Video` aggregate. Every other service stores state in regular tables. Until phase P3 the catalog also uses regular tables — the switch to event sourcing and the comparison of both approaches are part of the plan.
+Only in `video_catalog`, for the `Video` aggregate. Every other service stores state in regular tables. The catalog was moved to event sourcing in E6-S6 (decision 0040); the rows of `videos` are now the projection.
 
 ## How it works
 

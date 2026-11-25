@@ -6,7 +6,8 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from video_catalog.application.queries.get_my_videos import MyVideosCursor
-from video_catalog.domain.video import PlayerData, Rendition, Video, VideoStatus
+from video_catalog.domain.player_data import PlayerData, Rendition
+from video_catalog.domain.video import Video, VideoStatus
 from video_catalog.infrastructure.postgres.my_videos import PostgresMyVideosReadModel
 from video_catalog.infrastructure.postgres.unit_of_work import PostgresUnitOfWork
 
@@ -49,8 +50,7 @@ async def upload(unit_of_work, minutes: int, title: str, author: UUID = ME, vide
 
 async def change(unit_of_work, video: Video, change: Callable[[Video], Video]) -> None:
     async with unit_of_work() as uow:
-        await uow.videos.get(video.video_id)
-        await uow.videos.save(change(video))
+        await uow.videos.save(change(await uow.videos.get(video.video_id)))
         await uow.commit()
 
 

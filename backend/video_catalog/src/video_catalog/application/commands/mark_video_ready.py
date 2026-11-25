@@ -5,7 +5,7 @@ from uuid import UUID
 
 from video_catalog.application.commands.change_video import change_video
 from video_catalog.application.ports import UnitOfWork
-from video_catalog.domain.video import PlayerData
+from video_catalog.domain.player_data import PlayerData
 
 
 @dataclass(frozen=True)

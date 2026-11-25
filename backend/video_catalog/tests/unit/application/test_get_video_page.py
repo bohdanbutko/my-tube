@@ -5,7 +5,7 @@ import pytest
 from in_memory import InMemoryVideoPages
 
 from video_catalog.application.queries.get_video_page import GetVideoPage, GetVideoPageHandler, VideoNotFound, VideoPage
-from video_catalog.domain.video import Rendition
+from video_catalog.domain.player_data import Rendition
 
 VIDEO_ID = UUID("0191a0de-0000-7000-8000-000000000001")
 PAGE = VideoPage(

@@ -4,7 +4,8 @@ from uuid import uuid7
 import pytest
 
 from video_catalog.domain.errors import InvalidTransition
-from video_catalog.domain.video import PlayerData, Rendition, Video, VideoStatus
+from video_catalog.domain.player_data import PlayerData, Rendition
+from video_catalog.domain.video import Video, VideoStatus
 
 READY_AT = datetime(2026, 10, 29, 12, 0, tzinfo=UTC)
 AUTHOR = uuid7()

@@ -4,7 +4,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from video_catalog.application.queries.get_video_page import VideoPage
-from video_catalog.domain.video import Rendition, VideoStatus
+from video_catalog.domain.player_data import Rendition
+from video_catalog.domain.video import VideoStatus
 from video_catalog.infrastructure.postgres.tables import videos
 
 

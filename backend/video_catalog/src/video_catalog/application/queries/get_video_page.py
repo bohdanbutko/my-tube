@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from video_catalog.domain.video import Rendition
+from video_catalog.domain.player_data import Rendition
 
 
 class VideoNotFound(Exception):
