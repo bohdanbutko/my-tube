@@ -63,5 +63,5 @@ async def engine(database_url: str) -> AsyncGenerator[AsyncEngine]:
     engine = create_async_engine(database_url, poolclass=NullPool)
     yield engine
     async with engine.begin() as connection:
-        await connection.execute(text("TRUNCATE emails, videos"))
+        await connection.execute(text("TRUNCATE emails, videos, notifications"))
     await engine.dispose()

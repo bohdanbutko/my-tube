@@ -15,6 +15,13 @@ Environment variables with the `NOTIFICATION_` prefix, read once into `Settings`
 | --------------------------- | ---------------------------------- | ------- |
 | `NOTIFICATION_CORS_ORIGINS` | Allowed browser origins, JSON list | `[]`    |
 
+| Variable                           | Meaning                                               | Default       |
+| ---------------------------------- | ----------------------------------------------------- | ------------- |
+| `NOTIFICATION_DATABASE_URL`        | SQLAlchemy URL of the service's Postgres (the stream) | required      |
+| `NOTIFICATION_JWKS_URL`            | The keys of `auth` (`<auth>/.well-known/jwks.json`)   | required      |
+| `NOTIFICATION_JWT_ISSUER`          | The `iss` the tokens must have                        | `mytube-auth` |
+| `NOTIFICATION_STREAM_POLL_SECONDS` | How often an open stream looks for new entries        | `1.0`         |
+
 The consumer has its own settings, `ConsumerSettings`:
 
 | Variable                               | Meaning                                                  | Default                           |

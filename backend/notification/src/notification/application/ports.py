@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from typing import Protocol, Self
 from uuid import UUID
 
@@ -25,6 +26,33 @@ class VideoRecords(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class InboxEntry:
+    """Something an author is told in the application. The numbers go up for ever: a client that saw the entry with
+    number N asks for what comes after N."""
+
+    id: int
+    user_id: UUID
+    video_id: UUID
+    kind: str  # video_ready | video_failed
+    title: str
+    message: str | None  # the reason in words, for a failure
+
+
+class InboxReader(Protocol):
+    async def after(self, user_id: UUID, after_id: int, limit: int) -> list[InboxEntry]:
+        """The entries of the user with a number greater than `after_id`, oldest first."""
+        ...
+
+    async def latest_id(self, user_id: UUID) -> int:
+        """The number of the last entry of the user, 0 when there is none."""
+        ...
+
+
+class Inbox(InboxReader, Protocol):
+    async def add(self, user_id: UUID, video_id: UUID, kind: str, title: str, message: str | None) -> None: ...
+
+
 class UnitOfWork(Protocol):
     """One transaction: the changes are made visible by `commit`, leaving the block without it drops them."""
 
@@ -33,6 +61,9 @@ class UnitOfWork(Protocol):
 
     @property
     def videos(self) -> VideoRecords: ...
+
+    @property
+    def inbox(self) -> Inbox: ...
 
     async def __aenter__(self) -> Self: ...
     async def __aexit__(self, *exception) -> None: ...

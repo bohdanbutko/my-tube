@@ -7,7 +7,7 @@
 1. `notification` consumes `VideoReady` (or `VideoFailed`) from `video-processing`, and `VideoUploaded` from `video-uploads` (the result does not tell the author or the title; the three topics are read independently, so the pieces come in any order).
 2. When the author, the title, and the result of a video are known, it looks up the author's email in its local directory.
 3. It sends an email (locally — to Mailpit).
-4. It pushes a notification to the client's open tab over WebSocket or SSE.
+4. It tells the author in the application, too: an entry in the inbox that the open tab of the client receives over SSE (`GET /notifications/stream`, 0041), whether or not the address or the mail server is there.
 
 ## Email directory
 
