@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from mytube_common.observability import setup_observability
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from auth.adapters.inbound.http.account import create_account_router
 from auth.adapters.inbound.http.accounts import create_accounts_router
 from auth.adapters.inbound.http.errors import register_error_handlers
 from auth.adapters.inbound.http.health import router as health_router
@@ -18,6 +19,8 @@ from auth.adapters.outbound.argon2_hasher import Argon2PasswordHasher
 from auth.adapters.outbound.jwt_access_tokens import JwtAccessTokens
 from auth.adapters.outbound.postgres.readiness import database_is_up
 from auth.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
+from auth.application.change_email import ChangeEmail
+from auth.application.change_password import ChangePassword
 from auth.application.login import Login
 from auth.application.logout import Logout
 from auth.application.refresh_access_token import RefreshAccessToken
@@ -45,6 +48,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     login = Login(unit_of_work, hasher, access_tokens, _now, settings.refresh_token_lifetime)
     refresh_access_token = RefreshAccessToken(unit_of_work, access_tokens, _now)
     logout = Logout(unit_of_work, _now)
+    change_password = ChangePassword(unit_of_work, hasher, _now)
+    change_email = ChangeEmail(unit_of_work, hasher)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
@@ -61,6 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(create_accounts_router(register_account))
     app.include_router(create_jwks_router([access_tokens.public_jwk]))
     app.include_router(create_login_router(login, settings.cookie_secure, settings.refresh_token_lifetime))
+    app.include_router(create_account_router(change_password, change_email, access_tokens))
     app.include_router(create_session_router(refresh_access_token, logout, settings.cookie_secure))
 
     # Middlewares

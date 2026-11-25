@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from jwt.algorithms import ECAlgorithm
 
+from auth.application.errors import InvalidAccessToken
 from auth.application.ports import AccessToken
 
 ALGORITHM = "ES256"
@@ -32,6 +33,7 @@ class JwtAccessTokens:
         canonical = json.dumps({member: jwk[member] for member in ("crv", "kty", "x", "y")}, separators=(",", ":"))
         kid = base64.urlsafe_b64encode(hashlib.sha256(canonical.encode()).digest()).rstrip(b"=").decode()
         self.public_jwk: dict[str, Any] = {**jwk, "kid": kid, "alg": ALGORITHM, "use": "sig"}
+        self._public_key = private_key.public_key()
 
     def issue(self, account_id: UUID) -> AccessToken:
         issued_at = self._now()
@@ -43,3 +45,18 @@ class JwtAccessTokens:
         }
         token = jwt.encode(claims, self._private_key, algorithm=ALGORITHM, headers={"kid": self.public_jwk["kid"]})
         return AccessToken(value=token, expires_in=int(self._lifetime.total_seconds()))
+
+    def verify(self, value: str) -> UUID:
+        """The account of an access token this service issued. The algorithm is fixed here and never read from the
+        token; `exp`, `iss`, and `sub` are required."""
+        try:
+            claims = jwt.decode(
+                value,
+                self._public_key,
+                algorithms=[ALGORITHM],
+                issuer=self._issuer,
+                options={"require": ["exp", "iss", "sub"]},
+            )
+            return UUID(claims["sub"])
+        except (jwt.InvalidTokenError, ValueError) as error:
+            raise InvalidAccessToken from error

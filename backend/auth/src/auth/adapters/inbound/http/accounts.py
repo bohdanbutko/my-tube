@@ -17,7 +17,7 @@ class AccountCreated(BaseModel):
     id: UUID
 
 
-def _invalid(field: str, error: Exception) -> HTTPException:
+def invalid_input(field: str, error: Exception) -> HTTPException:
     # the same shape as the validation errors of FastAPI itself, so a client handles one kind of 422
     detail = [{"loc": ["body", field], "msg": str(error), "type": f"invalid_{field}"}]
     return HTTPException(status_code=422, detail=detail)
@@ -31,9 +31,9 @@ def create_accounts_router(register_account: RegisterAccount) -> APIRouter:
         try:
             account_id = await register_account(request.email, request.password.get_secret_value())
         except InvalidEmail as error:
-            raise _invalid("email", error) from error
+            raise invalid_input("email", error) from error
         except InvalidPassword as error:
-            raise _invalid("password", error) from error
+            raise invalid_input("password", error) from error
         except EmailAlreadyRegistered as error:
             raise HTTPException(status_code=409, detail="The email is already registered") from error
         return AccountCreated(id=account_id)

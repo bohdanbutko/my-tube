@@ -10,4 +10,10 @@ class UserRegistered:
     email: Email
 
 
-type DomainEvent = UserRegistered
+@dataclass(frozen=True)
+class UserEmailChanged:
+    user_id: UUID
+    email: Email  # the new address
+
+
+type DomainEvent = UserRegistered | UserEmailChanged

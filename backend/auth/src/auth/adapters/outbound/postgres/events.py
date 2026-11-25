@@ -1,6 +1,6 @@
 from mytube_common.events import EventEnvelope
 
-from auth.domain.events import DomainEvent, UserRegistered
+from auth.domain.events import DomainEvent, UserEmailChanged, UserRegistered
 
 SOURCE = "auth"
 IDENTITY_EVENTS = "identity-events"
@@ -22,6 +22,14 @@ def to_message(event: DomainEvent) -> tuple[str, EventEnvelope]:
         case UserRegistered(user_id=user_id, email=email):
             envelope = EventEnvelope.create(
                 type="mytube.auth.UserRegistered",
+                source=SOURCE,
+                key=str(user_id),
+                payload={"user_id": str(user_id), "email": email.value},
+            )
+            return IDENTITY_EVENTS, envelope
+        case UserEmailChanged(user_id=user_id, email=email):
+            envelope = EventEnvelope.create(
+                type="mytube.auth.UserEmailChanged",
                 source=SOURCE,
                 key=str(user_id),
                 payload={"user_id": str(user_id), "email": email.value},
