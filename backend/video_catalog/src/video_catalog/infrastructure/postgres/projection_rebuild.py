@@ -18,13 +18,15 @@ async def rebuild_projection(engine: AsyncEngine) -> int:
         projection = VideosTableProjection(session)
         events = (
             await session.execute(
-                select(video_events.c.video_id, video_events.c.type, video_events.c.data).order_by(
-                    video_events.c.video_id, video_events.c.version
-                )
+                select(
+                    video_events.c.video_id, video_events.c.type, video_events.c.schema_version, video_events.c.data
+                ).order_by(video_events.c.video_id, video_events.c.version)
             )
         ).all()
         count = 0
         for video_id, stream in groupby(events, key=lambda row: row.video_id):
-            await projection.update(Video.replay(video_id, [from_record(row.type, row.data) for row in stream]))
+            await projection.update(
+                Video.replay(video_id, [from_record(row.type, row.schema_version, row.data) for row in stream])
+            )
             count += 1
     return count

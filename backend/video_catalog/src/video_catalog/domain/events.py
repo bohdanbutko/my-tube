@@ -29,6 +29,7 @@ class VideoBecameReady:
 class ProcessingFailed:
     reason: str
     message: str
+    retryable: bool  # whether processing the video again could help (not when the file itself is the problem)
 
 
 type VideoEvent = UploadRegistered | VideoBecameReady | ProcessingFailed

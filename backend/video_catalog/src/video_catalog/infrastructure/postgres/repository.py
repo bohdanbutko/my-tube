@@ -21,12 +21,12 @@ class PostgresVideoRepository:
 
     async def get(self, video_id: UUID) -> Video:
         query = (
-            select(video_events.c.type, video_events.c.data)
+            select(video_events.c.type, video_events.c.schema_version, video_events.c.data)
             .where(video_events.c.video_id == video_id)
             .order_by(video_events.c.version)
         )
         rows = (await self._session.execute(query)).all()
-        return Video.replay(video_id, [from_record(event_type, data) for event_type, data in rows])
+        return Video.replay(video_id, [from_record(event_type, version, data) for event_type, version, data in rows])
 
     async def save(self, video: Video) -> None:
         if not video.new_events:
@@ -34,8 +34,14 @@ class PostgresVideoRepository:
         first_version = video.version - len(video.new_events) + 1
         records = [to_record(event) for event in video.new_events]
         rows = [
-            {"video_id": video.video_id, "version": first_version + offset, "type": event_type, "data": data}
-            for offset, (event_type, data) in enumerate(records)
+            {
+                "video_id": video.video_id,
+                "version": first_version + offset,
+                "type": event_type,
+                "schema_version": schema_version,
+                "data": data,
+            }
+            for offset, (event_type, schema_version, data) in enumerate(records)
         ]
         try:
             await self._session.execute(insert(video_events), rows)

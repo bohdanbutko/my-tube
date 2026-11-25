@@ -20,7 +20,7 @@ The catalog currently publishes no integration events. If it ever needs to, the 
 
 ## Things to handle
 
-- **Domain event evolution:** stored events are immutable and kept forever. When an event's structure changes, old records are read through upcasting.
+- **Domain event evolution:** stored events are immutable and kept forever. Each record has the version of its structure (`schema_version`); when an event's structure changes, old records are read through upcasting, one step per version (`event_records.py`, decision 0040). To change an event: add a field or rename it in the domain event, raise its latest version, write the upcaster from the previous version, add a test with a record in the old shape, and `mise run rebuild` if the projection needs the new field.
 - **Snapshots:** if an aggregate's stream grows long, a state snapshot is saved periodically and only later events are replayed.
 
 ## Tests
