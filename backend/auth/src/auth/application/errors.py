@@ -8,3 +8,7 @@ class InvalidCredentials(Exception):
 
 class InvalidRefreshToken(Exception):
     """The refresh token is unknown, expired, or revoked; which of the three is never told."""
+
+
+class InvalidAccessToken(Exception):
+    """The access token is missing, forged, expired, or not ours; which of these is never told."""

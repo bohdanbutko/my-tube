@@ -4,7 +4,9 @@ import hashlib
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Self
+from uuid import UUID
 
+from auth.application.errors import InvalidAccessToken
 from auth.application.ports import AccessToken
 from auth.domain.account import Account
 from auth.domain.email import Email
@@ -37,6 +39,17 @@ class InMemoryAccountRepository:
     async def add(self, account: Account) -> None:
         self.staged.append(account)
 
+    async def find_by_id(self, account_id: UUID) -> Account | None:
+        known = {account.id: account for account in self.database_accounts()}
+        known.update({account.id: account for account in self.staged})
+        return known.get(account_id)
+
+    async def update(self, account: Account) -> None:
+        self.staged.append(account)  # the same id: the commit keeps the last one
+
+    def database_accounts(self) -> list[Account]:
+        return list(self._database.accounts.values())
+
 
 class InMemoryRefreshTokens:
     def __init__(self, database: InMemoryDatabase) -> None:
@@ -52,6 +65,12 @@ class InMemoryRefreshTokens:
 
     async def update(self, token: RefreshToken) -> None:
         self.staged[token.id] = token
+
+    async def revoke_all_of(self, account_id: UUID, now: datetime) -> None:
+        known = {**self._database.refresh_tokens, **self.staged}
+        for token in known.values():
+            if token.account_id == account_id:
+                self.staged[token.id] = token.revoke(now)
 
 
 class InMemoryEvents:
@@ -96,5 +115,12 @@ class FakePasswordHasher:
 
 
 class FakeAccessTokens:
+    PREFIX = "access-token-of-"
+
     def issue(self, account_id) -> AccessToken:
-        return AccessToken(value=f"access-token-of-{account_id}", expires_in=900)
+        return AccessToken(value=f"{self.PREFIX}{account_id}", expires_in=900)
+
+    def verify(self, value: str) -> UUID:
+        if not value.startswith(self.PREFIX):
+            raise InvalidAccessToken
+        return UUID(value.removeprefix(self.PREFIX))

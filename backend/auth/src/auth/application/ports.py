@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol, Self
 from uuid import UUID
 
@@ -23,11 +24,21 @@ class AccessToken:
 class AccessTokens(Protocol):
     def issue(self, account_id: UUID) -> AccessToken: ...
 
+    def verify(self, value: str) -> UUID:
+        """The account an access token of ours belongs to. Raises `InvalidAccessToken`."""
+        ...
+
 
 class AccountRepository(Protocol):
     async def find_by_email(self, email: Email) -> Account | None: ...
 
+    async def find_by_id(self, account_id: UUID) -> Account | None: ...
+
     async def add(self, account: Account) -> None: ...
+
+    async def update(self, account: Account) -> None:
+        """Saves the new password hash or the new email of an account that exists. Raises `EmailAlreadyRegistered`."""
+        ...
 
 
 class RefreshTokenRepository(Protocol):
@@ -37,6 +48,10 @@ class RefreshTokenRepository(Protocol):
 
     async def update(self, token: RefreshToken) -> None:
         """Saves the revocation of a token that exists (the only thing about a token that changes)."""
+        ...
+
+    async def revoke_all_of(self, account_id: UUID, now: datetime) -> None:
+        """Revokes every token of the account that is not revoked yet: all its sessions end."""
         ...
 
 

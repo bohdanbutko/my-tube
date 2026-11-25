@@ -1,3 +1,6 @@
+from datetime import datetime
+from uuid import UUID
+
 from psycopg.errors import UniqueViolation
 from sqlalchemy import insert, select, update
 from sqlalchemy.exc import IntegrityError
@@ -19,6 +22,24 @@ class PostgresAccountRepository:
         if row is None:
             return None
         return Account(row["id"], Email(row["email"]), row["password_hash"], row["created_at"])
+
+    async def find_by_id(self, account_id: UUID) -> Account | None:
+        row = (await self._session.execute(select(accounts).where(accounts.c.id == account_id))).mappings().first()
+        if row is None:
+            return None
+        return Account(row["id"], Email(row["email"]), row["password_hash"], row["created_at"])
+
+    async def update(self, account: Account) -> None:
+        try:
+            await self._session.execute(
+                update(accounts)
+                .where(accounts.c.id == account.id)
+                .values(email=account.email.value, password_hash=account.password_hash)
+            )
+        except IntegrityError as error:
+            if isinstance(error.orig, UniqueViolation) and error.orig.diag.constraint_name == EMAIL_UNIQUE:
+                raise EmailAlreadyRegistered from error
+            raise
 
     async def add(self, account: Account) -> None:
         try:
@@ -69,4 +90,11 @@ class PostgresRefreshTokenRepository:
     async def update(self, token: RefreshToken) -> None:
         await self._session.execute(
             update(refresh_tokens).where(refresh_tokens.c.id == token.id).values(revoked_at=token.revoked_at)
+        )
+
+    async def revoke_all_of(self, account_id: UUID, now: datetime) -> None:
+        await self._session.execute(
+            update(refresh_tokens)
+            .where(refresh_tokens.c.account_id == account_id, refresh_tokens.c.revoked_at.is_(None))
+            .values(revoked_at=now)
         )

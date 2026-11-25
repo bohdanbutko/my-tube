@@ -5,8 +5,10 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid7
 
 import jwt
+import pytest
 
 from auth.adapters.outbound.jwt_access_tokens import JwtAccessTokens
+from auth.application.errors import InvalidAccessToken
 
 NOW = datetime(2026, 10, 20, 12, 0, 0, tzinfo=UTC)
 LIFETIME = timedelta(minutes=15)
@@ -49,3 +51,26 @@ def test_the_key_id_is_the_thumbprint_of_the_public_key(private_key_pem: str):
     assert jwk["kid"] == thumbprint
     assert (jwk["kty"], jwk["crv"], jwk["alg"], jwk["use"]) == ("EC", "P-256", "ES256", "sig")
     assert "d" not in jwk  # the private part never leaves
+
+
+def test_a_token_of_ours_gives_its_account_back(private_key_pem: str):
+    tokens = JwtAccessTokens(private_key_pem, "mytube-auth", LIFETIME, lambda: datetime.now(UTC))
+    account_id = uuid7()
+
+    assert tokens.verify(tokens.issue(account_id).value) == account_id
+
+
+def test_a_token_that_is_expired_forged_foreign_or_not_a_token_is_invalid(private_key_pem: str):
+    now = datetime.now(UTC)
+    ours = JwtAccessTokens(private_key_pem, "mytube-auth", LIFETIME, lambda: now)
+    expired = JwtAccessTokens(private_key_pem, "mytube-auth", LIFETIME, lambda: now - timedelta(days=1))
+    other_issuer = JwtAccessTokens(private_key_pem, "somebody-else", LIFETIME, lambda: now)
+    forged = jwt.encode(
+        {"sub": str(uuid7()), "iss": "mytube-auth", "exp": 4102444800},
+        "a-secret-that-is-long-enough-for-hs256",
+        algorithm="HS256",
+    )
+
+    for value in (expired.issue(uuid7()).value, other_issuer.issue(uuid7()).value, forged, "garbage", ""):
+        with pytest.raises(InvalidAccessToken):
+            ours.verify(value)

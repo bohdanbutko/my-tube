@@ -37,3 +37,68 @@ async def test_a_second_account_with_the_same_email_is_refused(unit_of_work: Cal
     async with unit_of_work() as uow:
         with pytest.raises(EmailAlreadyRegistered):
             await uow.accounts.add(an_account())
+
+
+async def test_an_account_is_found_by_its_id_and_a_changed_one_is_saved(unit_of_work: Callable[[], PostgresUnitOfWork]):
+    account = an_account()
+    async with unit_of_work() as uow:
+        await uow.accounts.add(account)
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        found = await uow.accounts.find_by_id(account.id)
+        assert found is not None
+        assert found == account
+        await uow.accounts.update(found.with_password_hash("new hash").with_email(Email("ada@lovelace.test")))
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        changed = await uow.accounts.find_by_id(account.id)
+        assert changed is not None
+        assert (changed.email, changed.password_hash) == (Email("ada@lovelace.test"), "new hash")
+        assert await uow.accounts.find_by_id(uuid7()) is None
+
+
+async def test_the_email_of_another_account_cannot_be_taken(unit_of_work: Callable[[], PostgresUnitOfWork]):
+    ada, grace = an_account("ada@example.com"), an_account("grace@example.com")
+    async with unit_of_work() as uow:
+        await uow.accounts.add(ada)
+        await uow.accounts.add(grace)
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        with pytest.raises(EmailAlreadyRegistered):
+            await uow.accounts.update(ada.with_email(grace.email))
+
+
+async def test_all_the_open_refresh_tokens_of_an_account_are_revoked_and_the_others_are_not(
+    unit_of_work: Callable[[], PostgresUnitOfWork],
+):
+    from datetime import timedelta
+
+    from auth.domain.refresh_token import RefreshToken
+
+    ada, grace = an_account("ada@example.com"), an_account("grace@example.com")
+    first, _ = RefreshToken.issue(ada.id, NOW, timedelta(days=1))
+    second, _ = RefreshToken.issue(ada.id, NOW, timedelta(days=1))
+    third, _ = RefreshToken.issue(grace.id, NOW, timedelta(days=1))
+    async with unit_of_work() as uow:
+        for account in (ada, grace):
+            await uow.accounts.add(account)
+        for token in (first, second, third):
+            await uow.refresh_tokens.add(token)
+        await uow.refresh_tokens.update(first.revoke(NOW))  # one is revoked before, at its own moment
+        await uow.commit()
+
+    later = NOW + timedelta(hours=1)
+    async with unit_of_work() as uow:
+        await uow.refresh_tokens.revoke_all_of(ada.id, later)
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        found = {token.id: await uow.refresh_tokens.find_by_hash(token.token_hash) for token in (first, second, third)}
+    revoked = {token_id: token.revoked_at for token_id, token in found.items() if token is not None}
+    assert len(revoked) == 3
+    assert revoked[first.id] == NOW  # the first revocation stays
+    assert revoked[second.id] == later
+    assert revoked[third.id] is None

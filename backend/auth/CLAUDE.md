@@ -4,7 +4,7 @@ Identity service: sign-up, login, refresh/logout, JWT issuing, JWKS, and later e
 
 ## Status
 
-Done: sign-up, login, token refresh, logout, and the JWKS (epic E3-S1…S5). Not yet: the email and password change and the password reset (E3-S6…S8). Decisions: 0020, 0029, 0030, 0032, 0034. Moved to `common` 0.7.0: the outbox has the column `traceparent` (migration `f1e2d3c4b5a6`), so an event made in a request keeps the trace of the request, and the publisher and the consumers continue it; the publisher sends metrics too (the backlog of the outbox).
+Done: sign-up, login, token refresh, logout, and the JWKS (epic E3-S1…S5), and the change of the password and of the email (E3-S6). Not yet: the password reset (E3-S7, E3-S8). Decisions: 0020, 0029, 0030, 0032, 0034. Moved to `common` 0.7.0: the outbox has the column `traceparent` (migration `f1e2d3c4b5a6`), so an event made in a request keeps the trace of the request, and the publisher and the consumers continue it; the publisher sends metrics too (the backlog of the outbox).
 
 ## Run and test
 
