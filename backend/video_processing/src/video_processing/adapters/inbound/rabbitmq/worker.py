@@ -2,6 +2,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import time
 from collections.abc import Callable, Coroutine
 from typing import Any
 from uuid import UUID
@@ -9,10 +10,14 @@ from uuid import UUID
 import aio_pika
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage, AbstractQueueIterator
 from aio_pika.exceptions import AMQPError
+from mytube_common.tracing import context_of
+from opentelemetry import metrics, trace
+from opentelemetry.metrics import MeterProvider
+from opentelemetry.trace import SpanKind, TracerProvider
 from pamqp.commands import Basic
 
 from video_processing.adapters.outbound.rabbitmq.job_queue import CONNECT_TIMEOUT
-from video_processing.adapters.outbound.rabbitmq.topology import RETRY_QUEUE, declare_queues
+from video_processing.adapters.outbound.rabbitmq.topology import QUEUE, RETRY_QUEUE, declare_queues
 from video_processing.application.process_video import Outcome
 
 log = logging.getLogger(__name__)
@@ -32,7 +37,25 @@ class TranscodingWorker:
     stops its ffmpeg and gives the job back) and puts the message back.
     """
 
-    def __init__(self, url: str, process: Process, grace_seconds: float, retry_delay: float) -> None:
+    def __init__(
+        self,
+        url: str,
+        process: Process,
+        grace_seconds: float,
+        retry_delay: float,
+        tracer_provider: TracerProvider | None = None,  # the one of the process, unless a test gives its own
+        meter_provider: MeterProvider | None = None,
+    ) -> None:
+        self._tracer = (tracer_provider or trace.get_tracer_provider()).get_tracer("video_processing")
+        self._duration = (
+            (meter_provider or metrics.get_meter_provider())
+            .get_meter("video_processing")
+            .create_histogram(
+                "mytube.transcoding.duration",
+                unit="s",
+                description="How long a job took, from the moment a worker took it, by how it ended",
+            )
+        )
         self._url = url
         self._process = process
         self._grace = grace_seconds
@@ -68,7 +91,8 @@ class TranscodingWorker:
             log.error("a message that is not a job was dropped: %r", message.body[:200])
             await message.reject(requeue=False)  # delivered for ever otherwise
             return
-        match await self._process_until_stop(video_id, bool(message.redelivered), stop):
+        outcome = await self._traced_job(message, video_id, stop)
+        match outcome:
             case Outcome.DONE:
                 await message.ack()
             case Outcome.RETRY:
@@ -78,6 +102,28 @@ class TranscodingWorker:
             case Outcome.REQUEUE | None:  # None: the stop cut the job short
                 await message.nack(requeue=True)
 
+    async def _traced_job(
+        self, message: AbstractIncomingMessage, video_id: UUID, stop: asyncio.Event
+    ) -> Outcome | None:
+        """Does the job in a span that continues the trace of whoever queued it, and measures how long it took."""
+        traceparent = (message.headers or {}).get("traceparent")
+        attributes = {
+            "messaging.system": "rabbitmq",
+            "messaging.destination.name": QUEUE,
+            "messaging.message.id": str(video_id),
+        }
+        with self._tracer.start_as_current_span(
+            "transcoding process",
+            context=context_of(str(traceparent) if traceparent else None),
+            kind=SpanKind.CONSUMER,
+            attributes=attributes,
+        ):
+            started = time.monotonic()
+            outcome = await self._process_until_stop(video_id, bool(message.redelivered), stop)
+            if outcome in (Outcome.DONE, Outcome.RETRY, Outcome.DEAD):  # a job given back was not done, nor failed
+                self._duration.record(time.monotonic() - started, {"outcome": outcome.name.lower()})
+        return outcome
+
     async def _delay(self, channel: AbstractChannel, message: AbstractIncomingMessage) -> None:
         """Puts the job in the retry queue (it comes back to the work queue when its delay is over) and answers."""
         retry = aio_pika.Message(
@@ -85,6 +131,7 @@ class TranscodingWorker:
             content_type=message.content_type,
             delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
             message_id=message.message_id,
+            headers=message.headers,  # the trace goes on with the job
             expiration=self._retry_delay,
         )
         try:

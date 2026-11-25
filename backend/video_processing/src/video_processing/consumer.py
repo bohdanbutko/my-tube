@@ -3,7 +3,8 @@
 import asyncio
 from datetime import UTC, datetime
 
-from mytube_common.kafka import KafkaEventConsumer
+from mytube_common.kafka import KafkaEventConsumer, RetryPolicy
+from mytube_common.process import keep_running, run_process
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from video_processing.adapters.inbound.kafka.video_uploaded import (
@@ -15,8 +16,8 @@ from video_processing.adapters.inbound.kafka.video_uploaded import (
 from video_processing.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
 from video_processing.adapters.outbound.rabbitmq.job_queue import RabbitMqJobQueue
 from video_processing.application.enqueue_transcoding import EnqueueTranscoding
+from video_processing.application.errors import QueueUnavailable
 from video_processing.settings import ConsumerSettings
-from video_processing.supervision import keep_running, run_process
 
 
 async def run_consumer(settings: ConsumerSettings, stop: asyncio.Event) -> None:
@@ -33,6 +34,9 @@ async def run_consumer(settings: ConsumerSettings, stop: asyncio.Event) -> None:
         [TOPIC],
         {EVENT_TYPE: video_uploaded_handler(enqueue)},
         reader_schemas={EVENT_TYPE: READER_SCHEMA},
+        # An event that cannot be handled goes to `video-uploads.dlq` after a few attempts. A queue or a database that
+        # is down is not a poison (the consumer stops, starts again, and the event is delivered again).
+        retry=RetryPolicy(transient=(QueueUnavailable,)),
     )
     try:
         await keep_running(lambda: consumer.run(stop), stop, "the consumer")
