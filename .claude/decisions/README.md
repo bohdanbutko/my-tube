@@ -64,3 +64,4 @@ The rules for keeping decisions (one per file, never rewritten, superseded by a 
 | [0039](0039-video-streaming-service.md)                | `video_streaming`: one route for the files, the token on every request, the S3 SDK               | accepted                               |
 | [0040](0040-video-catalog-event-sourcing.md)           | `video_catalog`: the `Video` aggregate as events, with optimistic concurrency                    | accepted                               |
 | [0041](0041-real-time-notifications-sse.md)            | Real-time notifications: SSE read with `fetch`, a token in the header, a table between processes | accepted                               |
+| [0042](0042-avatars-presigned-put.md)                  | Avatars: one presigned PUT with the length signed, a confirmation, files served by `video_streaming` | accepted                           |

@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+from datetime import timedelta
 from typing import Protocol, Self
 from uuid import UUID
 
@@ -25,3 +27,23 @@ class UnitOfWork(Protocol):
     async def __aenter__(self) -> Self: ...
     async def __aexit__(self, *exception) -> None: ...
     async def commit(self) -> None: ...
+
+
+@dataclass(frozen=True)
+class SignedUpload:
+    """What the browser needs to send a file to the storage: a URL that works for one file, and the headers to send."""
+
+    url: str
+    headers: dict[str, str]
+    lifetime: timedelta
+
+
+class AvatarStorage(Protocol):
+    def sign_upload(self, key: str, content_type: str, size: int, lifetime: timedelta) -> SignedUpload:
+        """A URL for the browser to PUT one object to: the key, the type, and the exact length are part of the
+        signature, so the storage refuses anything else."""
+        ...
+
+    async def object_size(self, key: str) -> int | None:
+        """The size of the object, None when there is none. Raises `StorageUnavailable`."""
+        ...

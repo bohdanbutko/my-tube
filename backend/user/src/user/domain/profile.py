@@ -34,3 +34,6 @@ class Profile:
         if len(bio) > MAX_BIO_LENGTH:
             raise InvalidProfile("bio", f"a bio has at most {MAX_BIO_LENGTH} characters")
         return replace(self, display_name=display_name, bio=bio)
+
+    def with_avatar(self, key: str) -> Profile:
+        return replace(self, avatar_key=key)
