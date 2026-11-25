@@ -1,3 +1,5 @@
+from uuid import UUID
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -97,3 +99,19 @@ def test_preflight_of_a_request_with_the_access_token_is_allowed():
 
     assert response.status_code == 200
     assert "authorization" in response.headers["access-control-allow-headers"].lower()
+
+
+def test_the_preflight_of_a_put_with_the_token_and_a_json_body_is_allowed():
+    client = _make_client(["http://allowed.test"])
+
+    response = client.options(
+        f"/videos/{UUID(int=1)}/details",
+        headers={
+            "Origin": "http://allowed.test",
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert "PUT" in response.headers["access-control-allow-methods"]

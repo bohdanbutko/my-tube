@@ -4,12 +4,22 @@ from enum import StrEnum
 from typing import assert_never
 from uuid import UUID
 
-from video_catalog.domain.errors import InvalidTransition
-from video_catalog.domain.events import ProcessingFailed, UploadRegistered, VideoBecameReady, VideoEvent
+from video_catalog.domain.errors import InvalidDetails, InvalidTransition, NotTheAuthor, UnknownVideo
+from video_catalog.domain.events import (
+    DetailsChanged,
+    ProcessingFailed,
+    UploadRegistered,
+    VideoBecameReady,
+    VideoEvent,
+)
 from video_catalog.domain.player_data import PlayerData
 
 # The reasons (of `video_processing`) for which the file itself is the problem: processing it again gives the same.
 PERMANENT_FAILURES = frozenset({"not_a_video", "too_long", "source_missing"})
+
+
+MAX_TITLE_LENGTH = 100  # as at the upload (`video_uploading`)
+MAX_DESCRIPTION_LENGTH = 5000
 
 
 class VideoStatus(StrEnum):
@@ -77,6 +87,8 @@ class Video:
                     failure_message=None,
                     failure_retryable=None,
                 )
+            case DetailsChanged():
+                changed = replace(self, title=event.title, description=event.description)
             case ProcessingFailed():
                 changed = replace(
                     self,
@@ -111,3 +123,22 @@ class Video:
         if self.status == VideoStatus.FAILED and (self.failure_reason, self.failure_message) == (reason, message):
             return self
         return self._record(ProcessingFailed(reason, message, retryable=reason not in PERMANENT_FAILURES))
+
+    def change_details(self, actor: UUID, title: str, description: str) -> Video:
+        """The author sets a new title and description, in any status of the video. The same text again changes nothing.
+
+        A video without an author (its upload has not been read) is unknown to everybody, so the answer for it does not
+        tell a video that exists from one that does not; for a video of somebody else it is `NotTheAuthor`.
+        """
+        if self.author_id is None:
+            raise UnknownVideo(str(self.video_id))
+        if actor != self.author_id:
+            raise NotTheAuthor(str(self.video_id))
+        title, description = title.strip(), description.strip()
+        if not title or len(title) > MAX_TITLE_LENGTH:
+            raise InvalidDetails("title", f"a title has 1 to {MAX_TITLE_LENGTH} characters")
+        if len(description) > MAX_DESCRIPTION_LENGTH:
+            raise InvalidDetails("description", f"a description has at most {MAX_DESCRIPTION_LENGTH} characters")
+        if (title, description) == (self.title, self.description):
+            return self
+        return self._record(DetailsChanged(title, description))

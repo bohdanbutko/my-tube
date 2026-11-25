@@ -11,7 +11,13 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from video_catalog.domain.events import ProcessingFailed, UploadRegistered, VideoBecameReady, VideoEvent
+from video_catalog.domain.events import (
+    DetailsChanged,
+    ProcessingFailed,
+    UploadRegistered,
+    VideoBecameReady,
+    VideoEvent,
+)
 from video_catalog.domain.player_data import PlayerData, Rendition
 
 type Data = dict[str, Any]
@@ -43,6 +49,8 @@ def to_record(event: VideoEvent) -> tuple[str, int, Data]:
             }
         case VideoBecameReady():
             data = {"player_data": asdict(event.player_data), "at": event.at.isoformat()}
+        case DetailsChanged():
+            data = {"title": event.title, "description": event.description}
         case ProcessingFailed():
             data = {"reason": event.reason, "message": event.message, "retryable": event.retryable}
     event_type = type(event).__name__
@@ -78,6 +86,8 @@ def from_record(event_type: str, version: int, stored: Data) -> VideoEvent:
                 tuple(Rendition(**rendition) for rendition in player["renditions"]),
             )
             return VideoBecameReady(player_data, datetime.fromisoformat(data["at"]))
+        case "DetailsChanged":
+            return DetailsChanged(data["title"], data["description"])
         case "ProcessingFailed":
             return ProcessingFailed(data["reason"], data["message"], data["retryable"])
         case _:
