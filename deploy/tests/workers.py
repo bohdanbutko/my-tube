@@ -51,7 +51,8 @@ def queue() -> tuple[int, int]:
 def make_video(directory: Path) -> Path:
     """A long enough test video, made by the ffmpeg of the worker image."""
     pod = worker_pods()[0]
-    command = f"ffmpeg -v error -y -f lavfi -i testsrc2=duration={SECONDS}:size=1280x720:rate=30 -c:v libx264 -preset ultrafast /tmp/long.mp4"
+    source = f"testsrc2=duration={SECONDS}:size=1280x720:rate=30"
+    command = f"ffmpeg -v error -y -f lavfi -i {source} -c:v libx264 -preset ultrafast /tmp/long.mp4"
     kubectl("exec", pod, "--", "sh", "-c", command)
     target = directory / "long.mp4"
     kubectl("cp", f"{pod}:/tmp/long.mp4", str(target))
@@ -86,7 +87,7 @@ def main() -> None:
     pods = worker_pods()
     if len(pods) < 2:
         raise SystemExit(
-            f"FAILED: {len(pods)} worker(s) in the cluster, the test needs several (replicas in deploy/services/video-processing.yaml)"
+            f"FAILED: {len(pods)} worker(s), the test needs several (replicas in deploy/services/video-processing.yaml)"
         )
     consumers, _ = queue()
     assert consumers == len(pods), f"FAILED: {consumers} consumers for {len(pods)} workers"
