@@ -66,3 +66,12 @@ variables:
   - secret: true
     name: user_password
     description: The password of the test user (8 to 128 characters). Enter it yourself, it is not stored in the repository.
+  - secret: true
+    name: new_password
+    description: The password the change-password and confirm-password-reset requests set (8 to 128 characters). Enter it yourself.
+  - name: new_email
+    value: ada.lovelace@example.com
+    description: The address the change-email request sets.
+  - name: reset_token
+    value: ""
+    description: The secret of the link in the email of a password reset (the part after ?token=; the email is in Mailpit, http://localhost:8025).

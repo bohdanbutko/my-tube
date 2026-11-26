@@ -142,6 +142,8 @@ cd bruno
 npx @usebruno/cli run backend/auth/sign-up.yml backend/auth/login.yml backend/auth/refresh.yml backend/auth/logout.yml --env local --env-var "user_password=..."
 ```
 
+The other services work with the token that `login` keeps (their folders send it): `user` has the profile (`get-profile`, `put-profile`) and the avatar (`start-avatar-upload` gives a URL; send the file to it with the `curl` line in the script of that request, then `confirm-avatar`); `video-catalog` has `my-videos` and `change-details`; `notification` has the `stream`; `auth` has `change-password`, `change-email`, and the reset of a forgotten password (`request-password-reset` sends the email to Mailpit, `localhost:8025`; put the secret of its link in `reset_token`, then `confirm-password-reset`). `change-password` ends every session, so log in again after it. The secrets `new_password`, and the variables `new_email` and `reset_token`, are in the `local` environment.
+
 Requests to the storage are signed with AWS Signature V4; the settings are in the `storage` folder. The `schema-registry` folder lists the registered subjects and shows the compatibility mode.
 
 ## Working on the repository
