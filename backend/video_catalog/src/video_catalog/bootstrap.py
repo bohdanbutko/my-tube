@@ -5,6 +5,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from mytube_common.auth import JwksClient, JwtVerifier
+from mytube_common.http import create_current_account, create_ready_router, database_is_up, health_router
 from mytube_common.observability import setup_observability
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -14,14 +15,10 @@ from video_catalog.application.queries.get_my_videos import GetMyVideosHandler
 from video_catalog.application.queries.get_video_page import GetVideoPageHandler
 from video_catalog.infrastructure.postgres.feed import PostgresFeedReadModel
 from video_catalog.infrastructure.postgres.my_videos import PostgresMyVideosReadModel
-from video_catalog.infrastructure.postgres.readiness import database_is_up
 from video_catalog.infrastructure.postgres.unit_of_work import PostgresUnitOfWork
 from video_catalog.infrastructure.postgres.video_page import PostgresVideoPageReadModel
-from video_catalog.presentation.http.authentication import create_current_account
 from video_catalog.presentation.http.feed import create_feed_router
-from video_catalog.presentation.http.health import router as health_router
 from video_catalog.presentation.http.my_videos import create_my_videos_router
-from video_catalog.presentation.http.ready import create_ready_router
 from video_catalog.presentation.http.video_details import create_video_details_router
 from video_catalog.presentation.http.video_page import create_video_page_router
 from video_catalog.settings import Settings

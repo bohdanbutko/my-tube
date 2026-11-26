@@ -2,15 +2,15 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from fake_auth import SigningKey, verifier_with
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from in_memory import InMemoryMyVideos
 from mytube_common.auth import JwtVerifier
+from mytube_common.http import create_current_account
+from mytube_common.testing.auth import SigningKey, verifier_with
 
 from video_catalog.application.queries.get_my_videos import GetMyVideosHandler, MyVideo
 from video_catalog.domain.video import VideoStatus
-from video_catalog.presentation.http.authentication import create_current_account
 from video_catalog.presentation.http.my_videos import create_my_videos_router
 
 pytestmark = pytest.mark.integration
