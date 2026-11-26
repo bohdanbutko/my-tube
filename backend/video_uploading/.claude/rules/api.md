@@ -6,7 +6,7 @@ paths:
 
 # The HTTP API
 
-Every endpoint needs an access token (`Authorization: Bearer`): a missing, expired, or forged one is a **401** with `WWW-Authenticate: Bearer`; when the keys of `auth` cannot be had at all it is a **503** (`adapters/inbound/http/authentication.py`, built on `mytube_common.auth`).
+Every endpoint needs an access token (`Authorization: Bearer`): a missing, expired, or forged one is a **401** with `WWW-Authenticate: Bearer`; when the keys of `auth` cannot be had at all it is a **503** (`mytube_common.http.create_current_account`, built on `mytube_common.auth`).
 
 | Endpoint                      | What it does                                                                                                                                                                                                                                                                                                                                                                                 |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

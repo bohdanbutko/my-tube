@@ -8,9 +8,9 @@ import pytest
 from alembic import command
 from alembic_support import alembic_config
 from botocore.config import Config
-from fake_auth import SigningKey, jwks_http
 from fastapi import FastAPI
 from flow_support import MiB
+from mytube_common.testing.auth import SigningKey, jwks_http
 from rustfs import ACCESS_KEY, BUCKET, SECRET_KEY
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine

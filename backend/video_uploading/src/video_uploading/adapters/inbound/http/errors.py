@@ -1,21 +1,14 @@
 from fastapi import FastAPI, Request
-from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from mytube_common.http import register_validation_error_handler
 
 from video_uploading.application.errors import StorageUnavailable, UploadIncomplete, UploadNotFound
 from video_uploading.domain.errors import InvalidParts, InvalidUpload
 
 
-async def _validation_error(_request: Request, error: RequestValidationError) -> JSONResponse:
-    # The default response also carries `input`, the value the client sent; the 422 of this service has the same shape
-    # for what the framework finds and for what the domain finds, and never repeats the input.
-    detail = [{"loc": list(item["loc"]), "msg": item["msg"], "type": item["type"]} for item in error.errors()]
-    return JSONResponse(status_code=422, content={"detail": detail})
-
-
 def register_error_handlers(app: FastAPI) -> None:
     """What the use cases raise becomes the answer of the API, so the endpoints only say what they do."""
-    app.add_exception_handler(RequestValidationError, _validation_error)  # ty: ignore[invalid-argument-type]
+    register_validation_error_handler(app)
     app.add_exception_handler(InvalidUpload, _invalid_upload)  # ty: ignore[invalid-argument-type]
     app.add_exception_handler(InvalidParts, _invalid_parts)  # ty: ignore[invalid-argument-type]
     app.add_exception_handler(UploadNotFound, _not_found)  # ty: ignore[invalid-argument-type]
