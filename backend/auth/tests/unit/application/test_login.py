@@ -4,7 +4,7 @@ from in_memory import NOW, PASSWORD, REFRESH_LIFETIME, FakePasswordHasher, InMem
 from auth.application.errors import InvalidCredentials
 from auth.application.login import Login
 from auth.application.register_account import RegisterAccount
-from auth.domain.refresh_token import hash_secret
+from auth.domain.secret import hash_secret
 
 
 @pytest.fixture(autouse=True)

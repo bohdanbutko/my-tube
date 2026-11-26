@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, SecretStr
 
-from auth.adapters.inbound.http.accounts import invalid_input
+from auth.adapters.inbound.http.errors import invalid_input
 from auth.application.change_email import ChangeEmail
 from auth.application.change_password import ChangePassword
 from auth.application.errors import EmailAlreadyRegistered, InvalidAccessToken, InvalidCredentials

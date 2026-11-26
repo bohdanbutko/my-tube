@@ -1,7 +1,8 @@
 from datetime import UTC, datetime, timedelta
 from uuid import uuid7
 
-from auth.domain.refresh_token import RefreshToken, hash_secret
+from auth.domain.refresh_token import RefreshToken
+from auth.domain.secret import hash_secret
 
 NOW = datetime(2026, 10, 20, 12, 0, 0, tzinfo=UTC)
 

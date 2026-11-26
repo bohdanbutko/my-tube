@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, SecretStr
 
+from auth.adapters.inbound.http.errors import invalid_input
 from auth.application.errors import EmailAlreadyRegistered
 from auth.application.register_account import RegisterAccount
 from auth.domain.errors import InvalidEmail, InvalidPassword
@@ -15,12 +16,6 @@ class SignUpRequest(BaseModel):
 
 class AccountCreated(BaseModel):
     id: UUID
-
-
-def invalid_input(field: str, error: Exception) -> HTTPException:
-    # the same shape as the validation errors of FastAPI itself, so a client handles one kind of 422
-    detail = [{"loc": ["body", field], "msg": str(error), "type": f"invalid_{field}"}]
-    return HTTPException(status_code=422, detail=detail)
 
 
 def create_accounts_router(register_account: RegisterAccount) -> APIRouter:

@@ -3,7 +3,7 @@ from datetime import datetime
 
 from auth.application.errors import InvalidRefreshToken
 from auth.application.ports import AccessToken, AccessTokens, UnitOfWork
-from auth.domain.refresh_token import hash_secret
+from auth.domain.secret import hash_secret
 
 
 class RefreshAccessToken:

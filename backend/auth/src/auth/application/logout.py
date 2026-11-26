@@ -2,7 +2,7 @@ from collections.abc import Callable
 from datetime import datetime
 
 from auth.application.ports import UnitOfWork
-from auth.domain.refresh_token import hash_secret
+from auth.domain.secret import hash_secret
 
 
 class Logout:
