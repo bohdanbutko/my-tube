@@ -1,10 +1,11 @@
 from typing import Self
 
-from mytube_common.outbox import save_event
+from mytube_common.outbox import OutboxEvents, save_event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from video_uploading.adapters.outbound.postgres.events import OutboxEvents, to_message
+from video_uploading.adapters.outbound.postgres.events import to_message
 from video_uploading.adapters.outbound.postgres.repository import PostgresUploadRepository
+from video_uploading.domain.events import DomainEvent
 
 
 class PostgresUnitOfWork:
@@ -14,7 +15,7 @@ class PostgresUnitOfWork:
         self._session = sessions()
         self._bucket = bucket
         self.uploads = PostgresUploadRepository(self._session)
-        self.events = OutboxEvents()
+        self.events = OutboxEvents[DomainEvent]()
 
     async def __aenter__(self) -> Self:
         return self

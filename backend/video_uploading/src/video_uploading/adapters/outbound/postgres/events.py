@@ -6,16 +6,6 @@ SOURCE = "video_uploading"
 VIDEO_UPLOADS = "video-uploads"
 
 
-class OutboxEvents:
-    """Collects the events of a unit of work; the unit of work writes them to the outbox on commit."""
-
-    def __init__(self) -> None:
-        self.collected: list[DomainEvent] = []
-
-    def add(self, event: DomainEvent) -> None:
-        self.collected.append(event)
-
-
 def to_message(event: DomainEvent, bucket: str) -> tuple[str, EventEnvelope]:
     """The topic and the envelope of an event; the names and fields follow the Avro schema of the event.
 

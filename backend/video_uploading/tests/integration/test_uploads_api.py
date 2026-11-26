@@ -2,12 +2,12 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from fake_auth import SigningKey, verifier_with
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from in_memory import LIMITS, NOW, FakeStorage, InMemoryDatabase, InMemoryUnitOfWork, MiB
+from mytube_common.http import create_current_account
+from mytube_common.testing.auth import SigningKey, verifier_with
 
-from video_uploading.adapters.inbound.http.authentication import create_current_account
 from video_uploading.adapters.inbound.http.errors import register_error_handlers
 from video_uploading.adapters.inbound.http.uploads import create_uploads_router
 from video_uploading.application.complete_upload import CompleteUpload
