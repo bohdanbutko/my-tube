@@ -18,6 +18,16 @@ class Settings(BaseSettings):
     password_reset_url: str = "http://localhost:5173/reset-password"
     password_reset_lifetime: timedelta = timedelta(minutes=30)
 
+    # Limits on the attempts (E14-S3): the failures of a login for one email and for one address, the sign-ups and the
+    # refreshes with a token that does not work for one address; they count within the window, and a key that reaches
+    # the limit is locked for the lockout.
+    login_max_failures_per_email: int = 5
+    login_max_failures_per_address: int = 30
+    signup_max_per_address: int = 20
+    refresh_max_failures_per_address: int = 30
+    attempt_window: timedelta = timedelta(minutes=15)
+    attempt_lockout: timedelta = timedelta(minutes=15)
+
     model_config = SettingsConfigDict(env_prefix="AUTH_")
 
 

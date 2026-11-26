@@ -7,7 +7,7 @@ from typing import Self
 from uuid import UUID
 
 from auth.application.errors import InvalidAccessToken
-from auth.application.ports import AccessToken
+from auth.application.ports import AccessToken, Limit
 from auth.domain.account import Account
 from auth.domain.email import Email
 from auth.domain.events import DomainEvent
@@ -16,6 +16,7 @@ from auth.domain.refresh_token import RefreshToken
 
 NOW = datetime(2026, 10, 16, 12, 0, 0, tzinfo=UTC)
 REFRESH_LIFETIME = timedelta(days=30)
+LIMITS_OUT_OF_THE_WAY = Limit(1000, timedelta(minutes=15), timedelta(minutes=15))
 PASSWORD = "correct horse battery"  # a valid password for the tests
 
 
@@ -27,6 +28,7 @@ class InMemoryDatabase:
     refresh_tokens: dict = field(default_factory=dict)
     password_reset_tokens: dict = field(default_factory=dict)
     events: list[DomainEvent] = field(default_factory=list)
+    attempts: dict = field(default_factory=dict)  # key -> (failures, window_started_at, locked_until)
     open_units_of_work: int = 0  # how many are inside `async with` now (each one holds a connection in real life)
 
 
@@ -93,6 +95,32 @@ class InMemoryPasswordResetTokens:
         return found
 
 
+class InMemoryAttempts:
+    def __init__(self, database: InMemoryDatabase) -> None:
+        self._database = database
+        self.staged: dict = {}  # a changed key; None for a cleared one
+
+    def _known(self) -> dict:
+        return {**self._database.attempts, **self.staged}
+
+    async def locked_until(self, key: str) -> datetime | None:
+        counter = self._known().get(key)
+        return counter[2] if counter else None
+
+    async def record(self, key: str, now: datetime, limit) -> None:
+        counter = self._known().get(key)
+        if counter is None or counter[1] + limit.window <= now:
+            failures, started, locked_until = 1, now, counter[2] if counter else None
+        else:
+            failures, started, locked_until = counter[0] + 1, counter[1], counter[2]
+        if failures >= limit.max_attempts:
+            locked_until = now + limit.lockout
+        self.staged[key] = (failures, started, locked_until)
+
+    async def clear(self, key: str) -> None:
+        self.staged[key] = None
+
+
 class InMemoryEvents:
     def __init__(self) -> None:
         self.staged: list[DomainEvent] = []
@@ -109,6 +137,7 @@ class InMemoryUnitOfWork:
         self.accounts = InMemoryAccountRepository(database)
         self.refresh_tokens = InMemoryRefreshTokens(database)
         self.password_reset_tokens = InMemoryPasswordResetTokens(database)
+        self.attempts = InMemoryAttempts(database)
         self.events = InMemoryEvents()
 
     async def __aenter__(self) -> Self:
@@ -123,6 +152,11 @@ class InMemoryUnitOfWork:
         self._database.refresh_tokens.update(self.refresh_tokens.staged)
         self._database.password_reset_tokens.update(self.password_reset_tokens.staged)
         self._database.events.extend(self.events.staged)
+        for key, counter in self.attempts.staged.items():
+            if counter is None:
+                self._database.attempts.pop(key, None)
+            else:
+                self._database.attempts[key] = counter
 
 
 class FakePasswordHasher:

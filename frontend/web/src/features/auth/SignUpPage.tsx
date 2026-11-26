@@ -37,6 +37,8 @@ export function SignUpPage() {
       const { email: emailProblem, password: passwordProblem } = result.fields;
       if (emailProblem) setError("email", { message: emailProblem });
       if (passwordProblem) setError("password", { message: passwordProblem });
+    } else if (result.reason === "too-many-attempts") {
+      setFailure("Too many attempts. Try again in a few minutes.");
     } else {
       setFailure("Something went wrong. Try again in a moment.");
     }

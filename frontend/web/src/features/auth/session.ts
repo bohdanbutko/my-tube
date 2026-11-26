@@ -11,6 +11,7 @@ export type AuthResult =
   | { ok: true }
   | { ok: false; reason: "invalid-credentials" }
   | { ok: false; reason: "email-taken" }
+  | { ok: false; reason: "too-many-attempts" }
   | { ok: false; reason: "invalid-input"; fields: Partial<Record<Field, string>> }
   | { ok: false; reason: "unavailable" };
 
@@ -86,6 +87,7 @@ export async function logOut(): Promise<void> {
 function refusal(status: number, error: unknown): AuthResult {
   if (status === 401) return { ok: false, reason: "invalid-credentials" };
   if (status === 409) return { ok: false, reason: "email-taken" };
+  if (status === 429) return { ok: false, reason: "too-many-attempts" };
   if (status === 422)
     return { ok: false, reason: "invalid-input", fields: fieldErrors(error, FIELDS) };
   return { ok: false, reason: "unavailable" };

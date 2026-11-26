@@ -73,6 +73,26 @@ describe("the sign-in page", () => {
     expect(screen.getByLabelText("Password")).toHaveFocus();
   });
 
+  it("tells the user to wait when auth refuses for too many attempts, and does not call the password wrong", async () => {
+    server.use(
+      http.post(login, () =>
+        HttpResponse.json(
+          { detail: "Too many attempts, try again later" },
+          { status: 429, headers: { "Retry-After": "900" } },
+        ),
+      ),
+    );
+    const { user } = renderApp("/login");
+
+    await user.type(screen.getByLabelText("Email"), "ada@example.com");
+    await waitFor(() => expect(screen.getByLabelText("Password")).toBeVisible());
+    await user.type(screen.getByLabelText("Password"), "correct horse battery{Enter}");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many attempts. Try again in a few minutes.",
+    );
+  });
+
   it("asks to try again when auth cannot be reached", async () => {
     server.use(http.post(login, () => new HttpResponse(null, { status: 500 })));
     const { user } = renderApp("/login");

@@ -22,6 +22,12 @@ Environment variables with the `AUTH_` prefix, read once into `Settings` (`src/a
 | `AUTH_COOKIE_SECURE`           | `Secure` flag of the refresh cookie; `false` only for plain-HTTP development                             | `true`                                 |
 | `AUTH_PASSWORD_RESET_URL`      | The page of the client that sets a new password; the emailed link is this address with `?token=<secret>` | `http://localhost:5173/reset-password` |
 | `AUTH_PASSWORD_RESET_LIFETIME` | How long a link works (once)                                                                             | `30 minutes`                           |
+| `AUTH_LOGIN_MAX_FAILURES_PER_EMAIL` | Wrong passwords for one email within the window before it is locked (E14-S3)                         | `5`                                    |
+| `AUTH_LOGIN_MAX_FAILURES_PER_ADDRESS` | Failed logins from one address before it is locked                                                 | `30`                                   |
+| `AUTH_SIGNUP_MAX_PER_ADDRESS`  | Sign-up attempts from one address before it is locked (Compose and the cluster set `1000` for e2e)       | `20`                                   |
+| `AUTH_REFRESH_MAX_FAILURES_PER_ADDRESS` | Refreshes with a token that does not work, from one address                                      | `30`                                   |
+| `AUTH_ATTEMPT_WINDOW`          | The period in which the attempts are counted                                                             | `15 minutes`                           |
+| `AUTH_ATTEMPT_LOCKOUT`         | How long a locked email or address is refused (`429` with `Retry-After`)                                 | `15 minutes`                           |
 
 OpenTelemetry is configured by the standard variables, read by the SDK and not by `Settings`: `OTEL_SERVICE_NAME` (`auth`) and `OTEL_EXPORTER_OTLP_ENDPOINT` (the collector: `http://localhost:4318` when run on the host, `http://otel-collector:4318` in Compose, set in `compose.yml`). The tests set `OTEL_SDK_DISABLED=true`.
 

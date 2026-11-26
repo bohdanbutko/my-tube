@@ -1,5 +1,5 @@
 from mytube_common.outbox import outbox_table
-from sqlalchemy import Column, DateTime, ForeignKey, MetaData, Table, Text, UniqueConstraint, Uuid
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, MetaData, Table, Text, UniqueConstraint, Uuid
 
 metadata = MetaData()
 
@@ -38,6 +38,17 @@ password_reset_tokens = Table(
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("expires_at", DateTime(timezone=True), nullable=False),
     Column("used_at", DateTime(timezone=True)),
+)
+
+# Attempts counted by a key (an email hash, an address): `failures` within the window that began at
+# `window_started_at`; `locked_until` is set when a key reaches the limit (E14-S3).
+attempt_counters = Table(
+    "attempt_counters",
+    metadata,
+    Column("key", Text, primary_key=True),
+    Column("failures", Integer, nullable=False),
+    Column("window_started_at", DateTime(timezone=True), nullable=False),
+    Column("locked_until", DateTime(timezone=True)),
 )
 
 # The events of the service wait here until the outbox publisher sends them (0030).

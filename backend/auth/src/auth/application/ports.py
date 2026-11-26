@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Protocol, Self
 from uuid import UUID
 
@@ -65,6 +65,28 @@ class PasswordResetTokenRepository(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class Limit:
+    """`max_attempts` attempts within `window` lock the key for `lockout`."""
+
+    max_attempts: int
+    window: timedelta
+    lockout: timedelta
+
+
+class AttemptCounters(Protocol):
+    async def locked_until(self, key: str) -> datetime | None:
+        """When the lock of the key ends (the moment can be in the past); None if it was never locked."""
+        ...
+
+    async def record(self, key: str, now: datetime, limit: Limit) -> None:
+        """Counts one attempt; the attempt that reaches the limit locks the key. In one step, so that two attempts
+        at the same moment are both counted."""
+        ...
+
+    async def clear(self, key: str) -> None: ...
+
+
 class Events(Protocol):
     """The events of the unit of work; they are saved together with its data (the outbox)."""
 
@@ -82,6 +104,9 @@ class UnitOfWork(Protocol):
 
     @property
     def password_reset_tokens(self) -> PasswordResetTokenRepository: ...
+
+    @property
+    def attempts(self) -> AttemptCounters: ...
 
     @property
     def events(self) -> Events: ...
