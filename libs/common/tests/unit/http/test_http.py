@@ -71,13 +71,38 @@ def test_a_missing_or_bad_token_is_401_with_the_scheme(headers: dict[str, str]):
     assert response.headers["www-authenticate"] == "Bearer"
 
 
+def test_an_expired_token_is_401_with_the_scheme():
+    key = SigningKey()
+
+    response = app_with(FakeAuth(key)).get("/me", headers={"Authorization": f"Bearer {key.token(exp=1)}"})
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_a_header_that_is_not_a_bearer_token_is_401():
+    response = app_with(FakeAuth(SigningKey())).get("/me", headers={"Authorization": "Basic abc"})
+
+    assert response.status_code == 401
+
+
+def test_a_token_signed_by_somebody_else_with_a_copied_key_id_is_401():
+    key, forger = SigningKey(), SigningKey()
+    forger.kid = key.kid  # copied from a real token
+
+    response = app_with(FakeAuth(key)).get("/me", headers={"Authorization": f"Bearer {forger.token()}"})
+
+    assert response.status_code == 401
+
+
 def test_keys_that_cannot_be_had_are_503_not_401():
     auth = FakeAuth()
     auth.down = True
 
     response = app_with(auth).get("/me", headers={"Authorization": f"Bearer {SigningKey().token()}"})
 
-    assert response.status_code == 503
+    assert response.status_code == 503  # nothing is wrong with the token; the user must not be told to log in again
+    assert "www-authenticate" not in response.headers
 
 
 def test_a_field_refused_by_the_domain_has_the_shape_of_a_validation_error():
