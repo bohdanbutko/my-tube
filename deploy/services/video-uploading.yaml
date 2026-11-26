@@ -11,6 +11,7 @@ workloads:
   http: {port: 8000, nodePort: 30802}
   outbox-publisher:
     command: [python, -m, video_uploading.outbox_publisher]
+    kafka: {write: [video-uploads]}
     config:
       VIDEO_UPLOADING_KAFKA_BOOTSTRAP_SERVERS: kafka-kafka-bootstrap:9092
       VIDEO_UPLOADING_SCHEMA_REGISTRY_URL: http://schema-registry:8081

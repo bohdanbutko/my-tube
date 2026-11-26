@@ -648,8 +648,8 @@ wheels = [
 
 [[package]]
 name = "mytube-common"
-version = "0.9.0"
-source = { git = "ssh://git@github.com/bohdanbutko/my-tube.git?subdirectory=libs%2Fcommon&tag=common-v0.9.0#c0551ea4accc3231c90f58d4406e8d4c4d6c214b" }
+version = "0.10.0"
+source = { git = "ssh://git@github.com/bohdanbutko/my-tube.git?subdirectory=libs%2Fcommon&tag=common-v0.10.0#8e2238d1a92654e1e687adacfe2a5dc2bd8744b7" }
 dependencies = [
     { name = "confluent-kafka", extra = ["avro", "schemaregistry"] },
     { name = "fastapi" },
@@ -1296,7 +1296,7 @@ dev = [
 requires-dist = [
     { name = "alembic", specifier = ">=1.16" },
     { name = "fastapi", specifier = ">=0.142.2" },
-    { name = "mytube-common", git = "ssh://git@github.com/bohdanbutko/my-tube.git?subdirectory=libs%2Fcommon&tag=common-v0.9.0" },
+    { name = "mytube-common", git = "ssh://git@github.com/bohdanbutko/my-tube.git?subdirectory=libs%2Fcommon&tag=common-v0.10.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.6" },
     { name = "pydantic-settings", specifier = ">=2.15.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.4" },
@@ -1307,7 +1307,7 @@ requires-dist = [
 dev = [
     { name = "httpx2", specifier = ">=2.13.1" },
     { name = "import-linter", specifier = ">=2.15" },
-    { name = "mytube-common", extras = ["testing"], git = "ssh://git@github.com/bohdanbutko/my-tube.git?subdirectory=libs%2Fcommon&tag=common-v0.9.0" },
+    { name = "mytube-common", extras = ["testing"], git = "ssh://git@github.com/bohdanbutko/my-tube.git?subdirectory=libs%2Fcommon&tag=common-v0.10.0" },
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-asyncio", specifier = ">=1.4.0" },
     { name = "ruff", specifier = ">=0.16.10" },

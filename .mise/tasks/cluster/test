@@ -3,7 +3,7 @@
 set -euo pipefail
 
 cd deploy/tests
-if [ "$#" -gt 0 ]; then tests=("$@"); else tests=(probes.sh workers.py); fi
+if [ "$#" -gt 0 ]; then tests=("$@"); else tests=(probes.sh workers.py acl.py); fi
 for test in "${tests[@]}"; do
   echo "== $test"
   "./$test"

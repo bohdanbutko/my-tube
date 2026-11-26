@@ -35,7 +35,7 @@ spec:
           {{- with $workload.command }}
           command: {{ toJson . }}
           {{- end }}
-          {{- include "service.environment" (dict "root" $ "fullname" $fullname) | nindent 10 }}
+          {{- include "service.environment" (dict "root" $ "fullname" $fullname "workload" $workload) | nindent 10 }}
           {{- if $workload.port }}
           ports:
             - name: http

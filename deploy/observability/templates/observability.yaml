@@ -319,7 +319,15 @@ spec:
       containers:
         - name: kafka-exporter
           image: {{ $o.kafkaExporter.image }}
-          args: ["--kafka.server=kafka-kafka-bootstrap:9092"]
+          env:
+            - name: KAFKA_PASSWORD
+              valueFrom: {secretKeyRef: {name: kafka-exporter, key: password}}
+          args:
+            - --kafka.server=kafka-kafka-bootstrap:9092
+            - --sasl.enabled
+            - --sasl.mechanism=scram-sha512
+            - --sasl.username=kafka-exporter
+            - --sasl.password=$(KAFKA_PASSWORD)
           ports: [{name: http, containerPort: 9308}]
           readinessProbe:
             httpGet: {path: /healthz, port: http}

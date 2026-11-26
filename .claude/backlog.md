@@ -322,6 +322,7 @@ Done when: several workers process the queue in parallel, and stopping a pod doe
 **Status:** done on 2026-11-26: the worker runs as 2 pods (`replicas` in `deploy/services/video-processing.yaml`); `mise run cluster:test workers.py` uploads 4 videos of 90 seconds, sees 2 jobs in the hands of workers at the same moment, stops a busy worker pod, and expects all 4 videos to be ready.
 
 **E12-S7 [P6] ACL for `password-resets`.** Topic access only for `auth` (write) and `notification` (read).
+**Status:** done and checked live on 2026-11-26 (SCRAM users with ACLs for every process, `mise run cluster:test acl.py`, all 7 e2e scenarios pass against the authenticated Kafka); it needs `common` 0.10.0 (the login of the clients from the environment), so it waits for the release tag.
 
 ## E13. Experiments (optional)
 
