@@ -15,7 +15,7 @@
 
 ## Decision
 
-- **ES256** for the access JWT (short keys and signatures, fast signing; PyJWT and the Rust `jsonwebtoken` support it). The header has a `kid`, the public keys are published as a JWKS (E3-S5); the claims are `sub` (the account id), `iss`, `iat`, `exp`. The lifetime is minutes.
+- **ES256** for the access JWT (short keys and signatures, fast signing; PyJWT and the Rust `jsonwebtoken` support it). The header has a `kid`, the public keys are published as a JWKS (E3-S5); the claims are `sub` (the account id), `iss`, `aud` (`mytube`, E14-S1: the token is meant for the services of this application), `iat`, `exp`. The lifetime is minutes.
 - The **refresh token is an opaque random string** (32 bytes); the database holds only its SHA-256 hash, the expiry, and the revocation time, so that logout can revoke it. The lifetime is weeks. Its rotation is E14-S6: every refresh revokes the old token and sets a new one, and the use of a revoked token ends every session of the account.
 - **The access token is returned in the JSON body** of `POST /login` (`access_token`, `token_type`, `expires_in`); the client keeps it in memory and sends it as `Authorization: Bearer`. **The refresh token is set as an httpOnly cookie** (`HttpOnly`, `SameSite=Strict`, `Secure` unless the setting `AUTH_COOKIE_SECURE=false` turns it off for plain-HTTP development, `Max-Age` of the refresh lifetime), so a script on the page cannot read it. `POST /refresh` and `POST /logout` read it from the cookie; logout clears it. After a page reload the client calls `/refresh` to get a new access token.
 - CORS of `auth` allows credentials (`allow_credentials`), with the origins listed explicitly (never `*`); the client sends its requests with `credentials: "include"`.

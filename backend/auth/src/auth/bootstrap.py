@@ -47,7 +47,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     hasher = Argon2PasswordHasher()
     access_tokens = JwtAccessTokens(
-        settings.jwt_private_key_file.read_text(), settings.jwt_issuer, settings.access_token_lifetime, _now
+        settings.jwt_private_key_file.read_text(),
+        settings.jwt_issuer,
+        settings.jwt_audience,
+        settings.access_token_lifetime,
+        _now,
     )
     limiter = AttemptLimiter(unit_of_work, _now)
 
