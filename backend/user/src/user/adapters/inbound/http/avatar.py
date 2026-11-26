@@ -3,9 +3,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from mytube_common.auth import Principal
+from mytube_common.http import invalid_field
 from pydantic import BaseModel
 
-from user.adapters.inbound.http.errors import invalid_field
 from user.adapters.inbound.http.profiles import ProfileResponse, profile_response
 from user.application.confirm_avatar import ConfirmAvatar
 from user.application.errors import AvatarNotUploaded, InvalidAvatar, StorageUnavailable
