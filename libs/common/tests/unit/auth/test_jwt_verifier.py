@@ -8,9 +8,9 @@ from uuid import uuid4
 import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
-from fake_auth import ISSUER, JWKS_URL, FakeAuth, SigningKey
 
 from mytube_common.auth import InvalidToken, JwksClient, JwtVerifier, Principal, bearer_token
+from mytube_common.testing.auth import ISSUER, JWKS_URL, FakeAuth, SigningKey
 
 
 def verifier_for(auth: FakeAuth) -> JwtVerifier:

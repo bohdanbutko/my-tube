@@ -1,9 +1,9 @@
 import asyncio
 
 import pytest
-from fake_auth import JWKS_URL, Clock, FakeAuth, SigningKey
 
 from mytube_common.auth import JwksClient, JwksUnavailable, UnknownKey
+from mytube_common.testing.auth import JWKS_URL, Clock, FakeAuth, SigningKey
 
 TTL = 300
 MIN_INTERVAL = 30
