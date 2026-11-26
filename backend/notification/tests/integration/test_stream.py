@@ -7,7 +7,7 @@ from uuid import UUID, uuid4, uuid7
 import httpx2
 import pytest
 import uvicorn
-from fake_auth import SigningKey, jwks_http
+from mytube_common.testing.auth import SigningKey, jwks_http
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from notification.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork

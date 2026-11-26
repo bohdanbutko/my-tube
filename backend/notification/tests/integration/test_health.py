@@ -1,27 +1,31 @@
 import pytest
 from fastapi.testclient import TestClient
-from httpx2 import Response
 
 from notification.bootstrap import create_app
 from notification.settings import Settings
 
+pytestmark = pytest.mark.integration
 
-@pytest.fixture
-def client() -> TestClient:
-    settings = Settings(cors_origins=[])
-    client = TestClient(create_app(settings))
-    return client
+UNREACHABLE = "postgresql+psycopg://notification:notification@127.0.0.1:1/notification"
 
 
-def test_health_endpoint_returns_ok(client: TestClient):
-    response: Response = client.get("/health")
-
-    assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+def client_of(database_url: str) -> TestClient:
+    return TestClient(create_app(Settings(database_url=database_url, jwks_url="http://auth.test/jwks.json")))
 
 
-def test_ready_endpoint_returns_ok(client: TestClient):
-    response: Response = client.get("/ready")
+def test_health_does_not_depend_on_the_database():
+    response = client_of(UNREACHABLE).get("/health")
 
-    assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert (response.status_code, response.json()) == (200, {"status": "ok"})
+
+
+def test_ready_when_the_database_answers(postgres_url: str):
+    response = client_of(postgres_url).get("/ready")
+
+    assert (response.status_code, response.json()) == (200, {"status": "ok"})
+
+
+def test_not_ready_when_the_database_is_down():
+    response = client_of(UNREACHABLE).get("/ready")
+
+    assert (response.status_code, response.json()) == (503, {"status": "unavailable"})
