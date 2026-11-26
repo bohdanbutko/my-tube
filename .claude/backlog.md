@@ -33,7 +33,7 @@ Epics, stories, and the phase plan. Architecture and decisions live in `architec
 
 ## E1. Development platform
 
-**Status:** done on 2026-10-14. `common` and its workflow come with E2-S1; the check of changed Avro schemas against `main` in CI is E14-S7.
+**Status:** done on 2026-10-14. `common` and its workflow come with E2-S1; the check of changed Avro schemas against `main` in CI is E14-S7 (done).
 
 **E1-S1 [P1] Monorepo skeleton.** Folder structure from `architecture/overview.md`, a root `mise.toml` with Python, uv, Node, and Rust, a README with setup instructions.
 Done when: on a clean machine, `mise install` installs every tool at the right version.
@@ -357,3 +357,4 @@ Done when: reusing an old refresh token revokes the whole session.
 
 **E14-S7 [P7] Compatibility of changed schemas checked in CI.** A fresh registry in CI knows no earlier versions, so the schemas of `main` are registered first, then those of the pull request; an incompatible change fails the build.
 Done when: a pull request that breaks a schema fails CI.
+**Status:** done on 2026-11-26: the job `smoke` of `infra.yml` registers the schemas of the base of the pull request first, then those of the branch. Checked with a throwaway pull request (#148, closed, not merged) that added a required field without a default to `UserRegistered`: the job failed with `READER_FIELD_MISSING_DEFAULT_VALUE`.
