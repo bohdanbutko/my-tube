@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-const password = "correct horse battery";
+import { signUp } from "../support/video";
+
 // the smallest PNG there is: one transparent pixel
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
@@ -8,11 +9,7 @@ const PNG = Buffer.from(
 );
 
 test("a user names themselves, writes about themselves and sets a picture", async ({ page }) => {
-  await page.goto("/signup");
-  await page.getByLabel("Email").fill(`e2e-profile-${Date.now()}@example.com`);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Latest videos" })).toBeVisible();
+  await signUp(page, "profile");
   await page.getByRole("link", { name: "Account" }).click();
 
   // the profile is made from the event of the sign-up, a moment after it

@@ -1,11 +1,13 @@
 import { expect, type Page } from "@playwright/test";
 
+export const PASSWORD = "correct horse battery";
+
 /** A new user who is signed in. */
 export async function signUp(page: Page, name: string): Promise<string> {
   const email = `e2e-${name}-${Date.now()}@example.com`;
   await page.goto("/signup");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("correct horse battery");
+  await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Latest videos" })).toBeVisible();
   return email;

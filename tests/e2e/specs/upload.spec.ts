@@ -1,12 +1,9 @@
 import { expect, test } from "@playwright/test";
 
+import { signUp } from "../support/video";
+
 test("a signed-in user uploads a video in parts straight to the storage", async ({ page }) => {
-  const email = `e2e-upload-${Date.now()}@example.com`;
-  await page.goto("/signup");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("correct horse battery");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Latest videos" })).toBeVisible();
+  await signUp(page, "upload");
 
   await page.getByRole("link", { name: "Upload", exact: true }).click();
   await page.getByLabel("Title").fill("Cats on a roof");

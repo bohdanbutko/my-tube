@@ -1,16 +1,9 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-const MAILPIT = "http://localhost:8025";
-const password = "correct horse battery";
-const newPassword = "an even better password";
+import { PASSWORD, signUp } from "../support/video";
 
-async function signUp(page: Page, email: string): Promise<void> {
-  await page.goto("/signup");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Latest videos" })).toBeVisible();
-}
+const MAILPIT = "http://localhost:8025";
+const newPassword = "an even better password";
 
 async function signIn(page: Page, email: string, pass: string): Promise<void> {
   await page.goto("/login");
@@ -40,8 +33,7 @@ test("a user who forgot the password gets a link by email and sets a new one", a
   page,
   request,
 }) => {
-  const email = `e2e-forgot-${Date.now()}@example.com`;
-  await signUp(page, email);
+  const email = await signUp(page, "forgot");
   await page.getByRole("link", { name: "Account" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
 
@@ -62,24 +54,23 @@ test("a user who forgot the password gets a link by email and sets a new one", a
   await page.getByRole("button", { name: "Set the password" }).click();
   await expect(page.getByRole("alert")).toContainText("not valid or has expired");
 
-  await signIn(page, email, password);
+  await signIn(page, email, PASSWORD);
   await expect(page.getByRole("alert")).toHaveText("Invalid email or password.");
   await signIn(page, email, newPassword);
   await expect(page.getByRole("heading", { name: "Latest videos" })).toBeVisible();
 });
 
 test("a user changes the email and then the password of the account", async ({ page }) => {
-  const email = `e2e-change-${Date.now()}@example.com`;
+  const email = await signUp(page, "change");
   const newEmail = `e2e-changed-${Date.now()}@example.com`;
-  await signUp(page, email);
 
   await page.getByRole("link", { name: "Account" }).click();
   await page.getByLabel("New email").fill(newEmail);
-  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Change email" }).click();
   await expect(page.getByText(`Your email is now ${newEmail}`)).toBeVisible();
 
-  await page.getByLabel("Current password").fill(password);
+  await page.getByLabel("Current password").fill(PASSWORD);
   await page.getByLabel("New password").fill(newPassword);
   await page.getByRole("button", { name: "Change password" }).click();
   await expect(page).toHaveURL(/\/login$/); // every session ended, this one too
