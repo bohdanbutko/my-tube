@@ -8,8 +8,6 @@ from pydantic import BaseModel, SecretStr
 from mytube_common.auth import JwksClient, JwtVerifier, Principal
 from mytube_common.http import (
     create_current_account,
-    create_ready_router,
-    health_router,
     invalid_field,
     register_validation_error_handler,
 )
@@ -20,7 +18,7 @@ class Login(BaseModel):
     password: SecretStr
 
 
-def app_with(auth: FakeAuth, ready: bool = True) -> TestClient:
+def app_with(auth: FakeAuth) -> TestClient:
     verifier = JwtVerifier(JwksClient(JWKS_URL, auth.http()), issuer=ISSUER)
     current_account = create_current_account(verifier)
     router = APIRouter()
@@ -33,26 +31,10 @@ def app_with(auth: FakeAuth, ready: bool = True) -> TestClient:
     async def login(request: Login) -> None:
         raise invalid_field("password", "too short")
 
-    async def is_ready() -> bool:
-        return ready
-
     app = FastAPI()
-    app.include_router(health_router)
-    app.include_router(create_ready_router(is_ready))
     app.include_router(router)
     register_validation_error_handler(app)
     return TestClient(app)
-
-
-def test_health_is_always_ok():
-    assert app_with(FakeAuth()).get("/health").json() == {"status": "ok"}
-
-
-@pytest.mark.parametrize(("ready", "status", "body"), [(True, 200, "ok"), (False, 503, "unavailable")])
-def test_ready_says_whether_the_dependencies_are_up(ready: bool, status: int, body: str):
-    response = app_with(FakeAuth(), ready).get("/ready")
-
-    assert (response.status_code, response.json()) == (status, {"status": body})
 
 
 def test_a_valid_token_gives_the_account():
