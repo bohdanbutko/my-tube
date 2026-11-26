@@ -36,8 +36,8 @@ def client() -> TestClient:
     app = FastAPI()
     register_validation_error_handler(app)
     app.include_router(create_login_router(login, True, REFRESH_LIFETIME))
-    refresh_access_token = RefreshAccessToken(unit_of_work, access_tokens, now)
-    app.include_router(create_session_router(refresh_access_token, Logout(unit_of_work, now), True))
+    refresh_access_token = RefreshAccessToken(unit_of_work, access_tokens, now, REFRESH_LIFETIME)
+    app.include_router(create_session_router(refresh_access_token, Logout(unit_of_work, now), True, REFRESH_LIFETIME))
     asyncio.run(RegisterAccount(unit_of_work, hasher, now)("ada@example.com", PASSWORD))
     return TestClient(app, base_url="https://testserver")
 
@@ -55,6 +55,21 @@ def test_the_refresh_cookie_gives_a_new_access_token(client: TestClient):
     body = response.json()
     assert set(body) == {"access_token", "token_type", "expires_in"}
     assert body["token_type"] == "Bearer"
+
+
+def test_a_refresh_sets_a_new_refresh_cookie_and_the_old_one_is_taken_for_theft(client: TestClient):
+    log_in(client)
+    old_cookie = client.cookies["refresh_token"]
+
+    client.post("/refresh")
+    new_cookie = client.cookies["refresh_token"]
+    client.cookies.set("refresh_token", old_cookie)
+    replayed = client.post("/refresh")
+    client.cookies.set("refresh_token", new_cookie)
+    after_the_theft = client.post("/refresh")
+
+    assert new_cookie != old_cookie
+    assert replayed.status_code == after_the_theft.status_code == 401
 
 
 def test_a_refresh_without_the_cookie_or_with_a_token_nobody_issued_is_refused_and_the_cookie_is_dropped(

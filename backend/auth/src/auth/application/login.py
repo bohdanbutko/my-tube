@@ -12,7 +12,7 @@ from auth.domain.refresh_token import RefreshToken
 
 
 @dataclass(frozen=True)
-class LoginResult:
+class TokenPair:
     access_token: AccessToken
     refresh_token: str  # the secret; only its hash is stored
 
@@ -33,7 +33,7 @@ class Login:
         self._refresh_lifetime = refresh_lifetime
         self._dummy_hash: str | None = None
 
-    async def __call__(self, email: str, password: str) -> LoginResult:
+    async def __call__(self, email: str, password: str) -> TokenPair:
         try:
             email_address, plain_password = Email(email), Password(password)
         except (InvalidEmail, InvalidPassword) as error:
@@ -53,7 +53,7 @@ class Login:
         async with self._unit_of_work() as unit_of_work:
             await unit_of_work.refresh_tokens.add(token)
             await unit_of_work.commit()
-        return LoginResult(self._access_tokens.issue(account.id), secret)
+        return TokenPair(self._access_tokens.issue(account.id), secret)
 
     async def _dummy(self) -> str:
         if self._dummy_hash is None:

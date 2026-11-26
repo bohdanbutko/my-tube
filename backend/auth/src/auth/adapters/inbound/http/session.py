@@ -1,17 +1,20 @@
 import contextlib
+from datetime import timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Cookie, Response
 from fastapi.responses import JSONResponse
 
-from auth.adapters.inbound.http.cookies import REFRESH_COOKIE, clear_refresh_cookie
+from auth.adapters.inbound.http.cookies import REFRESH_COOKIE, clear_refresh_cookie, set_refresh_cookie
 from auth.adapters.inbound.http.responses import AccessTokenResponse
 from auth.application.errors import InvalidRefreshToken
 from auth.application.logout import Logout
 from auth.application.refresh_access_token import RefreshAccessToken
 
 
-def create_session_router(refresh_access_token: RefreshAccessToken, logout: Logout, cookie_secure: bool) -> APIRouter:
+def create_session_router(
+    refresh_access_token: RefreshAccessToken, logout: Logout, cookie_secure: bool, refresh_lifetime: timedelta
+) -> APIRouter:
     """Renewing the access token and logging out, both by the refresh cookie (0034)."""
     router = APIRouter()
 
@@ -20,17 +23,19 @@ def create_session_router(refresh_access_token: RefreshAccessToken, logout: Logo
 
     @router.post("/refresh", response_model=AccessTokenResponse, responses=unauthorized)
     async def refresh(
+        response: Response,
         refresh_token: Annotated[str | None, Cookie(alias=REFRESH_COOKIE)] = None,
     ) -> AccessTokenResponse | JSONResponse:
-        access_token = None
+        renewed = None
         if refresh_token is not None:
             with contextlib.suppress(InvalidRefreshToken):
-                access_token = await refresh_access_token(refresh_token)
-        if access_token is None:
+                renewed = await refresh_access_token(refresh_token)
+        if renewed is None:
             refused = JSONResponse(status_code=401, content={"detail": "Invalid refresh token"})
             clear_refresh_cookie(refused, cookie_secure)  # a cookie that cannot work is not sent again
             return refused
-        return AccessTokenResponse(access_token=access_token.value, expires_in=access_token.expires_in)
+        set_refresh_cookie(response, renewed.refresh_token, refresh_lifetime, cookie_secure)
+        return AccessTokenResponse(access_token=renewed.access_token.value, expires_in=renewed.access_token.expires_in)
 
     @router.post("/logout", status_code=204)
     async def log_out(refresh_token: Annotated[str | None, Cookie(alias=REFRESH_COOKIE)] = None) -> Response:

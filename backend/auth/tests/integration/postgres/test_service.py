@@ -70,5 +70,6 @@ async def test_refreshing_and_logging_out_through_the_service(database_url: str,
     assert refreshed.json()["access_token"]
     assert logged_out.status_code == 204
     assert after_logout.status_code == 401
-    (token,) = await rows(engine, refresh_tokens)
-    assert token["revoked_at"] is not None
+    tokens = await rows(engine, refresh_tokens)  # the refresh replaced the token; the logout revoked the new one
+    assert len(tokens) == 2
+    assert all(token["revoked_at"] is not None for token in tokens)
