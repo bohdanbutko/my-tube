@@ -27,6 +27,7 @@ class InMemoryDatabase:
     refresh_tokens: dict = field(default_factory=dict)
     password_reset_tokens: dict = field(default_factory=dict)
     events: list[DomainEvent] = field(default_factory=list)
+    open_units_of_work: int = 0  # how many are inside `async with` now (each one holds a connection in real life)
 
 
 class InMemoryAccountRepository:
@@ -111,10 +112,11 @@ class InMemoryUnitOfWork:
         self.events = InMemoryEvents()
 
     async def __aenter__(self) -> Self:
+        self._database.open_units_of_work += 1
         return self
 
     async def __aexit__(self, *_exception) -> None:
-        return None
+        self._database.open_units_of_work -= 1
 
     async def commit(self) -> None:
         self._database.accounts.update({account.id: account for account in self.accounts.staged})

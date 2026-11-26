@@ -1,5 +1,13 @@
 import pytest
-from in_memory import NOW, PASSWORD, REFRESH_LIFETIME, FakePasswordHasher, InMemoryDatabase
+from in_memory import (
+    NOW,
+    PASSWORD,
+    REFRESH_LIFETIME,
+    FakeAccessTokens,
+    FakePasswordHasher,
+    InMemoryDatabase,
+    InMemoryUnitOfWork,
+)
 
 from auth.application.errors import InvalidCredentials
 from auth.application.login import Login
@@ -52,3 +60,21 @@ async def test_input_that_cannot_be_valid_is_just_invalid_credentials(
         await login(email, password)
 
     assert hasher.verifications == 0  # it never reaches the expensive check
+
+
+async def test_no_connection_is_held_while_the_password_is_checked(database: InMemoryDatabase):
+    held_during_the_check: list[int] = []
+
+    class WatchingHasher(FakePasswordHasher):
+        async def verify(self, password_hash: str, password: str) -> bool:
+            held_during_the_check.append(database.open_units_of_work)
+            return await super().verify(password_hash, password)
+
+    hasher = WatchingHasher()
+    await RegisterAccount(lambda: InMemoryUnitOfWork(database), hasher, lambda: NOW)("grace@example.com", PASSWORD)
+    held_during_the_check.clear()
+    login = Login(lambda: InMemoryUnitOfWork(database), hasher, FakeAccessTokens(), lambda: NOW, REFRESH_LIFETIME)
+
+    await login("grace@example.com", PASSWORD)
+
+    assert held_during_the_check == [0]

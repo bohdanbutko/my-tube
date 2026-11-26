@@ -39,16 +39,18 @@ class Login:
         except (InvalidEmail, InvalidPassword) as error:
             # No account can have such an email or password; the answer is the same as for any wrong pair.
             raise InvalidCredentials from error
+        dummy_hash = await self._dummy()  # made before the lookup, so the first request costs the same for all
         async with self._unit_of_work() as unit_of_work:
-            dummy_hash = await self._dummy()  # made before the lookup, so the first request costs the same for all
             account = await unit_of_work.accounts.find_by_email(email_address)
-            # An unknown email is verified against the dummy hash too: the check is slow on purpose, and a quick
-            # answer would tell the existing emails from the unknown ones.
-            password_hash = account.password_hash if account else dummy_hash
-            verified = await self._hasher.verify(password_hash, plain_password.value)
-            if account is None or not verified:
-                raise InvalidCredentials
-            token, secret = RefreshToken.issue(account.id, self._now(), self._refresh_lifetime)
+        # The connection is back in the pool before the slow check: Argon2 would hold it for a long time.
+        # An unknown email is verified against the dummy hash too: the check is slow on purpose, and a quick
+        # answer would tell the existing emails from the unknown ones.
+        password_hash = account.password_hash if account else dummy_hash
+        verified = await self._hasher.verify(password_hash, plain_password.value)
+        if account is None or not verified:
+            raise InvalidCredentials
+        token, secret = RefreshToken.issue(account.id, self._now(), self._refresh_lifetime)
+        async with self._unit_of_work() as unit_of_work:
             await unit_of_work.refresh_tokens.add(token)
             await unit_of_work.commit()
         return LoginResult(self._access_tokens.issue(account.id), secret)

@@ -348,6 +348,7 @@ Done when: a stuck publisher is visible in Grafana.
 
 **E14-S5 [P7] Password check outside the transaction.** `Login` keeps a database connection while Argon2 verifies the password.
 Done when: the connection is released before the slow check and the tests still pass.
+**Status:** done on 2026-11-26: `Login` reads the account in one short unit of work, checks the password with none open, and stores the refresh token in a second one (a unit test counts the open units during the check).
 
 **E14-S6 [P7] Rotation of the refresh token.** A new refresh token on every refresh, the old one revoked, and a reuse of a revoked token treated as theft (all the tokens of the account revoked).
 Done when: reusing an old refresh token revokes the whole session.
