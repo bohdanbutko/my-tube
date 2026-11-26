@@ -43,7 +43,11 @@ class InMemoryVideos:
 
     async def waiting_for(self, author_id: UUID) -> list[UUID]:
         every = {**self._database.videos, **self.staged}
-        return [r.video_id for r in every.values() if r.author_id == author_id and r.waits_for_an_email()]
+        return [
+            r.video_id
+            for r in every.values()
+            if r.author_id == author_id and r.outcome is not None and r.outcome != r.emailed
+        ]
 
 
 class InMemoryInbox:

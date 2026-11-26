@@ -1,8 +1,8 @@
 import json
-from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 from mytube_common.events import EventEnvelope
+from mytube_common.kafka import Handler
 
 from notification.application.notifications import Notifications
 
@@ -39,8 +39,6 @@ READER_SCHEMAS = {
     VIDEO_READY: _record("VideoReady", "mytube.video_processing", "video_id"),
     VIDEO_FAILED: _record("VideoFailed", "mytube.video_processing", "video_id", "reason", "message"),
 }
-
-Handler = Callable[[EventEnvelope], Awaitable[None]]
 
 
 def event_handlers(notifications: Notifications) -> dict[str, Handler]:
