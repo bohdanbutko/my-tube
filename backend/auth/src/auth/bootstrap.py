@@ -48,7 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     register_account = RegisterAccount(unit_of_work, hasher, _now)
     login = Login(unit_of_work, hasher, access_tokens, _now, settings.refresh_token_lifetime)
-    refresh_access_token = RefreshAccessToken(unit_of_work, access_tokens, _now)
+    refresh_access_token = RefreshAccessToken(unit_of_work, access_tokens, _now, settings.refresh_token_lifetime)
     logout = Logout(unit_of_work, _now)
     change_password = ChangePassword(unit_of_work, hasher, _now)
     change_email = ChangeEmail(unit_of_work, hasher)
@@ -74,7 +74,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(create_login_router(login, settings.cookie_secure, settings.refresh_token_lifetime))
     app.include_router(create_account_router(change_password, change_email, access_tokens))
     app.include_router(create_password_reset_router(request_password_reset, reset_password))
-    app.include_router(create_session_router(refresh_access_token, logout, settings.cookie_secure))
+    session_router = create_session_router(
+        refresh_access_token, logout, settings.cookie_secure, settings.refresh_token_lifetime
+    )
+    app.include_router(session_router)
 
     # Middlewares
     # credentials: the refresh cookie travels with the requests of the client; the origins are listed, never '*'

@@ -82,7 +82,12 @@ class PostgresRefreshTokenRepository:
 
     async def find_by_hash(self, token_hash: str) -> RefreshToken | None:
         row = (
-            (await self._session.execute(select(refresh_tokens).where(refresh_tokens.c.token_hash == token_hash)))
+            (
+                await self._session.execute(
+                    # Two refreshes with the same token at the same moment: the second waits and finds it revoked.
+                    select(refresh_tokens).where(refresh_tokens.c.token_hash == token_hash).with_for_update()
+                )
+            )
             .mappings()
             .first()
         )

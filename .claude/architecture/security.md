@@ -2,7 +2,7 @@
 
 ## Authentication
 
-- `auth` issues a short-lived **access JWT** with an asymmetric signature and a long-lived **refresh token**. The refresh token is exchanged for a new access token; logout revokes the refresh token.
+- `auth` issues a short-lived **access JWT** with an asymmetric signature and a long-lived **refresh token**. The refresh token is exchanged for a new access token; each refresh replaces the refresh token with a new one and revokes the old; the use of a revoked token is taken for theft and revokes every refresh token of the account; logout revokes the refresh token.
 - Passwords are hashed with argon2 or bcrypt.
 - A wrong password and an unknown email return the same response.
 

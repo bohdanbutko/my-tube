@@ -352,6 +352,7 @@ Done when: the connection is released before the slow check and the tests still 
 
 **E14-S6 [P7] Rotation of the refresh token.** A new refresh token on every refresh, the old one revoked, and a reuse of a revoked token treated as theft (all the tokens of the account revoked).
 Done when: reusing an old refresh token revokes the whole session.
+**Status:** done on 2026-11-26: `RefreshAccessToken` rotates the token (the old one is revoked, a new cookie is set) and a revoked token that comes back revokes every token of the account; the row is read `FOR UPDATE`, so two refreshes with one token at the same moment cannot both win. Cost: two tabs that refresh at the same moment with the same cookie look like a theft (I-50).
 
 **E14-S7 [P7] Compatibility of changed schemas checked in CI.** A fresh registry in CI knows no earlier versions, so the schemas of `main` are registered first, then those of the pull request; an incompatible change fails the build.
 Done when: a pull request that breaks a schema fails CI.
