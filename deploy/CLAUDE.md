@@ -4,7 +4,7 @@ What puts the application in a Kubernetes cluster (epic E12, decision 0043). Pri
 
 ## Status
 
-E12-S1 to E12-S6 are done, and E12-S3 without the observability stack: the local cluster (`kind`), one Helm chart for all the services and a file of values for each, the infrastructure (Postgres by CloudNativePG, Kafka by Strimzi, the registry, RabbitMQ, the storage, the mail server), and the configuration as ConfigMaps and Secrets. `mise run cluster:install` does everything in order; 6 of the 7 e2e scenarios pass against the cluster.
+E12-S1 to E12-S6 are done: the local cluster (`kind`), one Helm chart for all the services and a file of values for each, the infrastructure (Postgres by CloudNativePG, Kafka by Strimzi, the registry, RabbitMQ, the storage, the mail server), the observability stack, and the configuration as ConfigMaps and Secrets. `mise run cluster:install` does everything in order; all 7 e2e scenarios pass against the cluster.
 
 ## What is here
 
@@ -14,6 +14,7 @@ E12-S1 to E12-S6 are done, and E12-S3 without the observability stack: the local
 | `services/<service>.yaml` | the values of a service: the image, the configuration, the Secrets it reads, its workloads    |
 | `values-local.yaml`      | what the local cluster adds to every service (the HTTP workloads are published as NodePort)  |
 | `infra/`                 | the chart of the infrastructure: Postgres and Kafka (custom resources), the registry, RabbitMQ, the storage, Mailpit |
+| `observability/`         | the chart of the observability stack; its configuration files are those of `infra/` (made ConfigMaps by `cluster:observability`) |
 | `tests/`                 | the acceptance tests of the running cluster (`mise run cluster:test`): they break things and look at what happens |
 | `tools/check.sh`         | the checks CI runs: `helm lint --strict`, and what every rendered workload must have         |
 
@@ -28,6 +29,7 @@ mise run cluster:up        # the cluster my-tube (kind), idempotent
 mise run cluster:secrets   # the Secrets, made from the .env at the root and the signing key of auth
 mise run cluster:infra     # the operators of Postgres and Kafka, then the infrastructure chart
 mise run cluster:topics    # the Kafka topics of infra/kafka/topics.yml, as KafkaTopic resources
+mise run cluster:observability # the collector, Tempo, Loki, Prometheus, Grafana (after the buckets exist)
 mise run cluster:images    # build the images with Compose and load them into the cluster (or name services)
 mise run cluster:deploy    # helm upgrade --install of every service (or name services); the migrations run first
 mise run cluster:install   # all of the above in order, with the buckets and the schemas (stop the Compose stack first)

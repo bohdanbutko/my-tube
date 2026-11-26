@@ -25,7 +25,7 @@ P6 moves the finished application into a local cluster (E12). The cluster, the w
 - **Kafka: Strimzi** (the operator), one node that is broker and controller (KRaft). The topics are `KafkaTopic` resources made from the same `infra/kafka/topics.yml` as in Compose (`mise run cluster:topics`). Strimzi 1.3.1 runs Kafka 4.2.1, Compose 4.3.1. The entity operator also gives `KafkaUser` for the ACLs of E12-S7.
 - **Schema Registry, RabbitMQ, the storage (RustFS), Mailpit: our own small chart** (`deploy/infra`): there is no maintained operator or official chart of the right size for them (the chart of RabbitMQ most used came from a vendor that moved its images behind a paywall in 2025), and each is one StatefulSet or Deployment.
 - **The buckets and the schemas** are made by the same tasks as for Compose (`storage-buckets`, `schemas-register`) through the ports the kind node publishes on the host (9000, 8081).
-- **The observability stack** is the last step of the story and is described in its own record when it is done.
+- **The observability stack** (`deploy/observability`, a release of its own: Loki and Tempo stop without their buckets, so it comes after them) runs the same images with the same configuration files as Compose; `mise run cluster:observability` makes the files ConfigMaps, so there is one source. Only the receiver of the logs of the collector differs: it reads the log files of the pods (`deploy/observability/collector-logs.yml`, put in place of the Docker one with `yq`), and the container of a workload is named after it, so its logs have the same name in Loki as in Compose. Grafana needs 640 MB (it was killed at 320).
 
 ## Consequences
 

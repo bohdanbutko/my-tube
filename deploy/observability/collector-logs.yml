@@ -1,0 +1,31 @@
+# The receiver of the logs of the collector in the cluster. In Compose it reads the files of the json-file driver of Docker
+# (infra/otel/collector.yml); here it reads the files of the pods of the node (the CRI format). `mise run cluster:infra`
+# puts it in the place of `receivers.file_log` of that file, so the rest of the configuration is the one of Compose.
+include: [/var/log/pods/my-tube_*/*/*.log]
+exclude: [/var/log/pods/my-tube_otel-collector*/*/*.log] # what the collector says about itself must not feed back into it
+start_at: end
+include_file_path: true
+operators:
+  # Takes the line out of the CRI envelope and names the pod, the namespace, and the container from the path of the file.
+  - type: container
+    id: container-parser
+  # The container is named after its workload (`auth`, `auth-outbox-publisher`): that is the name in Loki, as in Compose.
+  - type: add
+    field: resource["service.name"]
+    value: EXPR(resource["k8s.container.name"])
+    if: 'resource["k8s.container.name"] != nil'
+  # Our services write one JSON object per line (structlog): its fields become attributes, the level the severity, and
+  # trace_id/span_id the trace context that links the log to its trace in Grafana.
+  - type: json_parser
+    id: service-line
+    parse_from: body
+    if: 'body matches "^\\s*\\{"'
+  - type: severity_parser
+    parse_from: attributes.level
+    if: 'attributes["level"] != nil'
+  - type: trace_parser
+    trace_id:
+      parse_from: attributes.trace_id
+    span_id:
+      parse_from: attributes.span_id
+    if: 'attributes["trace_id"] != nil'

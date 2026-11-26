@@ -1,0 +1,337 @@
+{{- /* The observability stack of the project (E11), as it is in Compose: the services send OTLP to the collector, which
+puts the traces in Tempo, the logs in Loki, and the metrics where Prometheus scrapes them; Grafana shows all three.
+The configuration files are the ones of infra/ (the ConfigMaps are made by `mise run cluster:infra`). */ -}}
+{{- $o := .Values }}
+
+# ---- Loki: the logs
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: loki
+  labels: {app.kubernetes.io/name: loki, app.kubernetes.io/part-of: my-tube}
+spec:
+  serviceName: loki
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: loki}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: loki, app.kubernetes.io/part-of: my-tube}
+      annotations: {checksum/config: {{ $o.configHash | quote }}}
+    spec:
+      enableServiceLinks: false
+      securityContext: {fsGroup: 10001}
+      containers:
+        - name: loki
+          image: {{ $o.loki.image }}
+          args: ["-config.file=/etc/loki/loki.yml", "-config.expand-env=true"]
+          ports: [{name: http, containerPort: 3100}]
+          env:
+            # the keys of the storage: Loki has no user of its own in it yet
+            - name: LOKI_S3_ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: rustfs, key: RUSTFS_ACCESS_KEY}}
+            - name: LOKI_S3_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: rustfs, key: RUSTFS_SECRET_KEY}}
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet: {path: /ready, port: http}
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            failureThreshold: 6
+          resources: {{ toJson $o.loki.resources }}
+          volumeMounts:
+            - {name: config, mountPath: /etc/loki, readOnly: true}
+            - {name: data, mountPath: /loki}
+      volumes:
+        - name: config
+          configMap: {name: loki-config}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: {{ $o.loki.storage }}}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: loki
+  labels: {app.kubernetes.io/name: loki, app.kubernetes.io/part-of: my-tube}
+spec:
+  selector: {app.kubernetes.io/name: loki}
+  ports: [{name: http, port: 3100, targetPort: http}]
+---
+# ---- Tempo: the traces
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: tempo
+  labels: {app.kubernetes.io/name: tempo, app.kubernetes.io/part-of: my-tube}
+spec:
+  serviceName: tempo
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: tempo}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: tempo, app.kubernetes.io/part-of: my-tube}
+      annotations: {checksum/config: {{ $o.configHash | quote }}}
+    spec:
+      enableServiceLinks: false
+      securityContext: {fsGroup: 10001}
+      containers:
+        - name: tempo
+          image: {{ $o.tempo.image }}
+          args: ["-config.file=/etc/tempo/tempo.yml", "-config.expand-env=true"]
+          ports:
+            - {name: http, containerPort: 3200}
+            - {name: otlp-grpc, containerPort: 4317}
+          env:
+            - name: TEMPO_S3_ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: rustfs, key: RUSTFS_ACCESS_KEY}}
+            - name: TEMPO_S3_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: rustfs, key: RUSTFS_SECRET_KEY}}
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet: {path: /ready, port: http}
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            failureThreshold: 6
+          resources: {{ toJson $o.tempo.resources }}
+          volumeMounts:
+            - {name: config, mountPath: /etc/tempo, readOnly: true}
+            - {name: data, mountPath: /var/tempo}
+      volumes:
+        - name: config
+          configMap: {name: tempo-config}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: {{ $o.tempo.storage }}}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tempo
+  labels: {app.kubernetes.io/name: tempo, app.kubernetes.io/part-of: my-tube}
+spec:
+  {{- if .Values.exposed }}
+  type: NodePort
+  {{- end }}
+  selector: {app.kubernetes.io/name: tempo}
+  ports:
+    - {name: http, port: 3200, targetPort: http{{ if .Values.exposed }}, nodePort: 30320{{ end }}}
+    - {name: otlp-grpc, port: 4317, targetPort: otlp-grpc}
+---
+# ---- Prometheus: the metrics
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: prometheus
+  labels: {app.kubernetes.io/name: prometheus, app.kubernetes.io/part-of: my-tube}
+spec:
+  serviceName: prometheus
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: prometheus}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: prometheus, app.kubernetes.io/part-of: my-tube}
+      annotations: {checksum/config: {{ $o.configHash | quote }}}
+    spec:
+      enableServiceLinks: false
+      securityContext: {fsGroup: 65534, runAsUser: 65534, runAsNonRoot: true}
+      containers:
+        - name: prometheus
+          image: {{ $o.prometheus.image }}
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=15d
+          ports: [{name: http, containerPort: 9090}]
+          readinessProbe:
+            httpGet: {path: /-/ready, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /-/healthy, port: http}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources: {{ toJson $o.prometheus.resources }}
+          volumeMounts:
+            - {name: config, mountPath: /etc/prometheus, readOnly: true}
+            - {name: data, mountPath: /prometheus}
+      volumes:
+        - name: config
+          configMap: {name: prometheus-config}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: {{ $o.prometheus.storage }}}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  labels: {app.kubernetes.io/name: prometheus, app.kubernetes.io/part-of: my-tube}
+spec:
+  {{- if .Values.exposed }}
+  type: NodePort
+  {{- end }}
+  selector: {app.kubernetes.io/name: prometheus}
+  ports:
+    - {name: http, port: 9090, targetPort: http{{ if .Values.exposed }}, nodePort: 30390{{ end }}}
+---
+# ---- Grafana: the dashboards
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  labels: {app.kubernetes.io/name: grafana, app.kubernetes.io/part-of: my-tube}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: grafana}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: grafana, app.kubernetes.io/part-of: my-tube}
+      annotations: {checksum/config: {{ $o.configHash | quote }}}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: grafana
+          image: {{ $o.grafana.image }}
+          ports: [{name: http, containerPort: 3000}]
+          env:
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom: {secretKeyRef: {name: grafana, key: GRAFANA_ADMIN_PASSWORD}}
+            - {name: GF_USERS_ALLOW_SIGN_UP, value: "false"}
+            - {name: GF_ANALYTICS_REPORTING_ENABLED, value: "false"}
+            - {name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false"}
+            - {name: GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES, value: "false"}
+          readinessProbe:
+            httpGet: {path: /api/health, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /api/health, port: http}
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources: {{ toJson $o.grafana.resources }}
+          volumeMounts:
+            - {name: datasources, mountPath: /etc/grafana/provisioning/datasources, readOnly: true}
+            - {name: dashboard-providers, mountPath: /etc/grafana/provisioning/dashboards, readOnly: true}
+            - {name: dashboards, mountPath: /var/lib/grafana/dashboards, readOnly: true}
+      volumes:
+        - {name: datasources, configMap: {name: grafana-datasources}}
+        - {name: dashboard-providers, configMap: {name: grafana-dashboard-providers}}
+        - {name: dashboards, configMap: {name: grafana-dashboards}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  labels: {app.kubernetes.io/name: grafana, app.kubernetes.io/part-of: my-tube}
+spec:
+  {{- if .Values.exposed }}
+  type: NodePort
+  {{- end }}
+  selector: {app.kubernetes.io/name: grafana}
+  ports:
+    - {name: http, port: 3000, targetPort: http{{ if .Values.exposed }}, nodePort: 30300{{ end }}}
+---
+# ---- The collector: the one address the services know (http://otel-collector:4318)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otel-collector
+  labels: {app.kubernetes.io/name: otel-collector, app.kubernetes.io/part-of: my-tube}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: otel-collector}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: otel-collector, app.kubernetes.io/part-of: my-tube}
+      annotations: {checksum/config: {{ $o.configHash | quote }}}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: otel-collector
+          image: {{ $o.collector.image }}
+          args: ["--config=/etc/otelcol/collector.yml"]
+          # the log files of the pods belong to root
+          securityContext: {runAsUser: 0}
+          ports:
+            - {name: otlp-grpc, containerPort: 4317}
+            - {name: otlp-http, containerPort: 4318}
+            - {name: metrics, containerPort: 8889}
+            - {name: health, containerPort: 13133}
+          readinessProbe:
+            httpGet: {path: /, port: health}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /, port: health}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources: {{ toJson $o.collector.resources }}
+          volumeMounts:
+            - {name: config, mountPath: /etc/otelcol, readOnly: true}
+            - {name: pod-logs, mountPath: /var/log/pods, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: otel-collector-config}
+        - name: pod-logs
+          hostPath: {path: /var/log/pods, type: Directory}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-collector
+  labels: {app.kubernetes.io/name: otel-collector, app.kubernetes.io/part-of: my-tube}
+spec:
+  selector: {app.kubernetes.io/name: otel-collector}
+  ports:
+    - {name: otlp-grpc, port: 4317, targetPort: otlp-grpc}
+    - {name: otlp-http, port: 4318, targetPort: otlp-http}
+    - {name: metrics, port: 8889, targetPort: metrics}
+---
+# ---- The consumer lag and the offsets of the topics, for Prometheus
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-exporter
+  labels: {app.kubernetes.io/name: kafka-exporter, app.kubernetes.io/part-of: my-tube}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: kafka-exporter}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: kafka-exporter, app.kubernetes.io/part-of: my-tube}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: kafka-exporter
+          image: {{ $o.kafkaExporter.image }}
+          args: ["--kafka.server=kafka-kafka-bootstrap:9092"]
+          ports: [{name: http, containerPort: 9308}]
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            failureThreshold: 6
+          resources: {{ toJson $o.kafkaExporter.resources }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-exporter
+  labels: {app.kubernetes.io/name: kafka-exporter, app.kubernetes.io/part-of: my-tube}
+spec:
+  selector: {app.kubernetes.io/name: kafka-exporter}
+  ports: [{name: http, port: 9308, targetPort: http}]

@@ -17,7 +17,9 @@ helm upgrade --install cnpg cnpg/cloudnative-pg --version "$CNPG_CHART_VERSION" 
 helm upgrade --install strimzi strimzi/strimzi-kafka-operator --version "$STRIMZI_CHART_VERSION" \
   --kube-context "$context" --namespace strimzi --create-namespace --set "watchNamespaces={$NAMESPACE}" --wait
 
-helm upgrade --install infra deploy/infra --kube-context "$context" --namespace "$NAMESPACE" --create-namespace --wait --timeout 5m
+kubectl --context "$context" create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl --context "$context" apply -f -
+
+helm upgrade --install infra deploy/infra --kube-context "$context" --namespace "$NAMESPACE" --wait --timeout 5m
 
 kubectl --context "$context" -n "$NAMESPACE" wait --for=condition=Ready cluster.postgresql.cnpg.io/postgres --timeout=300s
 kubectl --context "$context" -n "$NAMESPACE" wait --for=condition=Ready kafka/kafka --timeout=600s

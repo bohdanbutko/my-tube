@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+#MISE description="Install the observability stack in the cluster (the collector, Tempo, Loki, Prometheus, Grafana) with the configuration files of Compose"
+set -euo pipefail
+# shellcheck source-path=SCRIPTDIR/../..
+# shellcheck source=lib/cluster.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/cluster.sh"
+
+context="kind-$CLUSTER"
+
+# The observability stack reads the configuration files of Compose (one source): they become ConfigMaps. The collector
+# differs in one place only, the receiver of the logs (the files of the pods, not those of Docker).
+collector=$(mktemp)
+trap 'rm -f "$collector"' EXIT
+yq '.receivers.file_log = load("deploy/observability/collector-logs.yml")' infra/otel/collector.yml >"$collector"
+config() {
+  local name=$1
+  shift
+  kubectl --context "$context" -n "$NAMESPACE" create configmap "$name" "$@" --dry-run=client -o yaml |
+    kubectl --context "$context" apply -f -
+}
+config loki-config --from-file=loki.yml=infra/loki/loki.yml
+config tempo-config --from-file=tempo.yml=infra/tempo/tempo.yml
+config prometheus-config --from-file=prometheus.yml=infra/prometheus/prometheus.yml
+config otel-collector-config --from-file=collector.yml="$collector"
+config grafana-datasources --from-file=datasources.yml=infra/grafana/provisioning/datasources/datasources.yml
+config grafana-dashboard-providers --from-file=dashboards.yml=infra/grafana/provisioning/dashboards/dashboards.yml
+config grafana-dashboards --from-file=infra/grafana/dashboards
+# A change of one of the files restarts the pods that read it.
+config_hash=$(cat infra/loki/loki.yml infra/tempo/tempo.yml infra/prometheus/prometheus.yml "$collector" \
+  infra/grafana/provisioning/datasources/datasources.yml infra/grafana/provisioning/dashboards/dashboards.yml \
+  infra/grafana/dashboards/*.json | shasum | cut -c1-16)
+
+helm upgrade --install observability deploy/observability --kube-context "$context" --namespace "$NAMESPACE" \
+  --set "configHash=$config_hash" --wait --timeout 8m
+  
+
