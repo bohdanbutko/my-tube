@@ -315,6 +315,7 @@ Done when: every service deploys to the cluster with one command.
 
 **E12-S5 [P6] Probes.** Liveness and readiness based on health endpoints.
 Done when: a pod with an unready service receives no traffic.
+**Status:** done on 2026-11-26: the HTTP workloads are alive on `/health` and take traffic on `/ready` (`mise run check deploy` fails without them); `mise run cluster:test probes.sh` stops Postgres and sees that `auth` gets no traffic, is not restarted for it, and takes traffic again when the database is back. The workloads without HTTP (consumers, workers, publishers) have no probe yet (E14-S4).
 
 **E12-S6 [P6] Scaling transcoding workers.**
 Done when: several workers process the queue in parallel, and stopping a pod does not lose a job.
