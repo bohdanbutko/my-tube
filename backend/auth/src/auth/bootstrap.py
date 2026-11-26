@@ -12,6 +12,7 @@ from auth.adapters.inbound.http.account import create_account_router
 from auth.adapters.inbound.http.accounts import create_accounts_router
 from auth.adapters.inbound.http.health import router as health_router
 from auth.adapters.inbound.http.jwks import create_jwks_router
+from auth.adapters.inbound.http.limits import register_too_many_attempts_handler
 from auth.adapters.inbound.http.login import create_login_router
 from auth.adapters.inbound.http.password_reset import create_password_reset_router
 from auth.adapters.inbound.http.ready import create_ready_router
@@ -19,10 +20,12 @@ from auth.adapters.inbound.http.session import create_session_router
 from auth.adapters.outbound.argon2_hasher import Argon2PasswordHasher
 from auth.adapters.outbound.jwt_access_tokens import JwtAccessTokens
 from auth.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
+from auth.application.attempt_limits import AttemptLimiter, LimitedLogin, LimitedRefresh, LimitedRegisterAccount
 from auth.application.change_email import ChangeEmail
 from auth.application.change_password import ChangePassword
 from auth.application.login import Login
 from auth.application.logout import Logout
+from auth.application.ports import Limit
 from auth.application.refresh_access_token import RefreshAccessToken
 from auth.application.register_account import RegisterAccount
 from auth.application.request_password_reset import RequestPasswordReset
@@ -46,9 +49,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     access_tokens = JwtAccessTokens(
         settings.jwt_private_key_file.read_text(), settings.jwt_issuer, settings.access_token_lifetime, _now
     )
-    register_account = RegisterAccount(unit_of_work, hasher, _now)
-    login = Login(unit_of_work, hasher, access_tokens, _now, settings.refresh_token_lifetime)
-    refresh_access_token = RefreshAccessToken(unit_of_work, access_tokens, _now, settings.refresh_token_lifetime)
+    limiter = AttemptLimiter(unit_of_work, _now)
+
+    def limit(max_attempts: int) -> Limit:
+        return Limit(max_attempts, settings.attempt_window, settings.attempt_lockout)
+
+    register_account = LimitedRegisterAccount(
+        RegisterAccount(unit_of_work, hasher, _now), limiter, limit(settings.signup_max_per_address)
+    )
+    login = LimitedLogin(
+        Login(unit_of_work, hasher, access_tokens, _now, settings.refresh_token_lifetime),
+        limiter,
+        email_limit=limit(settings.login_max_failures_per_email),
+        address_limit=limit(settings.login_max_failures_per_address),
+    )
+    refresh_access_token = LimitedRefresh(
+        RefreshAccessToken(unit_of_work, access_tokens, _now, settings.refresh_token_lifetime),
+        limiter,
+        limit(settings.refresh_max_failures_per_address),
+    )
     logout = Logout(unit_of_work, _now)
     change_password = ChangePassword(unit_of_work, hasher, _now)
     change_email = ChangeEmail(unit_of_work, hasher)
@@ -65,6 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(lifespan=lifespan)
     setup_observability(app)
     register_validation_error_handler(app)
+    register_too_many_attempts_handler(app)
 
     # Routers
     app.include_router(health_router)

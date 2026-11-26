@@ -8,6 +8,7 @@ config:
   AUTH_CORS_ORIGINS: '["http://localhost:5173"]'
   AUTH_JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private_key
   AUTH_COOKIE_SECURE: "false" # the client is served over plain HTTP locally
+  AUTH_SIGNUP_MAX_PER_ADDRESS: "1000" # the e2e tests sign up many users from one address
 workloads:
   http: {port: 8000, nodePort: 30800}
   outbox-publisher:

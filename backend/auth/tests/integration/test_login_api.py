@@ -1,9 +1,11 @@
 import asyncio
+from datetime import timedelta
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from in_memory import (
+    LIMITS_OUT_OF_THE_WAY,
     NOW,
     PASSWORD,
     REFRESH_LIFETIME,
@@ -14,17 +16,26 @@ from in_memory import (
 )
 from mytube_common.http import register_validation_error_handler
 
+from auth.adapters.inbound.http.limits import register_too_many_attempts_handler
 from auth.adapters.inbound.http.login import create_login_router
+from auth.application.attempt_limits import AttemptLimiter, LimitedLogin
 from auth.application.login import Login
+from auth.application.ports import Limit
 from auth.application.register_account import RegisterAccount
 
 
-def make_client(cookie_secure: bool = True) -> TestClient:
+def make_client(cookie_secure: bool = True, email_limit: Limit = LIMITS_OUT_OF_THE_WAY) -> TestClient:
     database, hasher = InMemoryDatabase(), FakePasswordHasher()
     register_account = RegisterAccount(lambda: InMemoryUnitOfWork(database), hasher, lambda: NOW)
-    login = Login(lambda: InMemoryUnitOfWork(database), hasher, FakeAccessTokens(), lambda: NOW, REFRESH_LIFETIME)
+    login = LimitedLogin(
+        Login(lambda: InMemoryUnitOfWork(database), hasher, FakeAccessTokens(), lambda: NOW, REFRESH_LIFETIME),
+        AttemptLimiter(lambda: InMemoryUnitOfWork(database), lambda: NOW),
+        email_limit,
+        LIMITS_OUT_OF_THE_WAY,
+    )
     app = FastAPI()
     register_validation_error_handler(app)
+    register_too_many_attempts_handler(app)
     app.include_router(create_login_router(login, cookie_secure, REFRESH_LIFETIME))
     client = TestClient(app, base_url="https://testserver")
     asyncio.run(register_account("ada@example.com", PASSWORD))
@@ -82,3 +93,15 @@ def test_a_body_of_the_wrong_shape_is_rejected_without_echoing_the_password():
 
     assert response.status_code == 422
     assert "12345678" not in response.text
+
+
+def test_after_too_many_wrong_passwords_even_the_right_one_gets_a_429_without_a_cookie():
+    client = make_client(email_limit=Limit(2, timedelta(minutes=15), timedelta(minutes=15)))
+    for _ in range(2):
+        client.post("/login", json={"email": "ada@example.com", "password": "wrong password here"})
+
+    response = client.post("/login", json={"email": "ada@example.com", "password": PASSWORD})
+
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "900"
+    assert "set-cookie" not in response.headers

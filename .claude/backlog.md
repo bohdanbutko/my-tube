@@ -342,6 +342,7 @@ Done when: a deleted user's email is no longer readable from the topic.
 
 **E14-S3 [P7] Limits on login, sign-up, and refresh.** A limit on the attempts per address and per account (and a pause or lockout after repeated failures).
 Done when: many failed logins in a row are answered with a refusal that does not depend on the password.
+**Status:** done on 2026-11-26 (decision 0044): `AttemptLimiter` counts attempts in the table `attempt_counters` of the `auth` database; `LimitedLogin` locks an email (5 wrong passwords) and an address (30) for 15 minutes, `LimitedRegisterAccount` limits sign-ups per address, `LimitedRefresh` limits refreshes with a bad token per address; the refusal is `429` with `Retry-After`, and a locked email is refused before the password is checked.
 
 **E14-S4 [P7] Health and backlog of the outbox publisher.** A liveness signal for the `<service>-outbox-publisher` process and the metric "size of the unpublished outbox" (promised in `architecture/observability.md`); an alert when it grows.
 Done when: a stuck publisher is visible in Grafana.

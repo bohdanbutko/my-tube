@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from auth.adapters.outbound.postgres.events import to_message
 from auth.adapters.outbound.postgres.repository import (
     PostgresAccountRepository,
+    PostgresAttemptCounters,
     PostgresPasswordResetTokenRepository,
     PostgresRefreshTokenRepository,
 )
@@ -20,6 +21,7 @@ class PostgresUnitOfWork:
         self.accounts = PostgresAccountRepository(self._session)
         self.refresh_tokens = PostgresRefreshTokenRepository(self._session)
         self.password_reset_tokens = PostgresPasswordResetTokenRepository(self._session)
+        self.attempts = PostgresAttemptCounters(self._session)
         self.events = OutboxEvents[DomainEvent]()
 
     async def __aenter__(self) -> Self:

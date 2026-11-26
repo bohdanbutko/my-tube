@@ -17,6 +17,7 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 
 const unavailable = "Something went wrong. Try again in a moment.";
+const tooManyAttempts = "Too many attempts. Try again in a few minutes.";
 
 /** Two steps, as on apple.com: the email first, the password slides in under it once the email looks right. */
 export function SignInPage() {
@@ -47,7 +48,13 @@ export function SignInPage() {
       if (result.ok) return navigate("/");
       setValue("password", "");
       passwordInput.current?.focus();
-      setFailure(result.reason === "unavailable" ? unavailable : "Invalid email or password.");
+      setFailure(
+        result.reason === "unavailable"
+          ? unavailable
+          : result.reason === "too-many-attempts"
+            ? tooManyAttempts
+            : "Invalid email or password.",
+      );
     })();
   }
 

@@ -365,6 +365,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many attempts from this address or for this account; see Retry-After"
           }
         },
         "summary": "Sign Up"
@@ -428,6 +431,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many attempts from this address or for this account; see Retry-After"
           }
         },
         "summary": "Log In"
@@ -609,6 +615,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many attempts from this address or for this account; see Retry-After"
           }
         },
         "summary": "Refresh"

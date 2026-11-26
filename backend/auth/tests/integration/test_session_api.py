@@ -4,6 +4,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from in_memory import (
+    LIMITS_OUT_OF_THE_WAY,
     NOW,
     PASSWORD,
     REFRESH_LIFETIME,
@@ -14,8 +15,10 @@ from in_memory import (
 )
 from mytube_common.http import register_validation_error_handler
 
+from auth.adapters.inbound.http.limits import register_too_many_attempts_handler
 from auth.adapters.inbound.http.login import create_login_router
 from auth.adapters.inbound.http.session import create_session_router
+from auth.application.attempt_limits import AttemptLimiter, LimitedLogin, LimitedRefresh
 from auth.application.login import Login
 from auth.application.logout import Logout
 from auth.application.refresh_access_token import RefreshAccessToken
@@ -32,11 +35,20 @@ def client() -> TestClient:
     def now():
         return NOW
 
-    login = Login(unit_of_work, hasher, access_tokens, now, REFRESH_LIFETIME)
+    limiter = AttemptLimiter(unit_of_work, now)
+    login = LimitedLogin(
+        Login(unit_of_work, hasher, access_tokens, now, REFRESH_LIFETIME),
+        limiter,
+        LIMITS_OUT_OF_THE_WAY,
+        LIMITS_OUT_OF_THE_WAY,
+    )
     app = FastAPI()
     register_validation_error_handler(app)
+    register_too_many_attempts_handler(app)
     app.include_router(create_login_router(login, True, REFRESH_LIFETIME))
-    refresh_access_token = RefreshAccessToken(unit_of_work, access_tokens, now, REFRESH_LIFETIME)
+    refresh_access_token = LimitedRefresh(
+        RefreshAccessToken(unit_of_work, access_tokens, now, REFRESH_LIFETIME), limiter, LIMITS_OUT_OF_THE_WAY
+    )
     app.include_router(create_session_router(refresh_access_token, Logout(unit_of_work, now), True, REFRESH_LIFETIME))
     asyncio.run(RegisterAccount(unit_of_work, hasher, now)("ada@example.com", PASSWORD))
     return TestClient(app, base_url="https://testserver")

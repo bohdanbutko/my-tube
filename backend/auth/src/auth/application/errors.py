@@ -1,3 +1,6 @@
+from datetime import timedelta
+
+
 class EmailAlreadyRegistered(Exception):
     pass
 
@@ -16,3 +19,11 @@ class InvalidAccessToken(Exception):
 
 class InvalidResetToken(Exception):
     """The link to set a new password is unknown, expired, or used; which of the three is never told."""
+
+
+class TooManyAttempts(Exception):
+    """Too many failed attempts from this address or for this account; the answer does not depend on the password."""
+
+    def __init__(self, retry_after: timedelta) -> None:
+        super().__init__(f"try again in {retry_after}")
+        self.retry_after = retry_after

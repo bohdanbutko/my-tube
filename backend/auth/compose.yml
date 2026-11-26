@@ -27,6 +27,8 @@ services:
       AUTH_JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private_key
       # The browser is on plain HTTP locally, where some browsers refuse a Secure cookie (0034).
       AUTH_COOKIE_SECURE: "false"
+      # The e2e tests sign up many users from one address; the limit is for production.
+      AUTH_SIGNUP_MAX_PER_ADDRESS: "1000"
     # The schema is made before the service starts (one-shot job below), not by the service itself.
     depends_on:
       auth-migrate:

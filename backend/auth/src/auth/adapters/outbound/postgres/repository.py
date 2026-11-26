@@ -2,12 +2,20 @@ from datetime import datetime
 from uuid import UUID
 
 from psycopg.errors import UniqueViolation
-from sqlalchemy import RowMapping, insert, select, update
+from sqlalchemy import RowMapping, case, delete, insert, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth.adapters.outbound.postgres.tables import EMAIL_UNIQUE, accounts, password_reset_tokens, refresh_tokens
+from auth.adapters.outbound.postgres.tables import (
+    EMAIL_UNIQUE,
+    accounts,
+    attempt_counters,
+    password_reset_tokens,
+    refresh_tokens,
+)
 from auth.application.errors import EmailAlreadyRegistered
+from auth.application.ports import Limit
 from auth.domain.account import Account
 from auth.domain.email import Email
 from auth.domain.password_reset_token import PasswordResetToken
@@ -149,3 +157,36 @@ class PostgresPasswordResetTokenRepository:
         return PasswordResetToken(
             row["id"], row["account_id"], row["token_hash"], row["created_at"], row["expires_at"], row["used_at"]
         )
+
+
+class PostgresAttemptCounters:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def locked_until(self, key: str) -> datetime | None:
+        return (
+            await self._session.execute(select(attempt_counters.c.locked_until).where(attempt_counters.c.key == key))
+        ).scalar_one_or_none()
+
+    async def record(self, key: str, now: datetime, limit: Limit) -> None:
+        counters = attempt_counters
+        window_is_over = counters.c.window_started_at + limit.window <= now
+        failures = case((window_is_over, 1), else_=counters.c.failures + 1)
+        # One statement counts and locks: two attempts at the same moment are both counted.
+        await self._session.execute(
+            pg_insert(counters)
+            .values(key=key, failures=1, window_started_at=now)
+            .on_conflict_do_update(
+                index_elements=[counters.c.key],
+                set_={
+                    "failures": failures,
+                    "window_started_at": case((window_is_over, now), else_=counters.c.window_started_at),
+                    "locked_until": case(
+                        (failures >= limit.max_attempts, now + limit.lockout), else_=counters.c.locked_until
+                    ),
+                },
+            )
+        )
+
+    async def clear(self, key: str) -> None:
+        await self._session.execute(delete(attempt_counters).where(attempt_counters.c.key == key))
