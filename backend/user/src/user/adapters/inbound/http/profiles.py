@@ -4,9 +4,9 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from mytube_common.auth import Principal
+from mytube_common.http import invalid_field
 from pydantic import BaseModel
 
-from user.adapters.inbound.http.errors import invalid_field
 from user.application.change_profile import ChangeProfile
 from user.application.get_profile import GetProfile
 from user.domain.errors import InvalidProfile

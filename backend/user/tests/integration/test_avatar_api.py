@@ -3,12 +3,12 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
-from fake_auth import SigningKey, verifier_with
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from in_memory import InMemoryAvatarStorage, InMemoryDatabase, InMemoryUnitOfWork
+from mytube_common.http import create_current_account
+from mytube_common.testing.auth import SigningKey, verifier_with
 
-from user.adapters.inbound.http.authentication import create_current_account
 from user.adapters.inbound.http.avatar import create_avatar_router
 from user.application.confirm_avatar import ConfirmAvatar
 from user.application.create_profile import CreateProfile
