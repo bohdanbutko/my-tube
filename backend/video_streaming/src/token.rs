@@ -81,9 +81,10 @@ pub fn bearer_token(authorization: Option<&str>) -> Result<&str, TokenError> {
         .unwrap_or("")
         .split_once(' ')
         .unwrap_or(("", ""));
-    match token.trim() {
-        "" => Err(invalid("the request has no bearer token")),
-        token if scheme.eq_ignore_ascii_case("bearer") => Ok(token),
-        _ => Err(invalid("the request has no bearer token")),
+    let token = token.trim();
+    if scheme.eq_ignore_ascii_case("bearer") && !token.is_empty() {
+        Ok(token)
+    } else {
+        Err(invalid("the request has no bearer token"))
     }
 }
