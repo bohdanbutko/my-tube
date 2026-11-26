@@ -1,0 +1,17 @@
+service: auth
+image: {repository: my-tube/auth}
+secrets: [auth-env] # AUTH_DATABASE_URL
+secretFiles:
+  - {secret: auth-jwt, key: jwt-private.pem, path: /run/secrets/jwt_private_key}
+config:
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  AUTH_CORS_ORIGINS: '["http://localhost:5173"]'
+  AUTH_JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private_key
+  AUTH_COOKIE_SECURE: "false" # the client is served over plain HTTP locally
+workloads:
+  http: {port: 8000, nodePort: 30800}
+  outbox-publisher:
+    command: [python, -m, auth.outbox_publisher]
+    config:
+      AUTH_KAFKA_BOOTSTRAP_SERVERS: kafka-kafka-bootstrap:9092
+      AUTH_SCHEMA_REGISTRY_URL: http://schema-registry:8081

@@ -10,6 +10,7 @@
 
 [![common](https://github.com/bohdanbutko/my-tube/actions/workflows/common.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/common.yml)
 [![infra](https://github.com/bohdanbutko/my-tube/actions/workflows/infra.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/infra.yml)
+[![deploy](https://github.com/bohdanbutko/my-tube/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/deploy.yml)
 
 [![web](https://github.com/bohdanbutko/my-tube/actions/workflows/web.yml/badge.svg?branch=main)](https://github.com/bohdanbutko/my-tube/actions/workflows/web.yml)
 
@@ -89,7 +90,7 @@ Tool versions are defined in [`mise.toml`](mise.toml).
 
 Stop it with `mise run stack:down` (the data is kept). `mise run stack:reset` deletes all the data and asks first.
 
-Kubernetes (P6, decision 0043): `mise run cluster:up` makes the local cluster `my-tube` with kind (it does nothing when the cluster is there), `mise run cluster:down` deletes it. `kind`, `kubectl`, and `helm` are installed by mise.
+Kubernetes (P6, decision 0043): `mise run cluster:up` makes the local cluster `my-tube` with kind (it does nothing when the cluster is there), `mise run cluster:down` deletes it. `kind`, `kubectl`, and `helm` are installed by mise. The services are put in it by `cluster:secrets`, `cluster:images`, and `cluster:deploy`; how it works is in [`deploy/CLAUDE.md`](deploy/CLAUDE.md).
 
 ### What runs where
 

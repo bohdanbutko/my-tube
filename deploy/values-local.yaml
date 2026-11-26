@@ -1,0 +1,3 @@
+# What the local cluster (kind) adds to every service: the HTTP workloads are published on the ports of the host that
+# the web client and the e2e tests use (infra/k8s/kind.yml maps 8000..8006 to these node ports).
+serviceType: NodePort

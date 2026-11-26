@@ -1,0 +1,14 @@
+service: video-catalog
+image: {repository: my-tube/video-catalog}
+secrets: [video-catalog-env] # VIDEO_CATALOG_DATABASE_URL
+config:
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  VIDEO_CATALOG_CORS_ORIGINS: '["http://localhost:5173"]'
+  VIDEO_CATALOG_JWKS_URL: http://auth:8000/.well-known/jwks.json
+workloads:
+  http: {port: 8000, nodePort: 30804}
+  consumer:
+    command: [python, -m, video_catalog.consumer]
+    config:
+      VIDEO_CATALOG_KAFKA_BOOTSTRAP_SERVERS: kafka-kafka-bootstrap:9092
+      VIDEO_CATALOG_SCHEMA_REGISTRY_URL: http://schema-registry:8081

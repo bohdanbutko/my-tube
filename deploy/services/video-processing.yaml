@@ -1,0 +1,27 @@
+service: video-processing
+image: {repository: my-tube/video-processing}
+# VIDEO_PROCESSING_DATABASE_URL, VIDEO_PROCESSING_RABBITMQ_URL, VIDEO_PROCESSING_STORAGE_ACCESS_KEY, ..._SECRET_KEY
+secrets: [video-processing-env]
+config:
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  VIDEO_PROCESSING_CORS_ORIGINS: '["http://localhost:5173"]'
+workloads:
+  http: {port: 8000, nodePort: 30803}
+  consumer:
+    command: [python, -m, video_processing.consumer]
+    config:
+      VIDEO_PROCESSING_KAFKA_BOOTSTRAP_SERVERS: kafka-kafka-bootstrap:9092
+      VIDEO_PROCESSING_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+  worker:
+    command: [python, -m, video_processing.worker]
+    terminationGracePeriodSeconds: 45 # longer than the grace period of the worker (25 s) and the give-back after it
+    resources:
+      requests: {cpu: 200m, memory: 256Mi}
+      limits: {memory: 1Gi}
+    config:
+      VIDEO_PROCESSING_STORAGE_ENDPOINT: http://storage:9000
+  outbox-publisher:
+    command: [python, -m, video_processing.outbox_publisher]
+    config:
+      VIDEO_PROCESSING_KAFKA_BOOTSTRAP_SERVERS: kafka-kafka-bootstrap:9092
+      VIDEO_PROCESSING_SCHEMA_REGISTRY_URL: http://schema-registry:8081

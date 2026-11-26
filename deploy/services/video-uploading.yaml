@@ -1,0 +1,16 @@
+service: video-uploading
+image: {repository: my-tube/video-uploading}
+secrets: [video-uploading-env] # VIDEO_UPLOADING_DATABASE_URL, VIDEO_UPLOADING_STORAGE_ACCESS_KEY, ..._SECRET_KEY
+config:
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  VIDEO_UPLOADING_CORS_ORIGINS: '["http://localhost:5173"]'
+  VIDEO_UPLOADING_JWKS_URL: http://auth:8000/.well-known/jwks.json
+  VIDEO_UPLOADING_STORAGE_ENDPOINT: http://storage:9000
+  VIDEO_UPLOADING_STORAGE_PUBLIC_ENDPOINT: http://localhost:9000
+workloads:
+  http: {port: 8000, nodePort: 30802}
+  outbox-publisher:
+    command: [python, -m, video_uploading.outbox_publisher]
+    config:
+      VIDEO_UPLOADING_KAFKA_BOOTSTRAP_SERVERS: kafka-kafka-bootstrap:9092
+      VIDEO_UPLOADING_SCHEMA_REGISTRY_URL: http://schema-registry:8081

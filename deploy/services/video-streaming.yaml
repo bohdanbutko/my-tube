@@ -1,0 +1,12 @@
+service: video-streaming
+image: {repository: my-tube/video-streaming}
+secrets: [video-streaming-env] # VIDEO_STREAMING_STORAGE_ACCESS_KEY, VIDEO_STREAMING_STORAGE_SECRET_KEY
+migrate: {enabled: false} # no database
+config:
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  VIDEO_STREAMING_CORS_ORIGINS: '["http://localhost:5173"]'
+  VIDEO_STREAMING_JWKS_URL: http://auth:8000/.well-known/jwks.json
+  VIDEO_STREAMING_BUCKETS: '["processed-videos", "avatars"]'
+  VIDEO_STREAMING_STORAGE_ENDPOINT: http://storage:9000
+workloads:
+  http: {port: 8000, nodePort: 30806}

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#MISE description="Install or upgrade the services in the cluster with Helm (one chart, a file of values for each); name services to do only those"
+set -euo pipefail
+# shellcheck source-path=SCRIPTDIR/../..
+# shellcheck source=lib/cluster.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/cluster.sh"
+
+services=("$@")
+if [ "$#" -eq 0 ]; then
+  while IFS= read -r name; do services+=("$name"); done < <(service_names)
+fi
+
+for service in "${services[@]}"; do
+  # The migrations run first (a Helm hook), then the pods; --wait returns when they are ready.
+  helm upgrade --install "$service" deploy/chart \
+    --kube-context "kind-$CLUSTER" --namespace "$NAMESPACE" --create-namespace \
+    -f deploy/values-local.yaml -f "deploy/services/$service.yaml" \
+    --set "image.tag=$(image_tag "$service")" \
+    --wait --timeout 5m
+done

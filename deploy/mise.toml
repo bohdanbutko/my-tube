@@ -1,0 +1,4 @@
+# The root task `check` finds this project by the task defined here and runs it in this folder.
+[tasks.check]
+description = "Static checks CI runs, nothing is changed: helm lint of the chart with every service, and what every rendered workload must have"
+run = "tools/check.sh"
