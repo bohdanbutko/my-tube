@@ -4,7 +4,7 @@ What puts the application in a Kubernetes cluster (epic E12, decision 0043). Pri
 
 ## Status
 
-E12-S1 to E12-S5 are done, and E12-S3 without the observability stack: the local cluster (`kind`), one Helm chart for all the services and a file of values for each, the infrastructure (Postgres by CloudNativePG, Kafka by Strimzi, the registry, RabbitMQ, the storage, the mail server), and the configuration as ConfigMaps and Secrets. `mise run cluster:install` does everything in order; 6 of the 7 e2e scenarios pass against the cluster.
+E12-S1 to E12-S6 are done, and E12-S3 without the observability stack: the local cluster (`kind`), one Helm chart for all the services and a file of values for each, the infrastructure (Postgres by CloudNativePG, Kafka by Strimzi, the registry, RabbitMQ, the storage, the mail server), and the configuration as ConfigMaps and Secrets. `mise run cluster:install` does everything in order; 6 of the 7 e2e scenarios pass against the cluster.
 
 ## What is here
 
@@ -31,7 +31,7 @@ mise run cluster:topics    # the Kafka topics of infra/kafka/topics.yml, as Kafk
 mise run cluster:images    # build the images with Compose and load them into the cluster (or name services)
 mise run cluster:deploy    # helm upgrade --install of every service (or name services); the migrations run first
 mise run cluster:install   # all of the above in order, with the buckets and the schemas (stop the Compose stack first)
-mise run cluster:test       # the acceptance tests of the running cluster (E12-S5: the probes)
+mise run cluster:test       # the acceptance tests of the running cluster (E12-S5: the probes, E12-S6: the workers)
 mise run check deploy      # helm lint and the rules of the rendered objects (changes nothing)
 ```
 

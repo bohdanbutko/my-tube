@@ -319,6 +319,7 @@ Done when: a pod with an unready service receives no traffic.
 
 **E12-S6 [P6] Scaling transcoding workers.**
 Done when: several workers process the queue in parallel, and stopping a pod does not lose a job.
+**Status:** done on 2026-11-26: the worker runs as 2 pods (`replicas` in `deploy/services/video-processing.yaml`); `mise run cluster:test workers.py` uploads 4 videos of 90 seconds, sees 2 jobs in the hands of workers at the same moment, stops a busy worker pod, and expects all 4 videos to be ready.
 
 **E12-S7 [P6] ACL for `password-resets`.** Topic access only for `auth` (write) and `notification` (read).
 
