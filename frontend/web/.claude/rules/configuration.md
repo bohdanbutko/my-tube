@@ -15,3 +15,4 @@ Variables of the build, read once in `src/config.ts` (a missing one stops the st
 | `VITE_VIDEO_CATALOG_URL`   | Address of the `video_catalog` service   |
 | `VITE_VIDEO_STREAMING_URL` | Address of the `video_streaming` service |
 | `VITE_NOTIFICATION_URL`    | Address of the `notification` service    |
+| `VITE_USER_URL`            | Address of the `user` service            |

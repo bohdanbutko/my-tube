@@ -4,6 +4,8 @@ import { Link, useParams } from "react-router";
 
 import { useSession } from "@/features/auth/session-store";
 import { userIdOf } from "@/features/auth/user-id";
+import { Avatar } from "@/features/profile/Avatar";
+import { useProfile } from "@/features/profile/use-profile";
 import { formatDuration } from "@/lib/format";
 
 import { EditDetails } from "./EditDetails";
@@ -16,6 +18,7 @@ export function VideoPage() {
   const queryClient = useQueryClient();
   const user = useSession((state) => userIdOf(state.accessToken));
   const [editing, setEditing] = useState(false);
+  const author = useProfile(result.data?.found ? result.data.video.author_id : null);
 
   if (result.isPending)
     return (
@@ -72,6 +75,12 @@ export function VideoPage() {
               </button>
             )}
           </div>
+          {author.data && (
+            <p className="flex items-center gap-2 text-sm font-medium">
+              <Avatar profile={author.data} />
+              {author.data.display_name}
+            </p>
+          )}
           <p className="text-sm text-muted-foreground">
             {formatDuration(video.duration_seconds)} ·{" "}
             {new Date(video.ready_at).toLocaleDateString()}
