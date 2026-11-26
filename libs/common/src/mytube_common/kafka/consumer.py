@@ -13,6 +13,7 @@ from opentelemetry.trace import SpanKind, TracerProvider
 from mytube_common.events import EventEnvelope
 from mytube_common.events.envelope import InvalidEnvelope
 from mytube_common.kafka.dead_letters import DeadLetters, RetryPolicy, header_bytes
+from mytube_common.kafka.security import client_config
 from mytube_common.tracing import context_of
 
 Handler = Callable[[EventEnvelope], Awaitable[None]]
@@ -58,12 +59,9 @@ class KafkaEventConsumer:
             description="Attempts to handle an event that failed and were repeated",
         )
         self._tracer = (tracer_provider or trace.get_tracer_provider()).get_tracer("mytube_common.kafka")
-        self._config = {
-            "bootstrap.servers": bootstrap_servers,
-            "group.id": group_id,
-            "auto.offset.reset": "earliest",
-            "enable.auto.commit": False,
-        }
+        self._config = client_config(
+            bootstrap_servers, {"group.id": group_id, "auto.offset.reset": "earliest", "enable.auto.commit": False}
+        )
         self._registry_url = registry_url
         self._topics = list(topics)
         self._handlers = handlers
