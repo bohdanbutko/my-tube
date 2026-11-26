@@ -4,8 +4,9 @@ from pathlib import Path
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from video_uploading.domain.upload import MIN_PART_SIZE
+
 MiB = 1024 * 1024
-MIN_PART_SIZE = 5 * MiB  # the rule of S3, see domain/upload.py
 
 
 class Settings(BaseSettings):
