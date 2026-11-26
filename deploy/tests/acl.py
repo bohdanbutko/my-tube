@@ -31,8 +31,7 @@ if login:
 def verdict(error):
     if error is None:
         return "ok"
-    if error.code() in (KafkaError.TOPIC_AUTHORIZATION_FAILED, KafkaError.GROUP_AUTHORIZATION_FAILED,
-                        KafkaError.SASL_AUTHENTICATION_FAILED):
+    if error.code() in (KafkaError.TOPIC_AUTHORIZATION_FAILED, KafkaError.SASL_AUTHENTICATION_FAILED):
         return "denied"
     return "unreachable"
 
@@ -43,13 +42,24 @@ if action == "write":
     producer.flush(10)
     print(result[0] if result else "unreachable")
 else:
-    # No commits (they would ask for a right on the group), and the end of the partition counts as a clean read.
+    # No commits, so the answers about the right on the group (the client asks for the coordinator anyway) are not
+    # the verdict: only the topic is. The end of the partition counts as a clean read.
     consumer = Consumer(config | {"group.id": "acl-test", "enable.auto.commit": False, "enable.partition.eof": True})
-    consumer.assign([TopicPartition(topic, 0, 0)])
     found = "unreachable"
-    for _ in range(10):
+    try:
+        error = consumer.list_topics(topic, timeout=10).topics[topic].error
+    except Exception:
+        print(found)
+        sys.exit()
+    if error is not None:
+        print(verdict(error))
+        sys.exit()
+    consumer.assign([TopicPartition(topic, 0, 0)])
+    for _ in range(15):
         message = consumer.poll(1)
         if message is None:
+            continue
+        if message.error() and message.error().code() == KafkaError.GROUP_AUTHORIZATION_FAILED:
             continue
         if not message.error():
             found = "ok"
