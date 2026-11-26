@@ -222,7 +222,7 @@ async def test_when_even_the_give_back_fails_the_returning_message_takes_the_job
     assert database.jobs[video_id].status == JobStatus.READY
 
 
-async def test_two_workers_that_both_finish_the_same_job_tell_it_once(process, database, storage, media):
+async def test_two_workers_that_both_finish_the_same_job_tell_it_once(process, database, storage, media, caplog):
     video_id = a_queued_job(database, storage)
     media.entered, media.hold = asyncio.Event(), asyncio.Event()
     release_the_slow_one = media.hold
@@ -236,6 +236,9 @@ async def test_two_workers_that_both_finish_the_same_job_tell_it_once(process, d
 
     assert [type(event) for event in database.events] == [VideoReady]  # told once
     assert database.jobs[video_id].status == JobStatus.READY
+    assert not [
+        record for record in caplog.records if record.levelname == "ERROR"
+    ]  # and it did not take it for a failure
 
 
 async def test_a_worker_that_is_stopped_gives_its_job_back_before_it_goes(process, database, storage, media):

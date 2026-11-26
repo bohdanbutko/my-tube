@@ -1,9 +1,11 @@
 import asyncio
+import contextlib
 import json
 from collections.abc import Callable
 from uuid import uuid7
 
 import pytest
+from confluent_kafka import KafkaException
 from db_helpers import rows
 from mytube_common.events import EventEnvelope
 from mytube_common.kafka import KafkaEventBroker
@@ -34,6 +36,13 @@ def registered(user_id: str) -> EventEnvelope:
     return EventEnvelope.create(REGISTERED, "auth", user_id, {"user_id": user_id, "email": f"{user_id}@example.com"})
 
 
+def ensure_topics(kafka_stack: KafkaStack, *names: str) -> None:
+    """The Kafka of the run is shared by the tests of the file: a topic an earlier test made is there already."""
+    for name in names:
+        with contextlib.suppress(KafkaException):
+            kafka_stack.create_topic(name)
+
+
 async def until(condition: Callable[[], object], timeout: float = 60) -> None:
     async with asyncio.timeout(timeout):
         while not await _truthy(condition()):
@@ -51,8 +60,7 @@ async def _user_ids_are(engine: AsyncEngine, expected: set[str]) -> bool:
 async def test_every_user_gets_a_profile_also_those_who_signed_up_before_the_service_ran_and_twice_is_once(
     kafka_stack: KafkaStack, database_url: str, engine: AsyncEngine
 ):
-    kafka_stack.create_topic(IDENTITY)
-    kafka_stack.create_topic(f"{IDENTITY}.dlq")
+    ensure_topics(kafka_stack, IDENTITY, f"{IDENTITY}.dlq")
     kafka_stack.register_schema(f"{IDENTITY}-{REGISTERED}", WRITER_SCHEMAS[REGISTERED])
     settings = ConsumerSettings(
         database_url=database_url,
@@ -76,3 +84,30 @@ async def test_every_user_gets_a_profile_also_those_who_signed_up_before_the_ser
         await asyncio.wait_for(consumer, timeout=30)
 
     assert len(await rows(engine, profiles)) == 2
+
+
+async def test_an_event_that_cannot_be_handled_goes_to_the_dead_letters_and_the_next_one_is_handled(
+    kafka_stack: KafkaStack, database_url: str, engine: AsyncEngine
+):
+    ensure_topics(kafka_stack, IDENTITY, f"{IDENTITY}.dlq")
+    kafka_stack.register_schema(f"{IDENTITY}-{REGISTERED}", WRITER_SCHEMAS[REGISTERED])
+    settings = ConsumerSettings(
+        database_url=database_url,
+        kafka_bootstrap_servers=kafka_stack.bootstrap_servers,
+        schema_registry_url=kafka_stack.registry_url,
+    )
+    fine = str(uuid7())
+    broker = KafkaEventBroker(kafka_stack.bootstrap_servers, kafka_stack.registry_url, WRITER_SCHEMAS)
+    stop = asyncio.Event()
+    consumer = asyncio.create_task(run_consumer(settings, stop))
+    try:
+        await broker.publish(
+            IDENTITY, registered("not an id")
+        )  # nothing a handler can make of it, however often it tries
+        await broker.publish(IDENTITY, registered(fine))
+        await until(lambda: _user_ids_are(engine, {fine}))
+        await until(lambda: kafka_stack.message_count(f"{IDENTITY}.dlq") == 1)
+    finally:
+        await broker.close()
+        stop.set()
+        await asyncio.wait_for(consumer, timeout=30)

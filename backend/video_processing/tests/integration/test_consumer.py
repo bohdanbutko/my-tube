@@ -1,9 +1,11 @@
 import asyncio
+import contextlib
 import json
 from collections.abc import Callable
 from uuid import uuid7
 
 import pytest
+from confluent_kafka import KafkaException
 from db_helpers import rows
 from mytube_common.events import EventEnvelope
 from mytube_common.kafka import KafkaEventBroker
@@ -57,6 +59,13 @@ def uploaded(video_id: str) -> EventEnvelope:
     )
 
 
+def ensure_topics(kafka_stack: KafkaStack, *names: str) -> None:
+    """The Kafka of the run is shared by the tests of the file: a topic an earlier test made is there already."""
+    for name in names:
+        with contextlib.suppress(KafkaException):
+            kafka_stack.create_topic(name)
+
+
 async def until(condition: Callable[[], object], timeout: float = 60) -> None:
     async with asyncio.timeout(timeout):
         while not await _truthy(condition()):
@@ -70,7 +79,7 @@ async def _truthy(value: object) -> bool:
 async def test_an_uploaded_video_gets_one_job_in_the_queue_however_many_times_the_event_arrives(
     kafka_stack: KafkaStack, database_url: str, engine: AsyncEngine, rabbitmq_url: str
 ):
-    kafka_stack.create_topic(TOPIC)
+    ensure_topics(kafka_stack, TOPIC)
     kafka_stack.register_schema(f"{TOPIC}-{TYPE}", WRITER_SCHEMA)
     settings = ConsumerSettings(
         database_url=database_url,
@@ -111,3 +120,31 @@ async def test_an_uploaded_video_gets_one_job_in_the_queue_however_many_times_th
 async def _row_of(engine: AsyncEngine, video_id: str) -> bool:
     # its job is saved and the queue took it: the two events of the other video came before, so they are handled
     return any(str(r["video_id"]) == video_id and r["enqueued_at"] for r in await rows(engine, processing_jobs))
+
+
+async def test_an_event_that_cannot_be_handled_goes_to_the_dead_letters_and_the_next_one_is_handled(
+    kafka_stack: KafkaStack, database_url: str, engine: AsyncEngine, rabbitmq_url: str
+):
+    ensure_topics(kafka_stack, TOPIC, f"{TOPIC}.dlq")
+    kafka_stack.register_schema(f"{TOPIC}-{TYPE}", WRITER_SCHEMA)
+    settings = ConsumerSettings(
+        database_url=database_url,
+        rabbitmq_url=rabbitmq_url,
+        kafka_bootstrap_servers=kafka_stack.bootstrap_servers,
+        schema_registry_url=kafka_stack.registry_url,
+    )
+    fine = str(uuid7())
+    stop = asyncio.Event()
+    consumer = asyncio.create_task(run_consumer(settings, stop))
+    broker = KafkaEventBroker(kafka_stack.bootstrap_servers, kafka_stack.registry_url, {TYPE: WRITER_SCHEMA})
+    try:
+        await broker.publish(TOPIC, uploaded("not an id"))  # nothing a handler can make of it, however often it tries
+        await broker.publish(TOPIC, uploaded(fine))
+        await until(lambda: _row_of(engine, fine))
+        await until(lambda: kafka_stack.message_count(f"{TOPIC}.dlq") == 1)
+    finally:
+        await broker.close()
+        stop.set()
+        await asyncio.wait_for(consumer, timeout=30)
+
+    assert [json.loads(message.body)["video_id"] for message in await drain(rabbitmq_url)] == [fine]
