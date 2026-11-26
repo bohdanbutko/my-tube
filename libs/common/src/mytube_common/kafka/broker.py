@@ -11,6 +11,7 @@ from opentelemetry import trace
 from opentelemetry.trace import SpanKind, TracerProvider
 
 from mytube_common.events import EventEnvelope
+from mytube_common.kafka.security import client_config
 from mytube_common.tracing import context_of, current_traceparent
 
 DELIVERY_TIMEOUT = 30
@@ -65,7 +66,7 @@ class KafkaEventBroker:
         self._tracer = (tracer_provider or trace.get_tracer_provider()).get_tracer("mytube_common.kafka")
         self._schemas = schemas  # by the full record name, see `load_schemas`
         self._registry = AsyncSchemaRegistryClient({"url": registry_url})
-        self._producer = Producer({"bootstrap.servers": bootstrap_servers, "enable.idempotence": True})
+        self._producer = Producer(client_config(bootstrap_servers, {"enable.idempotence": True}))
         self._serializers: dict[str, AsyncAvroSerializer] = {}
 
     async def publish(self, topic: str, envelope: EventEnvelope) -> None:
