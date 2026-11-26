@@ -35,7 +35,13 @@ def create_stream_router(
     ) -> StreamingResponse:
         """Server-sent events: what the signed-in user is told, as it comes. A client that reconnects gives the id of
         the last event it saw (`Last-Event-ID`) and gets what it missed; one that has seen none gets what comes next."""
-        after = int(last_event_id) if last_event_id and last_event_id.isdigit() else None
+        # The starting point is fixed before the first byte is sent, so what happens after the client sees the response
+        # is always delivered, however soon (a client that has seen nothing starts from "now").
+        after = (
+            int(last_event_id)
+            if last_event_id and last_event_id.isdigit()
+            else await inbox.latest_id(principal.account_id)
+        )
 
         async def frames() -> AsyncIterator[str]:
             yield _frame(None)  # the first bytes: the browser sees the connection is open at once
