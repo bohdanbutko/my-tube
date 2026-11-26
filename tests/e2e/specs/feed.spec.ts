@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { signUp, upload } from "../support/video";
+
 // A real video goes the whole way: the browser sends it to the storage, the worker makes the renditions and the
 // preview, the catalog learns of it from the events, and the feed shows it with a preview fetched with the token.
 test("a video that is uploaded shows up in the feed with its preview, and has a page", async ({
@@ -8,21 +10,9 @@ test("a video that is uploaded shows up in the feed with its preview, and has a 
 }) => {
   test.setTimeout(150_000);
   const title = `Test pattern ${Date.now()}`;
-  await page.goto("/signup");
-  const email = `e2e-feed-${Date.now()}@example.com`;
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("correct horse battery");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Latest videos" })).toBeVisible();
+  const email = await signUp(page, "feed");
+  await upload(page, title); // and goes to "my videos": the video is there at once and turns ready without a reload
 
-  await page.getByRole("link", { name: "Upload", exact: true }).click();
-  await page.getByLabel("Title").fill(title);
-  await page.getByLabel("Video file").setInputFiles("fixtures/short.mp4");
-  await page.getByRole("button", { name: "Upload" }).click();
-  await expect(page.getByText("Your video is uploaded.")).toBeVisible({ timeout: 30_000 });
-
-  // The author follows the video in "my videos": it is there at once, and turns ready without a reload.
-  await page.getByRole("link", { name: "Go to my videos" }).click();
   const mine = page.getByRole("link", { name: new RegExp(title) });
   await expect(mine).toBeVisible({ timeout: 100_000 });
   // The page is told when it is ready, without a reload: the notification of the service comes over the open stream.

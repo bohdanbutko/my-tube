@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { signUp, upload } from "../support/video";
+
 const TEMPO = "http://localhost:3200";
 
 // The services every video goes through, from the request of the upload to the email: one trace has a span of each.
@@ -35,17 +37,8 @@ test("an uploaded video has one trace from the upload to the email", async ({ pa
   test.setTimeout(180_000);
   const started = Math.floor(Date.now() / 1000);
   const title = `Trace ${Date.now()}`;
-  await page.goto("/signup");
-  await page.getByLabel("Email").fill(`e2e-trace-${Date.now()}@example.com`);
-  await page.getByLabel("Password").fill("correct horse battery");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Latest videos" })).toBeVisible();
-  await page.getByRole("link", { name: "Upload", exact: true }).click();
-  await page.getByLabel("Title").fill(title);
-  await page.getByLabel("Video file").setInputFiles("fixtures/short.mp4");
-  await page.getByRole("button", { name: "Upload" }).click();
-  await expect(page.getByText("Your video is uploaded.")).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("link", { name: "Go to my videos" }).click();
+  await signUp(page, "trace");
+  await upload(page, title);
   await expect(page.getByRole("status")).toContainText(`Your video "${title}" is ready`, {
     timeout: 100_000,
   });
