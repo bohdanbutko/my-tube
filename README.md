@@ -18,7 +18,7 @@
 
 A simplified YouTube clone built as microservices.
 A learning project: the product is deliberately simple, the practices mirror real-world projects
-(event-driven architecture, hexagonal architecture, observability, TDD, Kubernetes later).
+(event-driven architecture, hexagonal architecture, observability, TDD, Kubernetes).
 
 Goals, stack, and services: [`.claude/architecture/overview.md`](.claude/architecture/overview.md). Plan: [`.claude/backlog.md`](.claude/backlog.md).
 

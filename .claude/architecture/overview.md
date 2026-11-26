@@ -19,7 +19,7 @@ A learning side project. The product is deliberately simple; the practices mirro
 - **Media handling:** large file uploads via presigned URLs, transcoding (ffmpeg), adaptive streaming (HLS).
 - **Rust** on a narrow, performance-sensitive task (streaming).
 - **A polyglot monorepo** managed with mise.
-- **Cloud-ready services** from day one, and **Kubernetes** in a later phase.
+- **Cloud-ready services** from day one, and **Kubernetes** (P6: the whole application in a local kind cluster, `deploy/CLAUDE.md`).
 
 ### Non-goals
 
