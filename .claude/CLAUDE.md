@@ -23,23 +23,24 @@ The point of the project is to work as on a real one, so even alone every change
 
 Read a file when the question touches its topic. Do not load everything up front.
 
-| File                              | Read when                                                                                 |
-| --------------------------------- | ----------------------------------------------------------------------------------------- |
-| `backlog.md`                      | Phases, stories, and acceptance criteria (IDs like `E6-S6`)                               |
-| `improvements.md`                 | Ideas to improve the working application after the plan is done; add one when you notice  |
-| `decisions/README.md`             | Why a decision was made and which options were rejected — before proposing an alternative |
-| `architecture/overview.md`        | Goals, stack, services and their boundaries, repository layout                            |
-| `architecture/hexagonal.md`       | Python service structure, where code goes                                                 |
-| `architecture/shared-library.md`  | `libs/common` and "where should shared code live"                                         |
-| `architecture/event-driven.md`    | Brokers, topics, outbox, idempotency, retries, DLQ                                        |
-| `architecture/event-contracts.md` | Integration event schemas and the rules for changing them                                 |
-| `architecture/event-sourcing.md`  | The `Video` aggregate in `video_catalog`, event store, projections                        |
-| `architecture/security.md`        | JWT, JWKS, passwords, reset tokens, topic access                                          |
-| `architecture/observability.md`   | Logs, metrics, traces, OpenTelemetry                                                      |
-| `architecture/testing.md`         | Which tests to write and how                                                              |
-| `architecture/cloud-ready.md`     | Configuration, containers, health checks, shutdown, Kubernetes and GCP                    |
-| `architecture/glossary.md`        | Names of entities, classes, and events                                                    |
-| `flows/*.md`                      | A specific user scenario                                                                  |
+| File                              | Read when                                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------------------ |
+| `backlog.md`                      | Phases, stories, and acceptance criteria (IDs like `E6-S6`)                                |
+| `improvements.md`                 | Ideas to improve the working application after the plan is done; add one when you notice   |
+| `decisions/README.md`             | Why a decision was made and which options were rejected — before proposing an alternative  |
+| `architecture/overview.md`        | Goals, stack, services and their boundaries, repository layout                             |
+| `architecture/hexagonal.md`       | Python service structure, where code goes                                                  |
+| `architecture/shared-library.md`  | `libs/common` and "where should shared code live"                                          |
+| `architecture/event-driven.md`    | Brokers, topics, outbox, idempotency, retries, DLQ                                         |
+| `architecture/event-contracts.md` | Integration event schemas and the rules for changing them                                  |
+| `architecture/event-sourcing.md`  | The `Video` aggregate in `video_catalog`, event store, projections                         |
+| `architecture/security.md`        | JWT, JWKS, passwords, reset tokens, topic access                                           |
+| `architecture/observability.md`   | Logs, metrics, traces, OpenTelemetry                                                       |
+| `architecture/testing.md`         | Which tests to write and how                                                               |
+| `architecture/cloud-ready.md`     | Configuration, containers, health checks, shutdown, Kubernetes and GCP                     |
+| `architecture/glossary.md`        | Names of entities, classes, and events                                                     |
+| `deploy/CLAUDE.md`                | The Kubernetes side: the chart, the values of the services, the tasks of the local cluster |
+| `flows/*.md`                      | A specific user scenario                                                                   |
 
 Rules for specific parts of the code live in `rules/` and load automatically when matching files are read.
 

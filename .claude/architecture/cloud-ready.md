@@ -20,13 +20,15 @@ Phase P6 (decision 0043: kind, Helm): moving the finished application into a loc
 
 The stack moves over without changing technologies:
 
-| Local                          | GCP                                                                   |
-| ------------------------------ | --------------------------------------------------------------------- |
-| Kubernetes (kind/k3d/minikube) | GKE                                                                   |
-| Postgres                       | Cloud SQL                                                             |
-| Kafka + Schema Registry        | Managed Service for Apache Kafka (supports the Schema Registry API)   |
-| RustFS                         | Cloud Storage                                                         |
-| Grafana stack                  | Google Cloud Observability (OTel Collector → Telemetry API over OTLP) |
-| RabbitMQ                       | inside the GKE cluster — GCP has no managed equivalent                |
+| Local                   | GCP                                                                   |
+| ----------------------- | --------------------------------------------------------------------- |
+| Kubernetes (kind)       | GKE                                                                   |
+| Postgres                | Cloud SQL                                                             |
+| Kafka + Schema Registry | Managed Service for Apache Kafka (supports the Schema Registry API)   |
+| RustFS                  | Cloud Storage                                                         |
+| Grafana stack           | Google Cloud Observability (OTel Collector → Telemetry API over OTLP) |
+| RabbitMQ                | inside the GKE cluster — GCP has no managed equivalent                |
+
+**What changes for GCP** is the values, not the chart: a `values-gcp.yaml` next to `values-local.yaml` (the services get the addresses of Cloud SQL and the managed Kafka instead of the ones of the cluster, no NodePort), and the infrastructure chart is not installed. The local cluster has the same shape (one Postgres, one Kafka, users with ACLs), so what the services see is a connection string and a login either way.
 
 **Cloud Storage and S3:** Cloud Storage supports an S3-compatible XML API with HMAC keys, but compatibility is not complete. When moving to GCP, verify presigned URLs and every other operation in use, and write a dedicated adapter if needed.
