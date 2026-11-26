@@ -14,7 +14,7 @@ The project does not use a cloud: everything runs locally in Docker Compose. But
 
 ## Kubernetes
 
-Phase P6: moving the finished application into a local cluster (kind, k3d, or minikube) — manifests or Helm charts, ConfigMaps and Secrets, probes based on health endpoints, worker scaling, Kafka ACLs. Details are in `backlog.md`, epic E12.
+Phase P6 (decision 0043: kind, Helm): moving the finished application into a local cluster (kind, k3d, or minikube) — manifests or Helm charts, ConfigMaps and Secrets, probes based on health endpoints, worker scaling, Kafka ACLs. Details are in `backlog.md`, epic E12.
 
 ## Target cloud — GCP
 

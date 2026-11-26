@@ -89,6 +89,8 @@ Tool versions are defined in [`mise.toml`](mise.toml).
 
 Stop it with `mise run stack:down` (the data is kept). `mise run stack:reset` deletes all the data and asks first.
 
+Kubernetes (P6, decision 0043): `mise run cluster:up` makes the local cluster `my-tube` with kind (it does nothing when the cluster is there), `mise run cluster:down` deletes it. `kind`, `kubectl`, and `helm` are installed by mise.
+
 ### What runs where
 
 Everything listens on `127.0.0.1` only.

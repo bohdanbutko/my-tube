@@ -301,6 +301,7 @@ Done when: the test passes against a running Docker Compose stack.
 ## E12. Kubernetes
 
 **E12-S1 [P6] Local cluster.** Choosing between kind, k3d, and minikube, a mise task to create the cluster.
+**Status:** done on 2026-11-26: kind with one node (decision 0043), `mise run cluster:up` (idempotent) and `cluster:down`; `kind`, `kubectl`, and `helm` pinned in `mise.toml`.
 
 **E12-S2 [P6] Service manifests or Helm charts.**
 Done when: every service deploys to the cluster with one command.
