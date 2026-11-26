@@ -29,7 +29,7 @@ class Service:
             create_avatar_router(
                 create_current_account(verifier_with(self.key)),
                 StartAvatarUpload(self.storage),
-                ConfirmAvatar(work, self.storage),
+                ConfirmAvatar(work, self.storage, lambda: NOW),
                 "avatars",
             )
         )
