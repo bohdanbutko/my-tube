@@ -13,6 +13,7 @@ Only infrastructure code — stable and free of business logic:
 - OpenTelemetry and structured logging setup (with `trace_id` on every line);
 - trace context propagation through Kafka and RabbitMQ message headers;
 - JWT verification via JWKS with key caching;
+- helpers every HTTP service had copied from another (`mytube_common.http`, 0.8.0): the check of the database for `/ready`, the FastAPI dependency that turns a token into a `Principal` (401 or 503), the 422 helpers, and the collector of events of a unit of work, and the fake `auth` of the tests (`mytube_common.testing.auth`). **Endpoints stay in the services** (`/health`, `/ready`, ...): an endpoint is the API of a service, and `common` holds utilities, helpers, and types only;
 - helpers for idempotent handling, retries, and DLQs.
 
 ## What stays out
