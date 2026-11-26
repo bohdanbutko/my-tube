@@ -4,7 +4,7 @@ use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
 use http_body_util::BodyExt;
 use std::sync::Arc;
-use support::{FakeAuth, ISSUER, good_claims, key_a, token};
+use support::{AUDIENCE, FakeAuth, ISSUER, good_claims, key_a, token};
 use tower::ServiceExt;
 use video_streaming::app::router;
 use video_streaming::jwks::JwksClient;
@@ -18,6 +18,7 @@ fn settings(origins: &[&str]) -> Settings {
         cors_origins: origins.iter().map(|o| o.to_string()).collect(),
         jwks_url: "http://127.0.0.1:1/jwks.json".into(),
         jwt_issuer: ISSUER.into(),
+        jwt_audience: AUDIENCE.into(),
         storage_endpoint: "http://127.0.0.1:1".into(),
         storage_access_key: "access".into(),
         storage_secret_key: "secret".into(),
@@ -27,7 +28,7 @@ fn settings(origins: &[&str]) -> Settings {
 
 fn verifier(jwks_url: &str) -> Arc<TokenVerifier> {
     let jwks = JwksClient::new(jwks_url.to_string(), reqwest::Client::new());
-    Arc::new(TokenVerifier::new(Arc::new(jwks), ISSUER))
+    Arc::new(TokenVerifier::new(Arc::new(jwks), ISSUER, AUDIENCE))
 }
 
 fn app(settings: &Settings) -> axum::Router {

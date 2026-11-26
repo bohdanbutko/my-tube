@@ -16,6 +16,7 @@ Environment variables with the `VIDEO_STREAMING_` prefix, read once at the start
 | `VIDEO_STREAMING_CORS_ORIGINS`       | Allowed browser origins, JSON list                                            | `[]`                   |
 | `VIDEO_STREAMING_JWKS_URL`           | The keys of `auth` (`<auth>/.well-known/jwks.json`)                           | required               |
 | `VIDEO_STREAMING_JWT_ISSUER`         | The `iss` the tokens must have (the `AUTH_JWT_ISSUER` of `auth`)              | `mytube-auth`          |
+| `VIDEO_STREAMING_JWT_AUDIENCE`       | The `aud` the tokens must have (the `AUTH_JWT_AUDIENCE` of `auth`)            | `mytube`               |
 | `VIDEO_STREAMING_STORAGE_ENDPOINT`   | The object storage as the service reaches it                                  | required               |
 | `VIDEO_STREAMING_STORAGE_ACCESS_KEY` | Access key of the storage (`RUSTFS_ACCESS_KEY` of the root `.env` in Compose) | required               |
 | `VIDEO_STREAMING_STORAGE_SECRET_KEY` | Secret key of the storage; never printed (`Secret`)                           | required               |

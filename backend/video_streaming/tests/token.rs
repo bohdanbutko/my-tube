@@ -8,7 +8,8 @@ use std::sync::Arc;
 use std::time::Duration;
 use support::keys::{PRIVATE_PEM_A, PRIVATE_PEM_B};
 use support::{
-    ACCOUNT, FakeAuth, FakeClock, ISSUER, good_claims, key_a, key_b, sign, token, unix_now,
+    ACCOUNT, AUDIENCE, FakeAuth, FakeClock, ISSUER, good_claims, key_a, key_b, sign, token,
+    unix_now,
 };
 use video_streaming::jwks::JwksClient;
 use video_streaming::token::{Principal, TokenError, TokenVerifier, bearer_token};
@@ -16,7 +17,7 @@ use video_streaming::token::{Principal, TokenError, TokenVerifier, bearer_token}
 async fn verifier_with(keys: Vec<Value>) -> (TokenVerifier, FakeAuth) {
     let auth = FakeAuth::start(keys).await;
     let jwks = JwksClient::new(auth.url.clone(), reqwest::Client::new());
-    (TokenVerifier::new(Arc::new(jwks), ISSUER), auth)
+    (TokenVerifier::new(Arc::new(jwks), ISSUER, AUDIENCE), auth)
 }
 
 fn invalid(result: Result<Principal, TokenError>) -> bool {
@@ -54,7 +55,7 @@ async fn a_token_signed_after_a_key_rotation_is_accepted() {
         Duration::from_secs(30),
         clock.reader(),
     );
-    let verifier = TokenVerifier::new(Arc::new(jwks), ISSUER);
+    let verifier = TokenVerifier::new(Arc::new(jwks), ISSUER, AUDIENCE);
     verifier.verify(&token(&good_claims())).await.unwrap();
 
     auth.publish(vec![key_a(), key_b()]);
@@ -67,7 +68,7 @@ async fn a_token_signed_after_a_key_rotation_is_accepted() {
 #[tokio::test]
 async fn a_token_that_expired_a_moment_ago_is_still_accepted_for_the_sake_of_the_clocks() {
     let (verifier, _auth) = verifier_with(vec![key_a()]).await;
-    let claims = json!({"sub": ACCOUNT, "iss": ISSUER, "exp": unix_now() - 5});
+    let claims = json!({"sub": ACCOUNT, "iss": ISSUER, "aud": AUDIENCE, "exp": unix_now() - 5});
 
     assert!(verifier.verify(&token(&claims)).await.is_ok());
 }
@@ -78,24 +79,35 @@ async fn a_token_with_wrong_claims_is_rejected() {
     let cases = [
         (
             "expired long ago",
-            json!({"sub": ACCOUNT, "iss": ISSUER, "exp": unix_now() - 3600}),
+            json!({"sub": ACCOUNT, "iss": ISSUER, "aud": AUDIENCE, "exp": unix_now() - 3600}),
         ),
         (
             "another issuer",
-            json!({"sub": ACCOUNT, "iss": "someone-else", "exp": unix_now() + 900}),
+            json!({"sub": ACCOUNT, "iss": "someone-else", "aud": AUDIENCE, "exp": unix_now() + 900}),
         ),
         (
             "no issuer",
-            json!({"sub": ACCOUNT, "exp": unix_now() + 900}),
+            json!({"sub": ACCOUNT, "aud": AUDIENCE, "exp": unix_now() + 900}),
         ),
-        ("no expiry", json!({"sub": ACCOUNT, "iss": ISSUER})),
+        (
+            "another audience",
+            json!({"sub": ACCOUNT, "iss": ISSUER, "aud": "another-application", "exp": unix_now() + 900}),
+        ),
+        (
+            "no audience",
+            json!({"sub": ACCOUNT, "iss": ISSUER, "exp": unix_now() + 900}),
+        ),
+        (
+            "no expiry",
+            json!({"sub": ACCOUNT, "iss": ISSUER, "aud": AUDIENCE}),
+        ),
         (
             "no subject",
-            json!({"iss": ISSUER, "exp": unix_now() + 900}),
+            json!({"iss": ISSUER, "aud": AUDIENCE, "exp": unix_now() + 900}),
         ),
         (
             "subject is not an id",
-            json!({"sub": "not-an-id", "iss": ISSUER, "exp": unix_now() + 900}),
+            json!({"sub": "not-an-id", "iss": ISSUER, "aud": AUDIENCE, "exp": unix_now() + 900}),
         ),
     ];
 

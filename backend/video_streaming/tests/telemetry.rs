@@ -7,7 +7,7 @@ use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider};
 use serde_json::Value;
 use std::io::Write;
 use std::sync::{Arc, Mutex};
-use support::ISSUER;
+use support::{AUDIENCE, ISSUER};
 use tower::ServiceExt;
 use tracing_subscriber::fmt::MakeWriter;
 use video_streaming::app::router;
@@ -77,13 +77,14 @@ fn app() -> axum::Router {
         cors_origins: vec![],
         jwks_url: "http://127.0.0.1:1/jwks.json".into(),
         jwt_issuer: ISSUER.into(),
+        jwt_audience: AUDIENCE.into(),
         storage_endpoint: "http://127.0.0.1:1".into(),
         storage_access_key: "access".into(),
         storage_secret_key: "secret".into(),
         buckets: vec!["processed-videos".into()],
     };
     let jwks = JwksClient::new(settings.jwks_url.clone(), reqwest::Client::new());
-    let verifier = Arc::new(TokenVerifier::new(Arc::new(jwks), ISSUER));
+    let verifier = Arc::new(TokenVerifier::new(Arc::new(jwks), ISSUER, AUDIENCE));
     let store = ObjectStore::new("http://127.0.0.1:1", "access", "secret");
     router(&settings, verifier, Arc::new(store))
 }

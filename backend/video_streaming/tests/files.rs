@@ -5,7 +5,7 @@ use axum::http::{Request, Response, StatusCode, header};
 use http_body_util::BodyExt;
 use std::sync::Arc;
 use support::storage::{self, PROCESSED, RAW};
-use support::{FakeAuth, ISSUER, good_claims, key_a, token};
+use support::{AUDIENCE, FakeAuth, ISSUER, good_claims, key_a, token};
 use tower::ServiceExt;
 use video_streaming::app::router;
 use video_streaming::jwks::JwksClient;
@@ -21,6 +21,7 @@ fn settings(jwks_url: &str, storage_endpoint: &str) -> Settings {
         cors_origins: vec![],
         jwks_url: jwks_url.into(),
         jwt_issuer: ISSUER.into(),
+        jwt_audience: AUDIENCE.into(),
         storage_endpoint: storage_endpoint.into(),
         storage_access_key: storage::ACCESS_KEY.into(),
         storage_secret_key: storage::SECRET_KEY.into(),
@@ -37,7 +38,7 @@ async fn service_at(storage_endpoint: &str) -> Service {
     let auth = FakeAuth::start(vec![key_a()]).await;
     let settings = settings(&auth.url, storage_endpoint);
     let jwks = JwksClient::new(auth.url.clone(), reqwest::Client::new());
-    let verifier = Arc::new(TokenVerifier::new(Arc::new(jwks), ISSUER));
+    let verifier = Arc::new(TokenVerifier::new(Arc::new(jwks), ISSUER, AUDIENCE));
     let store = Arc::new(ObjectStore::new(
         &settings.storage_endpoint,
         &settings.storage_access_key,
