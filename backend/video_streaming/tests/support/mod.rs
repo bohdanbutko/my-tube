@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub const ISSUER: &str = "mytube-auth";
+pub const AUDIENCE: &str = "mytube";
 pub const ACCOUNT: &str = "0191a0de-0000-7000-8000-0000000000aa";
 
 pub fn jwk(kid: &str, x: &str, y: &str) -> Value {
@@ -108,7 +109,7 @@ pub fn unix_now() -> u64 {
 }
 
 pub fn good_claims() -> Value {
-    json!({"sub": ACCOUNT, "iss": ISSUER, "exp": unix_now() + 900})
+    json!({"sub": ACCOUNT, "iss": ISSUER, "aud": AUDIENCE, "exp": unix_now() + 900})
 }
 
 pub fn sign(kid: Option<&str>, private_pem: &str, claims: &Value) -> String {

@@ -48,7 +48,11 @@ async fn run() -> ExitCode {
         .build()
         .expect("the HTTP client of the keys");
     let jwks = Arc::new(JwksClient::new(settings.jwks_url.clone(), http));
-    let verifier = Arc::new(TokenVerifier::new(jwks, settings.jwt_issuer.clone()));
+    let verifier = Arc::new(TokenVerifier::new(
+        jwks,
+        settings.jwt_issuer.clone(),
+        settings.jwt_audience.clone(),
+    ));
     let store = Arc::new(ObjectStore::new(
         &settings.storage_endpoint,
         &settings.storage_access_key,

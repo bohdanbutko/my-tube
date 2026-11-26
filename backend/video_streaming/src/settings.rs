@@ -29,6 +29,7 @@ pub struct Settings {
     pub cors_origins: Vec<String>,
     pub jwks_url: String,
     pub jwt_issuer: String,
+    pub jwt_audience: String,
     pub storage_endpoint: String,
     pub storage_access_key: String,
     pub storage_secret_key: Secret,
@@ -51,6 +52,8 @@ impl Settings {
             .ok_or_else(|| SettingsError("VIDEO_STREAMING_JWKS_URL is required".into()))?;
         let jwt_issuer =
             lookup("VIDEO_STREAMING_JWT_ISSUER").unwrap_or_else(|| "mytube-auth".into());
+        let jwt_audience =
+            lookup("VIDEO_STREAMING_JWT_AUDIENCE").unwrap_or_else(|| "mytube".into());
         let required =
             |name: &str| lookup(name).ok_or_else(|| SettingsError(format!("{name} is required")));
         let storage_endpoint = required("VIDEO_STREAMING_STORAGE_ENDPOINT")?;
@@ -81,6 +84,7 @@ impl Settings {
             cors_origins,
             jwks_url,
             jwt_issuer,
+            jwt_audience,
             storage_endpoint,
             storage_access_key,
             storage_secret_key: Secret(storage_secret_key),
@@ -126,12 +130,14 @@ mod tests {
         assert_eq!(settings.bind_address, "0.0.0.0:8000".parse().unwrap());
         assert!(settings.cors_origins.is_empty());
         assert_eq!(settings.jwt_issuer, "mytube-auth");
+        assert_eq!(settings.jwt_audience, "mytube");
     }
 
     #[test]
     fn the_values_come_from_the_prefixed_variables() {
         let settings = from(&with_required(&[
             ("VIDEO_STREAMING_JWT_ISSUER", "another-auth"),
+            ("VIDEO_STREAMING_JWT_AUDIENCE", "another-application"),
             ("VIDEO_STREAMING_BIND_ADDRESS", "127.0.0.1:9000"),
             (
                 "VIDEO_STREAMING_CORS_ORIGINS",
@@ -148,6 +154,7 @@ mod tests {
         assert_eq!(settings.cors_origins, ["http://a.test", "http://b.test"]);
         assert_eq!(settings.jwks_url, "http://auth:8000/.well-known/jwks.json");
         assert_eq!(settings.jwt_issuer, "another-auth");
+        assert_eq!(settings.jwt_audience, "another-application");
     }
 
     #[test]

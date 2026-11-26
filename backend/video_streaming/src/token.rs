@@ -37,13 +37,19 @@ struct Claims {
 pub struct TokenVerifier {
     jwks: Arc<JwksClient>,
     issuer: String,
+    audience: String,
 }
 
 impl TokenVerifier {
-    pub fn new(jwks: Arc<JwksClient>, issuer: impl Into<String>) -> Self {
+    pub fn new(
+        jwks: Arc<JwksClient>,
+        issuer: impl Into<String>,
+        audience: impl Into<String>,
+    ) -> Self {
         Self {
             jwks,
             issuer: issuer.into(),
+            audience: audience.into(),
         }
     }
 
@@ -62,9 +68,9 @@ impl TokenVerifier {
 
         let mut validation = Validation::new(ALGORITHM);
         validation.set_issuer(&[&self.issuer]);
-        validation.set_required_spec_claims(&["exp", "iss", "sub"]);
+        validation.set_audience(&[&self.audience]);
+        validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
         validation.leeway = LEEWAY_SECONDS;
-        validation.validate_aud = false; // the audience comes with E14-S1
 
         let claims = decode::<Claims>(token, &key, &validation)
             .map_err(invalid)?
