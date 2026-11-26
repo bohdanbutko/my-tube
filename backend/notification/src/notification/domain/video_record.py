@@ -36,21 +36,19 @@ class VideoRecord:
     def with_failure(self, reason: str, message: str) -> VideoRecord:
         return replace(self, outcome=Outcome.FAILED, failure_reason=reason, failure_message=message)
 
-    def waits_for_an_email(self) -> bool:
-        """There is a result the author has not been emailed."""
-        return self.outcome is not None and self.outcome != self.emailed
+    def _can_be_told(self, told: Outcome | None) -> bool:
+        """There is a result that was not told (`told` is the one that was), and the author and the title are known."""
+        known = self.author_id is not None and self.title is not None
+        return known and self.outcome is not None and self.outcome != told
 
     def can_be_emailed(self) -> bool:
-        """It waits for an email and the author and the title are known."""
-        return self.waits_for_an_email() and self.author_id is not None and self.title is not None
+        return self._can_be_told(self.emailed)
 
     def with_email_sent(self) -> VideoRecord:
         return replace(self, emailed=self.outcome)
 
     def can_be_announced(self) -> bool:
-        """There is a result the author has not been told in the application, and the author and the title are known."""
-        known = self.author_id is not None and self.title is not None
-        return known and self.outcome is not None and self.outcome != self.announced
+        return self._can_be_told(self.announced)
 
     def with_announcement(self) -> VideoRecord:
         return replace(self, announced=self.outcome)
