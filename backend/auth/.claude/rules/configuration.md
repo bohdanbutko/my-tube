@@ -17,6 +17,7 @@ Environment variables with the `AUTH_` prefix, read once into `Settings` (`src/a
 | `AUTH_DATABASE_URL`            | SQLAlchemy URL of the service's Postgres, driver psycopg                                                 | required                               |
 | `AUTH_JWT_PRIVATE_KEY_FILE`    | PEM file with the ES256 (P-256) signing key; in Compose a file secret                                    | required                               |
 | `AUTH_JWT_ISSUER`              | `iss` of the access tokens                                                                               | `mytube-auth`                          |
+| `AUTH_JWT_AUDIENCE`            | `aud` of the access tokens: who they are meant for (the services check it)                               | `mytube`                               |
 | `AUTH_ACCESS_TOKEN_LIFETIME`   | Access token lifetime (seconds or ISO 8601)                                                              | 15 minutes                             |
 | `AUTH_REFRESH_TOKEN_LIFETIME`  | Refresh token and cookie lifetime                                                                        | 30 days                                |
 | `AUTH_COOKIE_SECURE`           | `Secure` flag of the refresh cookie; `false` only for plain-HTTP development                             | `true`                                 |

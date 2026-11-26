@@ -15,7 +15,7 @@ LIFETIME = timedelta(minutes=15)
 
 
 def test_a_service_that_has_only_the_public_key_can_verify_the_token_and_read_its_claims(private_key_pem: str):
-    tokens = JwtAccessTokens(private_key_pem, "mytube-auth", LIFETIME, lambda: NOW)
+    tokens = JwtAccessTokens(private_key_pem, "mytube-auth", "mytube", LIFETIME, lambda: NOW)
     account_id = uuid7()
 
     access_token = tokens.issue(account_id)
@@ -27,12 +27,14 @@ def test_a_service_that_has_only_the_public_key_can_verify_the_token_and_read_it
         public_key,
         algorithms=["ES256"],
         issuer="mytube-auth",
+        audience="mytube",
         leeway=0,
         options={"verify_exp": False, "verify_iat": False},
     )
     assert claims == {
         "sub": str(account_id),
         "iss": "mytube-auth",
+        "aud": "mytube",
         "iat": int(NOW.timestamp()),
         "exp": int((NOW + LIFETIME).timestamp()),
     }
@@ -42,7 +44,7 @@ def test_a_service_that_has_only_the_public_key_can_verify_the_token_and_read_it
 
 
 def test_the_key_id_is_the_thumbprint_of_the_public_key(private_key_pem: str):
-    tokens = JwtAccessTokens(private_key_pem, "mytube-auth", LIFETIME, lambda: NOW)
+    tokens = JwtAccessTokens(private_key_pem, "mytube-auth", "mytube", LIFETIME, lambda: NOW)
     jwk = tokens.public_jwk
 
     # RFC 7638: the SHA-256 of the required members in alphabetical order, without spaces
@@ -54,7 +56,7 @@ def test_the_key_id_is_the_thumbprint_of_the_public_key(private_key_pem: str):
 
 
 def test_a_token_of_ours_gives_its_account_back(private_key_pem: str):
-    tokens = JwtAccessTokens(private_key_pem, "mytube-auth", LIFETIME, lambda: datetime.now(UTC))
+    tokens = JwtAccessTokens(private_key_pem, "mytube-auth", "mytube", LIFETIME, lambda: datetime.now(UTC))
     account_id = uuid7()
 
     assert tokens.verify(tokens.issue(account_id).value) == account_id
@@ -62,15 +64,23 @@ def test_a_token_of_ours_gives_its_account_back(private_key_pem: str):
 
 def test_a_token_that_is_expired_forged_foreign_or_not_a_token_is_invalid(private_key_pem: str):
     now = datetime.now(UTC)
-    ours = JwtAccessTokens(private_key_pem, "mytube-auth", LIFETIME, lambda: now)
-    expired = JwtAccessTokens(private_key_pem, "mytube-auth", LIFETIME, lambda: now - timedelta(days=1))
-    other_issuer = JwtAccessTokens(private_key_pem, "somebody-else", LIFETIME, lambda: now)
+    ours = JwtAccessTokens(private_key_pem, "mytube-auth", "mytube", LIFETIME, lambda: now)
+    expired = JwtAccessTokens(private_key_pem, "mytube-auth", "mytube", LIFETIME, lambda: now - timedelta(days=1))
+    other_issuer = JwtAccessTokens(private_key_pem, "somebody-else", "mytube", LIFETIME, lambda: now)
+    other_audience = JwtAccessTokens(private_key_pem, "mytube-auth", "another-application", LIFETIME, lambda: now)
     forged = jwt.encode(
         {"sub": str(uuid7()), "iss": "mytube-auth", "exp": 4102444800},
         "a-secret-that-is-long-enough-for-hs256",
         algorithm="HS256",
     )
 
-    for value in (expired.issue(uuid7()).value, other_issuer.issue(uuid7()).value, forged, "garbage", ""):
+    for value in (
+        expired.issue(uuid7()).value,
+        other_issuer.issue(uuid7()).value,
+        other_audience.issue(uuid7()).value,
+        forged,
+        "garbage",
+        "",
+    ):
         with pytest.raises(InvalidAccessToken):
             ours.verify(value)

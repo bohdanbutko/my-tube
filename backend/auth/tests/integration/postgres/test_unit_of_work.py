@@ -76,7 +76,7 @@ async def test_a_login_saves_the_hash_of_the_refresh_token(
     hasher = Argon2PasswordHasher()
     now = lambda: datetime.now(UTC)  # noqa: E731
     account_id = await RegisterAccount(unit_of_work, hasher, now)("ada@example.com", PASSWORD)
-    tokens = JwtAccessTokens(private_key_pem, "mytube-auth", timedelta(minutes=15), now)
+    tokens = JwtAccessTokens(private_key_pem, "mytube-auth", "mytube", timedelta(minutes=15), now)
 
     login = Login(unit_of_work, hasher, tokens, now, timedelta(days=30))
     result = await login("ada@example.com", PASSWORD)

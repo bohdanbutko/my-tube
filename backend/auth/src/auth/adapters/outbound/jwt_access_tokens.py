@@ -20,12 +20,15 @@ ALGORITHM = "ES256"
 class JwtAccessTokens:
     """Access tokens signed with ES256 (0034). The public key, with its `kid`, is what the JWKS publishes."""
 
-    def __init__(self, private_key_pem: str, issuer: str, lifetime: timedelta, now: Callable[[], datetime]):
+    def __init__(
+        self, private_key_pem: str, issuer: str, audience: str, lifetime: timedelta, now: Callable[[], datetime]
+    ):
         private_key = serialization.load_pem_private_key(private_key_pem.encode(), password=None)
         if not isinstance(private_key, ec.EllipticCurvePrivateKey):
             raise TypeError("the signing key must be an elliptic curve (P-256) key")
         self._private_key = private_key
         self._issuer = issuer
+        self._audience = audience
         self._lifetime = lifetime
         self._now = now
         self._public_key = private_key.public_key()
@@ -40,6 +43,7 @@ class JwtAccessTokens:
         claims = {
             "sub": str(account_id),
             "iss": self._issuer,
+            "aud": self._audience,
             "iat": int(issued_at.timestamp()),
             "exp": int((issued_at + self._lifetime).timestamp()),
         }
@@ -48,14 +52,15 @@ class JwtAccessTokens:
 
     def verify(self, value: str) -> UUID:
         """The account of an access token this service issued. The algorithm is fixed here and never read from the
-        token; `exp`, `iss`, and `sub` are required."""
+        token; `exp`, `iss`, `aud`, and `sub` are required."""
         try:
             claims = jwt.decode(
                 value,
                 self._public_key,
                 algorithms=[ALGORITHM],
                 issuer=self._issuer,
-                options={"require": ["exp", "iss", "sub"]},
+                audience=self._audience,
+                options={"require": ["exp", "iss", "aud", "sub"]},
             )
             return UUID(claims["sub"])
         except (jwt.InvalidTokenError, ValueError) as error:

@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     # The PEM file with the ES256 (P-256) private key that signs the access tokens: a secret mounted as a file (0034).
     jwt_private_key_file: Path
     jwt_issuer: str = "mytube-auth"
+    # The tokens are meant for the services of this application (E14-S1); they all check it.
+    jwt_audience: str = "mytube"
     access_token_lifetime: timedelta = timedelta(minutes=15)
     refresh_token_lifetime: timedelta = timedelta(days=30)
     # Browsers refuse a Secure cookie over plain HTTP on some platforms; switch it off for local development only.
