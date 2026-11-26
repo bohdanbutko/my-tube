@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+#MISE description="Create the local Kubernetes cluster my-tube with kind (idempotent) and wait until it is ready"
+set -euo pipefail
+
+NAME=my-tube
+if kind get clusters 2>/dev/null | grep -qx "$NAME"; then
+  echo "the cluster $NAME exists already"
+else
+  kind create cluster --name "$NAME" --config infra/k8s/kind.yml
+fi
+kubectl --context "kind-$NAME" wait --for=condition=Ready node --all --timeout=120s
+echo "kubectl --context kind-$NAME talks to the cluster (kind made it the current context when it created the cluster)"

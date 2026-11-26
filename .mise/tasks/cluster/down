@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Delete the local Kubernetes cluster my-tube (everything in it is lost)"
+set -euo pipefail
+
+kind delete cluster --name my-tube
