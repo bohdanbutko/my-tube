@@ -1,0 +1,55 @@
+{{- range $name, $workload := .Values.workloads }}
+{{- $fullname := include "service.workloadName" (dict "root" $ "name" $name) }}
+{{- $replicas := default $.Values.defaults.replicas $workload.replicas }}
+{{- $grace := default $.Values.defaults.terminationGracePeriodSeconds $workload.terminationGracePeriodSeconds }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}
+  labels:
+    app.kubernetes.io/name: {{ $fullname }}
+    app.kubernetes.io/part-of: my-tube
+spec:
+  replicas: {{ $replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $fullname }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $fullname }}
+        app.kubernetes.io/part-of: my-tube
+      annotations:
+        # a change of the configuration restarts the pods (a ConfigMap alone does not)
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") $ | sha256sum }}
+    spec:
+      terminationGracePeriodSeconds: {{ $grace }}
+      containers:
+        - name: {{ $name }}
+          image: {{ include "service.image" $ }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          {{- with $workload.command }}
+          command: {{ toJson . }}
+          {{- end }}
+          {{- include "service.environment" (dict "root" $ "fullname" $fullname) | nindent 10 }}
+          {{- if $workload.port }}
+          ports:
+            - name: http
+              containerPort: {{ $workload.port }}
+          {{- $probes := default $.Values.defaults.probes $workload.probes }}
+          livenessProbe:
+            httpGet: {path: {{ $probes.liveness.path }}, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: {path: {{ $probes.readiness.path }}, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          {{- end }}
+          resources: {{ toJson (default $.Values.defaults.resources $workload.resources) }}
+          {{- include "service.volumeMounts" $ | nindent 10 }}
+      {{- include "service.volumes" $ | nindent 6 }}
+{{- end }}

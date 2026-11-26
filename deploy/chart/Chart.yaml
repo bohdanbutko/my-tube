@@ -1,0 +1,6 @@
+apiVersion: v2
+name: service
+description: One chart for every service of my-tube (decision 0043). A service is one image run as several workloads (the HTTP application, a consumer, a worker, an outbox publisher); values/<service>.yaml says which.
+type: application
+version: 0.1.0
+appVersion: "dev"

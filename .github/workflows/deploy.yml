@@ -1,0 +1,33 @@
+name: deploy
+
+on:
+  pull_request:
+    paths: ["deploy/**", "infra/k8s/**", ".github/workflows/deploy.yml"]
+  push:
+    branches: [main]
+    paths: ["deploy/**", "infra/k8s/**", ".github/workflows/deploy.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Only the tools below are installed, so mise must not try to install node, rust, and the rest.
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install tools with mise
+        uses: jdx/mise-action@v5
+        with:
+          install_args: helm yq
+
+      - name: Check the chart and the values of every service
+        run: mise run check deploy

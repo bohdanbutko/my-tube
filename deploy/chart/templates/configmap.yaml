@@ -1,0 +1,15 @@
+{{- range $name, $workload := .Values.workloads }}
+{{- $fullname := include "service.workloadName" (dict "root" $ "name" $name) }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fullname }}
+  labels:
+    app.kubernetes.io/name: {{ $fullname }}
+    app.kubernetes.io/part-of: my-tube
+data:
+  {{- range $key, $value := merge (dict) (default (dict) $workload.config) $.Values.config }}
+  {{ $key }}: {{ $value | toString | quote }}
+  {{- end }}
+{{- end }}

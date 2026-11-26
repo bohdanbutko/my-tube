@@ -1,0 +1,16 @@
+service: user
+image: {repository: my-tube/user}
+secrets: [user-env] # USER_DATABASE_URL, USER_STORAGE_ACCESS_KEY, USER_STORAGE_SECRET_KEY
+config:
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  USER_CORS_ORIGINS: '["http://localhost:5173"]'
+  USER_JWKS_URL: http://auth:8000/.well-known/jwks.json
+  USER_STORAGE_ENDPOINT: http://storage:9000
+  USER_STORAGE_PUBLIC_ENDPOINT: http://localhost:9000 # the address the browser reaches
+workloads:
+  http: {port: 8000, nodePort: 30801}
+  consumer:
+    command: [python, -m, user.consumer]
+    config:
+      USER_KAFKA_BOOTSTRAP_SERVERS: kafka-kafka-bootstrap:9092
+      USER_SCHEMA_REGISTRY_URL: http://schema-registry:8081

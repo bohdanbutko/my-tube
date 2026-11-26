@@ -305,6 +305,7 @@ Done when: the test passes against a running Docker Compose stack.
 
 **E12-S2 [P6] Service manifests or Helm charts.**
 Done when: every service deploys to the cluster with one command.
+**Status:** the chart and the tasks are written and checked in CI (`mise run check deploy`); the live deployment is confirmed with E12-S3, which the services need.
 
 **E12-S3 [P6] Infrastructure in the cluster.** Postgres, RustFS, Kafka, Schema Registry, RabbitMQ, the observability stack.
 

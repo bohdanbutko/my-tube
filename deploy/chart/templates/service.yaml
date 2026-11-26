@@ -1,0 +1,24 @@
+{{- range $name, $workload := .Values.workloads }}
+{{- if $workload.port }}
+{{- $fullname := include "service.workloadName" (dict "root" $ "name" $name) }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}
+  labels:
+    app.kubernetes.io/name: {{ $fullname }}
+    app.kubernetes.io/part-of: my-tube
+spec:
+  type: {{ $.Values.serviceType }}
+  selector:
+    app.kubernetes.io/name: {{ $fullname }}
+  ports:
+    - name: http
+      port: {{ $workload.port }}
+      targetPort: http
+      {{- if and (eq $.Values.serviceType "NodePort") $workload.nodePort }}
+      nodePort: {{ $workload.nodePort }}
+      {{- end }}
+{{- end }}
+{{- end }}

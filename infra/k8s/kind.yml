@@ -1,6 +1,16 @@
 # The local cluster of P6 (decision 0043): one node is enough for the application, and the machine has to run Kafka,
-# Postgres, and the observability stack in it too. Ports published to the host come with the stories that need them.
+# Postgres, and the observability stack in it too.
+# The ports of the services are published on the host as Compose does (8000..8006), so the web client and the e2e tests
+# do not know which of the two they talk to; the node ports are those of deploy/services/*.yaml.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 nodes:
   - role: control-plane
+    extraPortMappings:
+      - {containerPort: 30800, hostPort: 8000, listenAddress: 127.0.0.1}
+      - {containerPort: 30801, hostPort: 8001, listenAddress: 127.0.0.1}
+      - {containerPort: 30802, hostPort: 8002, listenAddress: 127.0.0.1}
+      - {containerPort: 30803, hostPort: 8003, listenAddress: 127.0.0.1}
+      - {containerPort: 30804, hostPort: 8004, listenAddress: 127.0.0.1}
+      - {containerPort: 30805, hostPort: 8005, listenAddress: 127.0.0.1}
+      - {containerPort: 30806, hostPort: 8006, listenAddress: 127.0.0.1}

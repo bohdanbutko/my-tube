@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+#MISE description="Build the images of the services (with Compose) and load them into the cluster; name services to do only those"
+set -euo pipefail
+# shellcheck source-path=SCRIPTDIR/../..
+# shellcheck source=lib/cluster.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/cluster.sh"
+
+# The services fetch the common library from the private repository while their images are built (a build secret).
+export GITHUB_TOKEN="${GITHUB_TOKEN:-$(gh auth token)}"
+
+services=("$@")
+if [ "$#" -eq 0 ]; then
+  while IFS= read -r name; do services+=("$name"); done < <(service_names)
+fi
+
+# Eight images that fetch the common library from GitHub at the same moment make the fetches fail now and then: two at a time.
+COMPOSE_PARALLEL_LIMIT="${COMPOSE_PARALLEL_LIMIT:-2}" docker compose build "${services[@]}"
+
+for service in "${services[@]}"; do
+  tag=$(image_tag "$service")
+  docker tag "my-tube-$service" "my-tube/$service:$tag"
+  kind load docker-image "my-tube/$service:$tag" --name "$CLUSTER"
+done

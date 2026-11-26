@@ -1,0 +1,41 @@
+# The defaults of every service. A service overrides what differs in deploy/services/<service>.yaml, and the local
+# cluster in deploy/values-local.yaml.
+
+# The name of the service; its objects are named after it (the HTTP workload is `auth`, another one `auth-consumer`).
+service: ""
+
+image:
+  repository: ""
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# Plain configuration of every workload of the service: a ConfigMap (the service has no .env file in a cluster).
+config: {}
+# Names of Secrets whose keys are all environment variables of every workload (made by `mise run cluster:secrets`).
+secrets: []
+# A Secret key mounted as a file: {secret, key, path}.
+secretFiles: []
+
+# The kind of Service in front of an HTTP workload; the local cluster makes it NodePort and gives each a nodePort.
+serviceType: ClusterIP
+
+# Applies the migrations of the database before the new version runs (a Helm hook, the image of the service).
+migrate:
+  enabled: true
+  command: [alembic, upgrade, head]
+
+# The processes of the service. Each is a Deployment; the one with `port` also gets a Service.
+#   name: {command, port, nodePort, replicas, config, probes, terminationGracePeriodSeconds, resources}
+workloads: {}
+
+# What a workload gets when it does not say otherwise.
+defaults:
+  replicas: 1
+  terminationGracePeriodSeconds: 30
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 512Mi}
+  # An HTTP workload is alive when /health answers and takes traffic when /ready answers (decision 0020).
+  probes:
+    liveness: {path: /health}
+    readiness: {path: /ready}
