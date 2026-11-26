@@ -25,6 +25,8 @@ spec:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") $ | sha256sum }}
     spec:
       terminationGracePeriodSeconds: {{ $grace }}
+      # Kubernetes would put AUTH_PORT=tcp://... in the environment of the pods, which a service takes for its setting
+      enableServiceLinks: false
       containers:
         - name: {{ $name }}
           image: {{ include "service.image" $ }}

@@ -6,6 +6,12 @@ CLUSTER=my-tube
 # shellcheck disable=SC2034
 NAMESPACE=my-tube
 
+# The operators of the infrastructure (their charts are pinned: the ecosystem moves).
+# shellcheck disable=SC2034
+CNPG_CHART_VERSION=0.29.2 # CloudNativePG, Postgres
+# shellcheck disable=SC2034
+STRIMZI_CHART_VERSION=1.3.1 # Strimzi, Kafka
+
 # The services of the cluster: one file of values for each in deploy/services/.
 service_names() {
   local file

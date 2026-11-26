@@ -1,0 +1,42 @@
+# The mail server of development: it keeps every email it gets and sends none.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailpit
+  labels: {app.kubernetes.io/name: mailpit, app.kubernetes.io/part-of: my-tube}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: mailpit}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: mailpit, app.kubernetes.io/part-of: my-tube}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: mailpit
+          image: {{ .Values.mailpit.image }}
+          ports:
+            - {name: smtp, containerPort: 1025}
+            - {name: http, containerPort: 8025}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /livez, port: http}
+            periodSeconds: 10
+          resources: {{ toJson .Values.mailpit.resources }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit
+  labels: {app.kubernetes.io/name: mailpit, app.kubernetes.io/part-of: my-tube}
+spec:
+  {{- if .Values.exposed }}
+  type: NodePort
+  {{- end }}
+  selector: {app.kubernetes.io/name: mailpit}
+  ports:
+    - {name: smtp, port: 1025, targetPort: smtp}
+    - {name: http, port: 8025, targetPort: http{{ if .Values.exposed }}, nodePort: 30825{{ end }}}

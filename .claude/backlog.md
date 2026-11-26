@@ -305,11 +305,13 @@ Done when: the test passes against a running Docker Compose stack.
 
 **E12-S2 [P6] Service manifests or Helm charts.**
 Done when: every service deploys to the cluster with one command.
-**Status:** the chart and the tasks are written and checked in CI (`mise run check deploy`); the live deployment is confirmed with E12-S3, which the services need.
+**Status:** done on 2026-11-26: the chart and the tasks (`mise run check deploy` in CI); the 7 services deploy with `cluster:deploy`, the migrations first, and run in the cluster (the e2e scenarios pass against it, see E12-S3).
 
 **E12-S3 [P6] Infrastructure in the cluster.** Postgres, RustFS, Kafka, Schema Registry, RabbitMQ, the observability stack.
+**Status:** Postgres (CloudNativePG), Kafka (Strimzi), the registry, RabbitMQ, the storage, and the mail server are done (`mise run cluster:install` does everything in order); 6 of the 7 e2e scenarios pass against the cluster, the seventh (the trace in Tempo) waits for the observability stack.
 
 **E12-S4 [P6] Configuration and secrets.** ConfigMaps and Secrets instead of `.env` files.
+**Status:** done on 2026-11-26: the configuration of every workload is a ConfigMap, the passwords and keys are Secrets made by `cluster:secrets` from the `.env` (nothing of them is in a file of the repository, and `deploy/tools/check.sh` fails when a password is written in a manifest).
 
 **E12-S5 [P6] Probes.** Liveness and readiness based on health endpoints.
 Done when: a pod with an unready service receives no traffic.

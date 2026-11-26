@@ -1,0 +1,33 @@
+# One Postgres for all the services of the cluster; in a cloud each would be a database of a managed instance (Cloud SQL).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres
+  labels: {app.kubernetes.io/part-of: my-tube}
+spec:
+  instances: 1
+  imageName: {{ .Values.postgres.image }}
+  storage:
+    size: {{ .Values.postgres.storage }}
+  resources: {{ toJson .Values.postgres.resources }}
+  managed:
+    roles:
+      {{- range .Values.databases }}
+      - name: {{ . }}
+        ensure: present
+        login: true
+        passwordSecret:
+          name: pg-{{ . }}
+      {{- end }}
+{{- range .Values.databases }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: {{ . }}
+spec:
+  name: {{ . }}
+  owner: {{ . }}
+  cluster:
+    name: postgres
+{{- end }}

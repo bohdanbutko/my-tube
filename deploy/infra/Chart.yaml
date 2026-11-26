@@ -1,0 +1,6 @@
+apiVersion: v2
+name: infrastructure
+description: What the services need in the cluster (decision 0043). Postgres and Kafka are custom resources of the operators (CloudNativePG, Strimzi) that `mise run cluster:infra` installs first; the rest are small components of our own.
+type: application
+version: 0.1.0
+appVersion: "dev"

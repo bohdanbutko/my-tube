@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#MISE description="Create the Kafka topics of infra/kafka/topics.yml in the cluster, as the custom resources of Strimzi (idempotent)"
+set -euo pipefail
+# shellcheck source-path=SCRIPTDIR/../..
+# shellcheck source=lib/cluster.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/cluster.sh"
+
+# The same file as for Compose, so there is one map of the topics. One List with a KafkaTopic for each (yq prints separate
+# documents without the `---` between them, and kubectl would take only the last).
+yq '{"apiVersion": "v1", "kind": "List", "items": [.topics[] | {
+  "apiVersion": "kafka.strimzi.io/v1",
+  "kind": "KafkaTopic",
+  "metadata": {"name": .name, "labels": {"strimzi.io/cluster": "kafka"}},
+  "spec": {"partitions": .partitions, "replicas": 1, "config": (.config // {})}
+}]}' infra/kafka/topics.yml | kubectl --context "kind-$CLUSTER" -n "$NAMESPACE" apply -f -

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+#MISE description="Install the infrastructure of the services in the cluster: the operators of Postgres and Kafka, then Postgres, Kafka, the registry, the queue, the storage, the mail server"
+set -euo pipefail
+# shellcheck source-path=SCRIPTDIR/../..
+# shellcheck source=lib/cluster.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/cluster.sh"
+
+context="kind-$CLUSTER"
+
+helm repo add cnpg https://cloudnative-pg.github.io/charts >/dev/null
+helm repo add strimzi https://strimzi.io/charts/ >/dev/null
+helm repo update >/dev/null
+
+# The operators first: Postgres and Kafka below are custom resources that they make real.
+helm upgrade --install cnpg cnpg/cloudnative-pg --version "$CNPG_CHART_VERSION" \
+  --kube-context "$context" --namespace cnpg-system --create-namespace --wait
+helm upgrade --install strimzi strimzi/strimzi-kafka-operator --version "$STRIMZI_CHART_VERSION" \
+  --kube-context "$context" --namespace strimzi --create-namespace --set "watchNamespaces={$NAMESPACE}" --wait
+
+helm upgrade --install infra deploy/infra --kube-context "$context" --namespace "$NAMESPACE" --create-namespace --wait --timeout 5m
+
+kubectl --context "$context" -n "$NAMESPACE" wait --for=condition=Ready cluster.postgresql.cnpg.io/postgres --timeout=300s
+kubectl --context "$context" -n "$NAMESPACE" wait --for=condition=Ready kafka/kafka --timeout=600s

@@ -14,3 +14,7 @@ nodes:
       - {containerPort: 30804, hostPort: 8004, listenAddress: 127.0.0.1}
       - {containerPort: 30805, hostPort: 8005, listenAddress: 127.0.0.1}
       - {containerPort: 30806, hostPort: 8006, listenAddress: 127.0.0.1}
+      # what the tasks and the tests of the host reach: the storage (the URLs of the uploads), the registry, the mailbox
+      - {containerPort: 30900, hostPort: 9000, listenAddress: 127.0.0.1}
+      - {containerPort: 30881, hostPort: 8081, listenAddress: 127.0.0.1}
+      - {containerPort: 30825, hostPort: 8025, listenAddress: 127.0.0.1}

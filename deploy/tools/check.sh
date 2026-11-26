@@ -4,6 +4,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 status=0
+
+# The chart of the infrastructure renders (its custom resources are checked by the operators in a cluster).
+helm lint --strict infra >/dev/null || { echo "helm lint failed for the infrastructure" >&2; status=1; }
+helm template infra infra >/dev/null || status=1
+
+# Nothing in the infrastructure runs without a limit on memory either.
+bad=$(helm template infra infra | yq 'select(.kind == "Deployment" or .kind == "StatefulSet") | select(.spec.template.spec.containers[0].resources.limits.memory == null) | .metadata.name')
+[ -z "$bad" ] || { echo "infrastructure: no memory limit on: $bad" >&2; status=1; }
+
 for file in services/*.yaml; do
   service=$(basename "$file" .yaml)
   args=(chart -f values-local.yaml -f "$file")
