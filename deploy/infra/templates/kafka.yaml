@@ -1,0 +1,45 @@
+# One broker that is also its own controller (KRaft); the Compose stack has the same.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: broker
+  labels:
+    strimzi.io/cluster: kafka
+spec:
+  replicas: 1
+  roles: [controller, broker]
+  storage:
+    type: persistent-claim
+    size: {{ .Values.kafka.storage }}
+    deleteClaim: false
+  resources: {{ toJson .Values.kafka.resources }}
+  jvmOptions:
+    -Xms: {{ .Values.kafka.heap }}
+    -Xmx: {{ .Values.kafka.heap }}
+---
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: kafka
+  labels: {app.kubernetes.io/part-of: my-tube}
+spec:
+  kafka:
+    version: {{ .Values.kafka.version }}
+    metadataVersion: {{ regexFind "^[0-9]+\\.[0-9]+" .Values.kafka.version }}-IV0
+    listeners:
+      # the address of the services: kafka-kafka-bootstrap:9092
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+    config:
+      offsets.topic.replication.factor: 1
+      transaction.state.log.replication.factor: 1
+      transaction.state.log.min.isr: 1
+      default.replication.factor: 1
+      min.insync.replicas: 1
+      auto.create.topics.enable: false
+      group.initial.rebalance.delay.ms: 0
+  entityOperator:
+    topicOperator: {}
+    userOperator: {}

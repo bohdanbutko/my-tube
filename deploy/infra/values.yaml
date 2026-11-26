@@ -1,0 +1,48 @@
+# One Postgres, a role and a database of the same name for each service that has one. The password of each role is the
+# Secret pg-<name> (made by `mise run cluster:secrets` from the .env).
+databases: [auth, uploading, processing, catalog, notification, profiles]
+
+postgres:
+  image: ghcr.io/cloudnative-pg/postgresql:18
+  storage: 2Gi
+  resources:
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {memory: 512Mi}
+
+kafka:
+  version: 4.2.1 # the newest of Strimzi 1.3.1 (Compose runs 4.3.1)
+  storage: 2Gi
+  heap: 512m
+  resources:
+    requests: {cpu: 100m, memory: 768Mi}
+    limits: {memory: 1Gi}
+
+schemaRegistry:
+  image: confluentinc/cp-schema-registry:8.3.2
+  heap: 256m
+  resources:
+    requests: {cpu: 50m, memory: 384Mi}
+    limits: {memory: 640Mi}
+
+rabbitmq:
+  image: rabbitmq:4.3.7-management-alpine
+  storage: 1Gi
+  resources:
+    requests: {cpu: 50m, memory: 192Mi}
+    limits: {memory: 512Mi}
+
+storage:
+  image: rustfs/rustfs:1.0.1
+  size: 10Gi
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 512Mi}
+
+mailpit:
+  image: axllent/mailpit:v1.33.1
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}
+
+# The kind of the Services that the host reaches (NodePort in the local cluster, see infra/k8s/kind.yml).
+exposed: true

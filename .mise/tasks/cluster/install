@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+#MISE description="Everything in the right order: the cluster, the Secrets, the infrastructure, the topics, the buckets, the schemas, the images, the services (idempotent)"
+set -euo pipefail
+
+# The ports of the host (8000..8006, 9000, ...) are the ones of the Compose stack too: only one of the two runs.
+if docker compose ps --status running --quiet 2>/dev/null | grep -q .; then
+  echo "the Compose stack is running and holds the ports of the cluster: mise run stack:down first" >&2
+  exit 1
+fi
+
+mise run cluster:up
+mise run cluster:secrets
+mise run cluster:infra
+mise run cluster:topics
+mise run storage-buckets
+mise run schemas-register
+mise run cluster:images
+mise run cluster:deploy
