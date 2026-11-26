@@ -14,5 +14,6 @@ mise run cluster:infra
 mise run cluster:topics
 mise run storage-buckets
 mise run schemas-register
+mise run cluster:observability # after the buckets: Loki and Tempo stop without theirs
 mise run cluster:images
 mise run cluster:deploy

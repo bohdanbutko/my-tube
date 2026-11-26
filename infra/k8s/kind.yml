@@ -18,3 +18,7 @@ nodes:
       - {containerPort: 30900, hostPort: 9000, listenAddress: 127.0.0.1}
       - {containerPort: 30881, hostPort: 8081, listenAddress: 127.0.0.1}
       - {containerPort: 30825, hostPort: 8025, listenAddress: 127.0.0.1}
+      # the observability stack: Grafana, Tempo (the e2e test of the trace asks it), Prometheus
+      - {containerPort: 30300, hostPort: 3000, listenAddress: 127.0.0.1}
+      - {containerPort: 30320, hostPort: 3200, listenAddress: 127.0.0.1}
+      - {containerPort: 30390, hostPort: 9090, listenAddress: 127.0.0.1}

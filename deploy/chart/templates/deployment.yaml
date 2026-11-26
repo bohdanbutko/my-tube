@@ -28,7 +28,8 @@ spec:
       # Kubernetes would put AUTH_PORT=tcp://... in the environment of the pods, which a service takes for its setting
       enableServiceLinks: false
       containers:
-        - name: {{ $name }}
+        # named after the workload: the name of its logs in Loki (the collector takes it from the path of the log file)
+        - name: {{ $fullname }}
           image: {{ include "service.image" $ }}
           imagePullPolicy: {{ $.Values.image.pullPolicy }}
           {{- with $workload.command }}

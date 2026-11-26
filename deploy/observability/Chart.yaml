@@ -1,0 +1,6 @@
+apiVersion: v2
+name: observability
+description: The observability stack of the project (E11) in the cluster - the collector, Tempo, Loki, Prometheus, Grafana - with the configuration files of Compose (decision 0043). A release of its own, installed after the buckets of the storage exist (Loki and Tempo stop without theirs).
+type: application
+version: 0.1.0
+appVersion: "dev"

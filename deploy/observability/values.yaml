@@ -1,0 +1,11 @@
+# The configuration files are those of infra/, made ConfigMaps by `mise run cluster:observability`.
+# A hash of those files: a change of one restarts the pods that read it.
+configHash: ""
+loki: {image: "grafana/loki:3.7.8", storage: 1Gi, resources: {requests: {cpu: 50m, memory: 192Mi}, limits: {memory: 384Mi}}}
+tempo: {image: "grafana/tempo:3.1.0", storage: 1Gi, resources: {requests: {cpu: 50m, memory: 192Mi}, limits: {memory: 384Mi}}}
+prometheus: {image: "prom/prometheus:v3.15.0", storage: 2Gi, resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 384Mi}}}
+grafana: {image: "grafana/grafana:13.2.4", resources: {requests: {cpu: 20m, memory: 192Mi}, limits: {memory: 640Mi}}}
+collector: {image: "otel/opentelemetry-collector-contrib:0.162.0", resources: {requests: {cpu: 50m, memory: 96Mi}, limits: {memory: 256Mi}}}
+kafkaExporter: {image: "danielqsj/kafka-exporter:v1.11.0", resources: {requests: {cpu: 10m, memory: 24Mi}, limits: {memory: 96Mi}}}
+
+exposed: true # NodePort in the local cluster (infra/k8s/kind.yml)

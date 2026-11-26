@@ -24,13 +24,16 @@ spec:
             - {name: SCHEMA_REGISTRY_LISTENERS, value: "http://0.0.0.0:8081"}
             - {name: SCHEMA_REGISTRY_SCHEMA_COMPATIBILITY_LEVEL, value: FULL_TRANSITIVE}
             - {name: SCHEMA_REGISTRY_HEAP_OPTS, value: "-Xms{{ .Values.schemaRegistry.heap }} -Xmx{{ .Values.schemaRegistry.heap }}"}
+          # the JVM and the first read of its topic take a while: the other probes wait for this one
+          startupProbe:
+            httpGet: {path: /subjects, port: http}
+            periodSeconds: 5
+            failureThreshold: 36
           readinessProbe:
             httpGet: {path: /subjects, port: http}
             periodSeconds: 5
-            failureThreshold: 12
           livenessProbe:
             httpGet: {path: /subjects, port: http}
-            initialDelaySeconds: 60
             periodSeconds: 10
             failureThreshold: 6
           resources: {{ toJson .Values.schemaRegistry.resources }}
