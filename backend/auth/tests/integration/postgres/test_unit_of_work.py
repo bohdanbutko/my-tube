@@ -17,7 +17,7 @@ from auth.application.register_account import RegisterAccount
 from auth.domain.account import Account
 from auth.domain.email import Email
 from auth.domain.events import UserRegistered
-from auth.domain.refresh_token import hash_secret
+from auth.domain.secret import hash_secret
 
 pytestmark = pytest.mark.integration
 

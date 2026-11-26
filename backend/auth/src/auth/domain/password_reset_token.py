@@ -1,12 +1,9 @@
-import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Self
 from uuid import UUID, uuid7
 
-from auth.domain.refresh_token import hash_secret
-
-SECRET_BYTES = 32
+from auth.domain.secret import hash_secret, new_secret
 
 
 @dataclass(frozen=True)
@@ -23,7 +20,7 @@ class PasswordResetToken:
 
     @classmethod
     def issue(cls, account_id: UUID, now: datetime, lifetime: timedelta) -> tuple[Self, str]:
-        secret = secrets.token_urlsafe(SECRET_BYTES)
+        secret = new_secret()
         return cls(uuid7(), account_id, hash_secret(secret), now, now + lifetime), secret
 
     def is_usable(self, now: datetime) -> bool:

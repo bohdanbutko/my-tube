@@ -28,12 +28,12 @@ class JwtAccessTokens:
         self._issuer = issuer
         self._lifetime = lifetime
         self._now = now
-        jwk: dict[str, Any] = ECAlgorithm.to_jwk(private_key.public_key(), as_dict=True)
+        self._public_key = private_key.public_key()
+        jwk: dict[str, Any] = ECAlgorithm.to_jwk(self._public_key, as_dict=True)
         # RFC 7638: the key id is the SHA-256 of the required members in alphabetical order, without spaces
         canonical = json.dumps({member: jwk[member] for member in ("crv", "kty", "x", "y")}, separators=(",", ":"))
         kid = base64.urlsafe_b64encode(hashlib.sha256(canonical.encode()).digest()).rstrip(b"=").decode()
         self.public_jwk: dict[str, Any] = {**jwk, "kid": kid, "alg": ALGORITHM, "use": "sig"}
-        self._public_key = private_key.public_key()
 
     def issue(self, account_id: UUID) -> AccessToken:
         issued_at = self._now()

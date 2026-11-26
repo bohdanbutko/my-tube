@@ -123,11 +123,11 @@ Done when: after a password change all refresh tokens are revoked, and after an 
 
 **E3-S7 [P5] Password reset request.** A single-use, short-lived token, only its hash is stored, `PasswordResetRequested` event in `password-resets`.
 Done when: the response is the same for existing and unknown emails.
-**Status:** done on 2026-11-26: `POST /password-resets`, 202 for every address; only the hash of the token is stored.
+**Status:** done on 2026-11-26: `POST /password-reset`, 202 for every address; only the hash of the token is stored.
 
 **E3-S8 [P5] Setting a new password with the token.**
 Done when: the token cannot be reused or used after expiry, and all of the user's refresh tokens are revoked.
-**Status:** done on 2026-11-26: `POST /password-resets/confirm`, the token is used by one atomic `UPDATE … RETURNING`.
+**Status:** done on 2026-11-26: `POST /password-reset/confirm`, the token is used by one atomic `UPDATE … RETURNING`.
 
 ## E4. Video upload: `video_uploading`
 

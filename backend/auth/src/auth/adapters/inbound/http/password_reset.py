@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, SecretStr
 
-from auth.adapters.inbound.http.accounts import invalid_input
+from auth.adapters.inbound.http.errors import invalid_input
 from auth.application.errors import InvalidResetToken
 from auth.application.request_password_reset import RequestPasswordReset
 from auth.application.reset_password import ResetPassword

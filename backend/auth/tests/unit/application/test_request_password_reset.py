@@ -7,7 +7,7 @@ from auth.application.register_account import RegisterAccount
 from auth.application.request_password_reset import RequestPasswordReset
 from auth.domain.email import Email
 from auth.domain.events import PasswordResetRequested, UserRegistered
-from auth.domain.refresh_token import hash_secret
+from auth.domain.secret import hash_secret
 
 LINK = "http://localhost:5173/reset-password"
 LIFETIME = timedelta(minutes=30)

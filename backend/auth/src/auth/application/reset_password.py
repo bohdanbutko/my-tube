@@ -4,7 +4,7 @@ from datetime import datetime
 from auth.application.errors import InvalidResetToken
 from auth.application.ports import PasswordHasher, UnitOfWork
 from auth.domain.password import Password
-from auth.domain.refresh_token import hash_secret
+from auth.domain.secret import hash_secret
 
 
 class ResetPassword:

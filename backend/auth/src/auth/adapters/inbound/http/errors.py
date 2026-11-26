@@ -1,6 +1,12 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+
+
+def invalid_input(field: str, error: Exception) -> HTTPException:
+    # the same shape as the validation errors of FastAPI itself, so a client handles one kind of 422
+    detail = [{"loc": ["body", field], "msg": str(error), "type": f"invalid_{field}"}]
+    return HTTPException(status_code=422, detail=detail)
 
 
 async def _validation_error(_request: Request, error: RequestValidationError) -> JSONResponse:

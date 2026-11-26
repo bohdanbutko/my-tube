@@ -1,16 +1,9 @@
-import hashlib
-import secrets
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Self
 from uuid import UUID, uuid7
 
-SECRET_BYTES = 32
-
-
-def hash_secret(secret: str) -> str:
-    """The secret is random and long, so a fast hash is enough; the hash is what the database keeps."""
-    return hashlib.sha256(secret.encode()).hexdigest()
+from auth.domain.secret import hash_secret, new_secret
 
 
 @dataclass(frozen=True)
@@ -26,7 +19,7 @@ class RefreshToken:
 
     @classmethod
     def issue(cls, account_id: UUID, now: datetime, lifetime: timedelta) -> tuple[Self, str]:
-        secret = secrets.token_urlsafe(SECRET_BYTES)
+        secret = new_secret()
         return cls(uuid7(), account_id, hash_secret(secret), now, now + lifetime), secret
 
     def is_usable(self, now: datetime) -> bool:

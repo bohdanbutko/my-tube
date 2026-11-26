@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid7
 
 from auth.domain.password_reset_token import PasswordResetToken
-from auth.domain.refresh_token import hash_secret
+from auth.domain.secret import hash_secret
 
 NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
 LIFETIME = timedelta(minutes=30)
