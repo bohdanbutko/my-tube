@@ -5,7 +5,7 @@ paths:
 
 # Verifying access tokens
 
-`mytube_common.auth` has no web framework in it (the FastAPI dependency that turns its errors into HTTP is `mytube_common.http.create_current_account`, `rules/http.md`). A service builds one `JwtVerifier(JwksClient(url, http_client), issuer)` at start (the URL is `<auth>/.well-known/jwks.json`, the issuer is the `AUTH_JWT_ISSUER` of `auth`) and calls `await verifier.verify(bearer_token(authorization_header))`, which returns a `Principal(account_id)`. Turning the errors into HTTP is done by that dependency:
+`mytube_common.auth` has no web framework in it (the FastAPI dependency that turns its errors into HTTP is `mytube_common.http.create_current_account`, `rules/http.md`). A service builds one `JwtVerifier(JwksClient(url, http_client), issuer, audience)` at start (the URL is `<auth>/.well-known/jwks.json`, the issuer and the audience are the `AUTH_JWT_ISSUER` and `AUTH_JWT_AUDIENCE` of `auth`; a token meant for another audience, or for none, is refused: E14-S1, 0.11.0) and calls `await verifier.verify(bearer_token(authorization_header))`, which returns a `Principal(account_id)`. Turning the errors into HTTP is done by that dependency:
 
 - `InvalidToken` (a missing, expired, forged, or foreign token) is a **401** with `WWW-Authenticate: Bearer`;
 - `JwksUnavailable` (auth cannot be reached and no key is known yet) is a **503**: it is not the fault of the token.

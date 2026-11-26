@@ -10,11 +10,11 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 
 from mytube_common.auth import InvalidToken, JwksClient, JwtVerifier, Principal, bearer_token
-from mytube_common.testing.auth import ISSUER, JWKS_URL, FakeAuth, SigningKey
+from mytube_common.testing.auth import AUDIENCE, ISSUER, JWKS_URL, FakeAuth, SigningKey
 
 
 def verifier_for(auth: FakeAuth) -> JwtVerifier:
-    return JwtVerifier(JwksClient(JWKS_URL, auth.http()), issuer=ISSUER)
+    return JwtVerifier(JwksClient(JWKS_URL, auth.http()), issuer=ISSUER, audience=AUDIENCE)
 
 
 async def test_a_valid_token_gives_the_account_it_belongs_to():
@@ -59,11 +59,13 @@ async def test_a_token_that_expired_a_moment_ago_is_still_accepted_for_the_sake_
     [
         {"exp": 1},  # expired long ago
         {"iss": "somebody-else"},
+        {"aud": "another-application"},  # a token meant for somebody else (E14-S1)
+        {"aud": None},
         {"exp": None},  # a token that never expires is not one of ours
         {"sub": None},
         {"sub": "not-a-uuid"},
     ],
-    ids=["expired", "wrong-issuer", "no-expiry", "no-subject", "subject-not-a-uuid"],
+    ids=["expired", "wrong-issuer", "wrong-audience", "no-audience", "no-expiry", "no-subject", "subject-not-a-uuid"],
 )
 async def test_a_token_with_wrong_claims_is_rejected(changes):
     key = SigningKey()

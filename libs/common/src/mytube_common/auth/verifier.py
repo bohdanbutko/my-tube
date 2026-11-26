@@ -24,9 +24,10 @@ class Principal:
 class JwtVerifier:
     """Checks an access token of auth (0034) with the cached public keys, without calling auth for every token."""
 
-    def __init__(self, jwks: JwksClient, issuer: str):
+    def __init__(self, jwks: JwksClient, issuer: str, audience: str):
         self._jwks = jwks
         self._issuer = issuer
+        self._audience = audience
 
     async def verify(self, token: str) -> Principal:
         """Raises `InvalidToken` for a bad token and `JwksUnavailable` when the keys cannot be had at all."""
@@ -41,8 +42,9 @@ class JwtVerifier:
                 public_key,  # ty: ignore[invalid-argument-type]
                 algorithms=[ALGORITHM],
                 issuer=self._issuer,
+                audience=self._audience,  # a token meant for another application is not ours (E14-S1)
                 leeway=LEEWAY_SECONDS,
-                options={"require": ["exp", "iss", "sub"]},
+                options={"require": ["exp", "iss", "aud", "sub"]},
             )
             return Principal(account_id=UUID(claims["sub"]))
         except UnknownKey as error:

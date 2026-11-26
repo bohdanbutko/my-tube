@@ -1,6 +1,7 @@
 import asyncio
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import uuid7
 
 import pytest
@@ -265,3 +266,65 @@ async def test_the_number_of_events_waiting_is_measured_after_every_run(engine: 
     broker.fail_at = None
     await outbox_publisher.publish_pending()
     assert points(reader, "mytube.outbox.unpublished") == [({}, 0)]
+
+
+class Clock:
+    """The seconds of a clock the test moves by hand."""
+
+    def __init__(self, now: float) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+
+async def test_the_wait_of_the_oldest_event_grows_with_the_clock_until_it_is_published(engine: AsyncEngine):
+    provider, reader = meters()
+    clock = Clock(START.timestamp() + 100)
+    await save(engine, event(1), event(3))  # made 99 and 97 seconds ago
+    broker = FakeBroker()
+    broker.fail_at = 0
+    outbox_publisher = OutboxPublisher(async_sessionmaker(engine), broker, meter_provider=provider, clock=clock)
+
+    with pytest.raises(BrokerDown):
+        await outbox_publisher.publish_pending()
+    assert points(reader, "mytube.outbox.oldest_unpublished_age") == [({}, 99)]
+    clock.now += 60  # the publisher is stuck: nobody measures again, but the wait goes on
+    assert points(reader, "mytube.outbox.oldest_unpublished_age") == [({}, 159)]
+
+    broker.fail_at = None
+    await outbox_publisher.publish_pending()
+    assert points(reader, "mytube.outbox.oldest_unpublished_age") == [({}, 0)]
+
+
+async def test_the_time_since_the_last_run_shows_a_loop_that_stopped_going_round(engine: AsyncEngine):
+    provider, reader = meters()
+    clock = Clock(1000)
+    broker, stop = FakeBroker(), asyncio.Event()
+    outbox_publisher = OutboxPublisher(
+        async_sessionmaker(engine), broker, interval=0.01, meter_provider=provider, clock=clock
+    )
+    running = asyncio.create_task(outbox_publisher.run(stop))
+
+    await asyncio.sleep(0.1)  # runs at the second 1000 of the clock
+    clock.now += 30
+    await asyncio.sleep(0.1)  # runs at the second 1030
+    stop.set()
+    await asyncio.wait_for(running, timeout=3)
+    assert points(reader, "mytube.outbox.last_run_age") == [({}, 0)]
+    clock.now += 45  # the loop is not going round any more
+
+    assert points(reader, "mytube.outbox.last_run_age") == [({}, 45)]
+
+
+async def test_every_run_touches_the_file_a_liveness_probe_looks_at(engine: AsyncEngine, tmp_path: Path):
+    alive = tmp_path / "alive"
+    broker, stop = FakeBroker(), asyncio.Event()
+    outbox_publisher = OutboxPublisher(async_sessionmaker(engine), broker, interval=0.01, heartbeat_file=alive)
+    running = asyncio.create_task(outbox_publisher.run(stop))
+
+    await until(alive.exists)
+    first = alive.stat().st_mtime_ns
+    await until(lambda: alive.stat().st_mtime_ns != first)
+    stop.set()
+    await asyncio.wait_for(running, timeout=3)
