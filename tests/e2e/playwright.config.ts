@@ -23,6 +23,7 @@ export default defineConfig({
       VITE_VIDEO_CATALOG_URL: "http://localhost:8004",
       VITE_VIDEO_STREAMING_URL: "http://localhost:8006",
       VITE_NOTIFICATION_URL: "http://localhost:8005",
+      VITE_USER_URL: "http://localhost:8001",
     },
   },
 });

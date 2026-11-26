@@ -6,7 +6,11 @@ import { z } from "zod";
 import { AuthLayout } from "@/features/auth/AuthLayout";
 import { FloatingField } from "@/features/auth/FloatingField";
 import { logOut } from "@/features/auth/session";
+import { useSession } from "@/features/auth/session-store";
 import { SubmitButton } from "@/features/auth/SubmitButton";
+import { userIdOf } from "@/features/auth/user-id";
+import { ProfileForm } from "@/features/profile/ProfileForm";
+import { useProfile } from "@/features/profile/use-profile";
 
 import { changeEmail, changePassword } from "./change";
 
@@ -129,10 +133,20 @@ function PasswordForm() {
   );
 }
 
+function ProfileSection() {
+  const user = useSession((state) => userIdOf(state.accessToken));
+  const profile = useProfile(user);
+  if (!user || profile.isPending) return null;
+  // A profile that is not made yet (the event of the sign-up is a moment behind) is made by the first save.
+  const current = profile.data ?? { user_id: user, display_name: "", bio: "", avatar: null };
+  return <ProfileForm key={profile.data ? "made" : "not-yet"} profile={current} />;
+}
+
 export function AccountPage() {
   return (
     <AuthLayout title="Account">
       <div className="space-y-10">
+        <ProfileSection />
         <EmailForm />
         <PasswordForm />
         <button

@@ -119,12 +119,15 @@ Done when: a token issued by `auth` is verified by a third-party library using t
 
 **E3-S6 [P5] Email and password change.** An email change publishes `UserEmailChanged` to `identity-events` through the outbox.
 Done when: after a password change all refresh tokens are revoked, and after an email change the event appears in the topic.
+**Status:** done on 2026-11-26: `POST /account/password` and `POST /account/email` (a wrong current password is 403, so the client does not take it for an expired token), `UserEmailChanged` through the outbox.
 
 **E3-S7 [P5] Password reset request.** A single-use, short-lived token, only its hash is stored, `PasswordResetRequested` event in `password-resets`.
 Done when: the response is the same for existing and unknown emails.
+**Status:** done on 2026-11-26: `POST /password-resets`, 202 for every address; only the hash of the token is stored.
 
 **E3-S8 [P5] Setting a new password with the token.**
 Done when: the token cannot be reused or used after expiry, and all of the user's refresh tokens are revoked.
+**Status:** done on 2026-11-26: `POST /password-resets/confirm`, the token is used by one atomic `UPDATE … RETURNING`.
 
 ## E4. Video upload: `video_uploading`
 
@@ -168,6 +171,7 @@ Done when: authors see their own videos in any status.
 
 **E6-S5 [P5] Metadata editing.** The author changes the title and description.
 Done when: only the author can edit.
+**Status:** done on 2026-11-26: `PUT /videos/{video_id}/details` and the event `DetailsChanged`.
 
 **E6-S6 [P3] Event-sourced `Video` aggregate.** Domain events, an append-only event store in Postgres, state rebuilt from the store, transition invariants. Tests in the given / when / then form.
 Done when: invalid transitions (for example, a ready video becoming "uploaded" again) are rejected by the aggregate.
@@ -216,20 +220,25 @@ Done when: an open client tab receives the video-ready notification without a re
 
 **E8-S5 [P5] Directory updates.** A `UserEmailChanged` consumer.
 Done when: after an email change, the next notification goes to the new address.
+**Status:** done on 2026-11-26: `UserEmailChanged` updates the directory and delivers the videos that waited for an address.
 
 **E8-S6 [P5] Password reset email.** On `PasswordResetRequested`.
 Done when: the link in the Mailpit email leads to setting a new password.
+**Status:** done on 2026-11-26: topic `password-resets` (kept 1 hour), the email is sent once for each event.
 
 ## E9. Profiles: `user`
 
 **E9-S1 [P5] Creating profiles.** A `UserRegistered` consumer. The service is built after `auth`, so on first start it replays `identity-events` from the beginning.
 Done when: profiles exist for all users who registered before the service existed.
+**Status:** done on 2026-11-26: the container `user-consumer` reads `identity-events` from its first event.
 
 **E9-S2 [P5] Viewing and editing the profile.**
 Done when: users can edit only their own profile.
+**Status:** done on 2026-11-26: `GET /profiles/{user_id}` is public, `PUT /profile` changes the profile of the access token.
 
 **E9-S3 [P5] Avatar.** Upload via a presigned URL, using the same pattern as video upload.
 Done when: the avatar is shown in the client.
+**Status:** done on 2026-11-26: `POST /profile/avatar` gives a presigned PUT with the length and the kind signed, `POST /profile/avatar/confirm` sets it (decision 0042).
 
 ## E10. Client: `frontend`
 
@@ -258,8 +267,10 @@ Done when: the video-ready notification appears in the UI.
 **Status:** done on 2026-11-25: a toast over the stream of `notification` (0041).
 
 **E10-S8 [P5] Profile and avatar.**
+**Status:** done on 2026-11-26: the name, the bio, and the picture on the account page, the picture in the header, the name of the author on the page of a video; no page of a user yet (idea in `improvements.md`).
 
 **E10-S9 [P5] Password reset.** Requesting a reset and setting a new password from the link.
+**Status:** done on 2026-11-26: `/forgot-password` and `/reset-password`, open to everyone.
 
 ## E11. Reliability and observability
 
