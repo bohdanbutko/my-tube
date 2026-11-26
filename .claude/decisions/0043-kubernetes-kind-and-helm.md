@@ -27,6 +27,13 @@ P6 moves the finished application into a local cluster (E12). The cluster, the w
 - **The buckets and the schemas** are made by the same tasks as for Compose (`storage-buckets`, `schemas-register`) through the ports the kind node publishes on the host (9000, 8081).
 - **The observability stack** (`deploy/observability`, a release of its own: Loki and Tempo stop without their buckets, so it comes after them) runs the same images with the same configuration files as Compose; `mise run cluster:observability` makes the files ConfigMaps, so there is one source. Only the receiver of the logs of the collector differs: it reads the log files of the pods (`deploy/observability/collector-logs.yml`, put in place of the Docker one with `yq`), and the container of a workload is named after it, so its logs have the same name in Loki as in Compose. Grafana needs 640 MB (it was killed at 320).
 
+## The access to the topics (E12-S7)
+
+- **Every process is a user of Kafka.** The listener asks for SCRAM-SHA-512 and the authorizer of Strimzi (`simple`) refuses what no ACL allows, so a new topic is closed to everybody until a user is given it. A workload that uses Kafka says so in the values of its service (`kafka: {write: [...]}` for a publisher, `kafka: {group: ..., read: [...]}` for a consumer), and the chart makes its `KafkaUser` with the ACLs and puts the login in its environment: the rights are next to the service that needs them, not in a list that nobody reads. A consumer also gets the right to write the dead-letter topic of each topic it reads, and every producer the right of an idempotent write.
+- **The services do not know of it.** `common` 0.10.0 builds its Kafka clients with `kafka.client_config`, which adds `KAFKA_SECURITY_PROTOCOL`, `KAFKA_SASL_MECHANISM`, `KAFKA_SASL_USERNAME`, and `KAFKA_SASL_PASSWORD` from the environment when they are set (Compose sets none).
+- **The result** for `password-resets`: only `auth-outbox-publisher` writes it, only `notification-consumer` reads it; `mise run cluster:test acl.py` tries it from inside the cluster (a user that is not named is refused, a client without a login reads nothing). The test message of the allowed write lands in the topic, and its consumer sends it to `password-resets.dlq` as the poison it is.
+- The registry and the exporter of the lag are users too (`schema-registry`, `kafka-exporter`).
+
 ## Consequences
 
 - Helm is one more tool, and its templates are harder to read than plain YAML. The price is a skill that real projects ask for.

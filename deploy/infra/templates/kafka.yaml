@@ -32,6 +32,11 @@ spec:
         port: 9092
         type: internal
         tls: false
+        # every process logs in as a user of its own (a KafkaUser), and the authorizer below lets it do what its ACLs say
+        authentication:
+          type: scram-sha-512
+    authorization:
+      type: simple
     config:
       offsets.topic.replication.factor: 1
       transaction.state.log.replication.factor: 1
@@ -43,3 +48,38 @@ spec:
   entityOperator:
     topicOperator: {}
     userOperator: {}
+---
+# The users of the infrastructure itself. The users of the services are made by their chart (deploy/chart).
+# The registry keeps its schemas in the topic _schemas, which it makes when it is not there.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: schema-registry
+  labels: {strimzi.io/cluster: kafka, app.kubernetes.io/part-of: my-tube}
+spec:
+  authentication: {type: scram-sha-512}
+  authorization:
+    type: simple
+    acls:
+      - resource: {type: topic, name: _schemas, patternType: literal}
+        operations: [Create, Describe, DescribeConfigs, Read, Write]
+      - resource: {type: group, name: schema-registry, patternType: literal}
+        operations: [Read]
+      - resource: {type: cluster}
+        operations: [IdempotentWrite]
+---
+# The exporter of the consumer lag looks at every topic and group and changes none.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: kafka-exporter
+  labels: {strimzi.io/cluster: kafka, app.kubernetes.io/part-of: my-tube}
+spec:
+  authentication: {type: scram-sha-512}
+  authorization:
+    type: simple
+    acls:
+      - resource: {type: topic, name: "*", patternType: literal}
+        operations: [Describe, DescribeConfigs]
+      - resource: {type: group, name: "*", patternType: literal}
+        operations: [Describe]

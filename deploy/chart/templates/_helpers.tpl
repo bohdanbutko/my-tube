@@ -19,6 +19,14 @@ envFrom:
 env:
   - name: OTEL_SERVICE_NAME
     value: {{ .fullname }}
+  {{- if .workload.kafka }}
+  # the user of the workload in Kafka (a KafkaUser of its own, with the ACLs of its `kafka` values): `common` logs in with it
+  - name: KAFKA_SASL_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: {{ .fullname }}
+        key: password
+  {{- end }}
 {{- end }}
 
 {{- define "service.volumes" -}}

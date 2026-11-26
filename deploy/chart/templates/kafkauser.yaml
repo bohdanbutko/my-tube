@@ -1,0 +1,39 @@
+{{- /* The user of a workload in Kafka and what it may do (E12-S7): nothing but what its `kafka` values name. The ACLs
+are next to the service that needs them, not in one list that nobody reads. */ -}}
+{{- range $name, $workload := .Values.workloads }}
+{{- with $workload.kafka }}
+{{- $fullname := include "service.workloadName" (dict "root" $ "name" $name) }}
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: {{ $fullname }}
+  labels:
+    strimzi.io/cluster: kafka
+    app.kubernetes.io/part-of: my-tube
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      {{- range .write }}
+      - resource: {type: topic, name: {{ . }}, patternType: literal}
+        operations: [Describe, Write]
+      {{- end }}
+      {{- range .read }}
+      - resource: {type: topic, name: {{ . }}, patternType: literal}
+        operations: [Describe, Read]
+      # what a consumer cannot handle goes to the dead-letter topic of its topic
+      - resource: {type: topic, name: {{ . }}.dlq, patternType: literal}
+        operations: [Describe, Write]
+      {{- end }}
+      {{- if .group }}
+      - resource: {type: group, name: {{ .group }}, patternType: literal}
+        operations: [Describe, Read]
+      {{- end }}
+      # a producer is idempotent (decision 0032)
+      - resource: {type: cluster}
+        operations: [IdempotentWrite]
+{{- end }}
+{{- end }}

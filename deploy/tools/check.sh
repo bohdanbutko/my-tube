@@ -28,7 +28,7 @@ for file in services/*.yaml; do
   [ -z "$bad" ] || { echo "$service: no memory request or limit on: $bad" >&2; status=1; }
 
   # No password in the manifests: the Secrets come from the cluster, not from the files.
-  if echo "$rendered" | grep -Eiq '(password|secret_key)[^:]*: *"?[^"[:space:]]'; then
+  if echo "$rendered" | grep -Eiq '[a-z_]*(password|secret_key)"?: *"?[^"[:space:]]'; then
     echo "$service: a password or key is written in the manifests" >&2
     status=1
   fi

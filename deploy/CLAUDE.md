@@ -4,7 +4,7 @@ What puts the application in a Kubernetes cluster (epic E12, decision 0043). Pri
 
 ## Status
 
-E12-S1 to E12-S6 are done: the local cluster (`kind`), one Helm chart for all the services and a file of values for each, the infrastructure (Postgres by CloudNativePG, Kafka by Strimzi, the registry, RabbitMQ, the storage, the mail server), the observability stack, and the configuration as ConfigMaps and Secrets. `mise run cluster:install` does everything in order; all 7 e2e scenarios pass against the cluster.
+E12-S1 to E12-S7 are done: the local cluster (`kind`), one Helm chart for all the services and a file of values for each, the infrastructure (Postgres by CloudNativePG, Kafka by Strimzi, the registry, RabbitMQ, the storage, the mail server), the observability stack, and the configuration as ConfigMaps and Secrets. `mise run cluster:install` does everything in order; all 7 e2e scenarios pass against the cluster.
 
 ## What is here
 
@@ -33,11 +33,13 @@ mise run cluster:observability # the collector, Tempo, Loki, Prometheus, Grafana
 mise run cluster:images    # build the images with Compose and load them into the cluster (or name services)
 mise run cluster:deploy    # helm upgrade --install of every service (or name services); the migrations run first
 mise run cluster:install   # all of the above in order, with the buckets and the schemas (stop the Compose stack first)
-mise run cluster:test       # the acceptance tests of the running cluster (E12-S5: the probes, E12-S6: the workers)
+mise run cluster:test       # the acceptance tests of the running cluster (E12-S5: the probes, E12-S6: the workers, E12-S7: the topic ACLs)
 mise run check deploy      # helm lint and the rules of the rendered objects (changes nothing)
 ```
 
 ## Local specifics
+
+- **Kafka has users** (E12-S7, decision 0043): a workload that uses it says what it writes and reads in the `kafka` values of its service, and the chart makes its `KafkaUser` and puts the login in its environment (`common` 0.10.0 reads it).
 
 - **A service is one release.** `service` is the name; the HTTP workload (`http`) is called after it (`auth`), another one `<service>-<workload>` (`auth-outbox-publisher`). The Service of an HTTP workload has the name Compose gave the container, so the addresses in the configuration (`http://auth:8000`) are the same in both.
 - **The configuration** of a workload is a ConfigMap (the values of the service and of the workload), and the Secrets named in `secrets` are read as a whole (every key is a variable). A Secret is never in a file of the repository: `cluster:secrets` makes it from the `.env`. A change of a ConfigMap restarts the pods of the service (a checksum in the template).

@@ -12,4 +12,9 @@ data:
   {{- range $key, $value := merge (dict) (default (dict) $workload.config) $.Values.config }}
   {{ $key }}: {{ $value | toString | quote }}
   {{- end }}
+  {{- if $workload.kafka }}
+  KAFKA_SECURITY_PROTOCOL: SASL_PLAINTEXT
+  KAFKA_SASL_MECHANISM: SCRAM-SHA-512
+  KAFKA_SASL_USERNAME: {{ $fullname | quote }}
+  {{- end }}
 {{- end }}

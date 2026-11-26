@@ -20,6 +20,12 @@ spec:
           env:
             - name: SCHEMA_REGISTRY_HOST_NAME
               valueFrom: {fieldRef: {fieldPath: status.podIP}}
+            - name: KAFKA_PASSWORD
+              valueFrom: {secretKeyRef: {name: schema-registry, key: password}}
+            - {name: SCHEMA_REGISTRY_KAFKASTORE_SECURITY_PROTOCOL, value: SASL_PLAINTEXT}
+            - {name: SCHEMA_REGISTRY_KAFKASTORE_SASL_MECHANISM, value: SCRAM-SHA-512}
+            - name: SCHEMA_REGISTRY_KAFKASTORE_SASL_JAAS_CONFIG
+              value: 'org.apache.kafka.common.security.scram.ScramLoginModule required username="schema-registry" password="$(KAFKA_PASSWORD)";'
             - {name: SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS, value: "kafka-kafka-bootstrap:9092"}
             - {name: SCHEMA_REGISTRY_LISTENERS, value: "http://0.0.0.0:8081"}
             - {name: SCHEMA_REGISTRY_SCHEMA_COMPATIBILITY_LEVEL, value: FULL_TRANSITIVE}
