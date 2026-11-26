@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from mytube_common.auth import Principal
 from pydantic import BaseModel
 
+from user.adapters.inbound.http.errors import invalid_field
 from user.application.change_profile import ChangeProfile
 from user.application.get_profile import GetProfile
 from user.domain.errors import InvalidProfile
@@ -58,8 +59,7 @@ def create_profiles_router(
         try:
             changed = await change_profile(principal.account_id, request.display_name, request.bio)
         except InvalidProfile as error:
-            detail = [{"loc": ["body", error.field], "msg": str(error), "type": f"invalid_{error.field}"}]
-            raise HTTPException(422, detail) from error
+            raise invalid_field(error.field, str(error)) from error
         return profile_response(changed, avatar_bucket)
 
     return router

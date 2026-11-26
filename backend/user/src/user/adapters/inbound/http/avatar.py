@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from mytube_common.auth import Principal
 from pydantic import BaseModel
 
+from user.adapters.inbound.http.errors import invalid_field
 from user.adapters.inbound.http.profiles import ProfileResponse, profile_response
 from user.application.confirm_avatar import ConfirmAvatar
 from user.application.errors import AvatarNotUploaded, InvalidAvatar, StorageUnavailable
@@ -37,10 +38,6 @@ def create_avatar_router(
     confirmation (0036)."""
     router = APIRouter()
 
-    def refused(error: InvalidAvatar) -> HTTPException:
-        detail = [{"loc": ["body", error.field], "msg": str(error), "type": f"invalid_{error.field}"}]
-        return HTTPException(422, detail)
-
     @router.post("/profile/avatar", status_code=201)
     async def start_upload(
         request: AvatarUploadRequest, principal: Annotated[Principal, Depends(current_account)]
@@ -49,7 +46,7 @@ def create_avatar_router(
         try:
             upload = start(principal.account_id, request.content_type, request.size)
         except InvalidAvatar as error:
-            raise refused(error) from error
+            raise invalid_field(error.field, str(error)) from error
         return AvatarUploadResponse(
             key=upload.key, url=upload.url, headers=upload.headers, expires_in=int(upload.lifetime.total_seconds())
         )
@@ -62,7 +59,7 @@ def create_avatar_router(
         try:
             profile = await confirm(principal.account_id, request.key)
         except InvalidAvatar as error:
-            raise refused(error) from error
+            raise invalid_field(error.field, str(error)) from error
         except AvatarNotUploaded as error:
             raise HTTPException(409, "No picture under this key") from error
         except StorageUnavailable as error:

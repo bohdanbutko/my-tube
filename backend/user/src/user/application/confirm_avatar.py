@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import datetime
 from uuid import UUID
 
 from user.application.errors import AvatarNotUploaded, InvalidAvatar
@@ -14,9 +14,12 @@ class ConfirmAvatar:
     a sane size. The storage already refused a body of another length than its URL was made for; this is a second
     line."""
 
-    def __init__(self, unit_of_work: Callable[[], UnitOfWork], storage: AvatarStorage) -> None:
+    def __init__(
+        self, unit_of_work: Callable[[], UnitOfWork], storage: AvatarStorage, now: Callable[[], datetime]
+    ) -> None:
         self._unit_of_work = unit_of_work
         self._storage = storage
+        self._now = now
 
     async def __call__(self, user_id: UUID, key: str) -> Profile:
         if not key.startswith(f"{user_id}/"):
@@ -25,7 +28,7 @@ class ConfirmAvatar:
         if size is None or not 0 < size <= MAX_AVATAR_SIZE:
             raise AvatarNotUploaded
         async with self._unit_of_work() as work:
-            profile = await work.profiles.find(user_id) or Profile.first(user_id, datetime.now(UTC))
+            profile = await work.profiles.find(user_id) or Profile.first(user_id, self._now())
             changed = profile.with_avatar(key)
             await work.profiles.save(changed)
             await work.commit()

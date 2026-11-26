@@ -32,7 +32,7 @@ def start(storage) -> StartAvatarUpload:
 
 @pytest.fixture
 def confirm(database, storage) -> ConfirmAvatar:
-    return ConfirmAvatar(lambda: InMemoryUnitOfWork(database), storage)
+    return ConfirmAvatar(lambda: InMemoryUnitOfWork(database), storage, lambda: NOW)
 
 
 @pytest.fixture

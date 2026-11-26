@@ -64,7 +64,9 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
         create_profiles_router(current_account, GetProfile(unit_of_work), ChangeProfile(unit_of_work, _now), bucket)
     )
     app.include_router(
-        create_avatar_router(current_account, StartAvatarUpload(storage), ConfirmAvatar(unit_of_work, storage), bucket)
+        create_avatar_router(
+            current_account, StartAvatarUpload(storage), ConfirmAvatar(unit_of_work, storage, _now), bucket
+        )
     )
 
     # Middlewares
