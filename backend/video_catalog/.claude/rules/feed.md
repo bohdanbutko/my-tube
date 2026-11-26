@@ -32,7 +32,7 @@ The answer has the id, title, description, author id, `ready_at`, the duration, 
 
 ## My videos (E6-S4)
 
-`GET /me/videos?cursor=&limit=` is the one endpoint that needs an access token (the same JWKS check as `video_uploading`, `presentation/http/authentication.py`; a missing or bad token is a 401, keys of `auth` that cannot be had a 503). It answers `{items, next_cursor}`: the videos of the author in the token, in **any** status, newest upload first.
+`GET /me/videos?cursor=&limit=` is the one endpoint that needs an access token (the JWKS check of `mytube_common.http.create_current_account`; a missing or bad token is a 401, keys of `auth` that cannot be had a 503). It answers `{items, next_cursor}`: the videos of the author in the token, in **any** status, newest upload first.
 
 - **A query like the feed** (`GetMyVideosHandler`, `MyVideosReadModel`, `PostgresMyVideosReadModel`); the page is cut by the same `cut_page` and the cursor is the same opaque string (`presentation/http/cursor.py`).
 - **The order is the time of the upload** (`uploaded_at`, the time of the `VideoUploaded` event), then the id: the feed's `ready_at` does not exist while a video is processing. The index is `videos_by_author (author_id, uploaded_at DESC, video_id DESC)`. A video whose upload event has not been read has no author and is not listed. Migration `a3c1f0b8d2e4` fills `uploaded_at` of the old videos with `ready_at` (the real time was not kept), or with the time of the migration.

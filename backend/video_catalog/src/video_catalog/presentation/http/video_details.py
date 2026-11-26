@@ -4,6 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from mytube_common.auth import Principal
+from mytube_common.http import invalid_field
 from pydantic import BaseModel
 
 from video_catalog.application.commands.change_video_details import ChangeVideoDetails, ChangeVideoDetailsHandler
@@ -36,8 +37,7 @@ def create_video_details_router(
         except NotTheAuthor as error:
             raise HTTPException(403, "Only the author can change the video") from error
         except InvalidDetails as error:
-            detail = [{"loc": ["body", error.field], "msg": str(error), "type": f"invalid_{error.field}"}]
-            raise HTTPException(422, detail) from error
+            raise invalid_field(error.field, str(error)) from error
         return Response(status_code=204)
 
     return router
