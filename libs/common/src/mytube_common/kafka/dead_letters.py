@@ -6,6 +6,7 @@ from confluent_kafka import Message, Producer
 from sqlalchemy.exc import InterfaceError, OperationalError
 
 from mytube_common.kafka.broker import produce_and_wait
+from mytube_common.kafka.security import client_config
 
 log = logging.getLogger(__name__)
 
@@ -52,7 +53,7 @@ class DeadLetters:
     """Keeps the messages a consumer gave up on, as they came, with what is needed to understand and resend them."""
 
     def __init__(self, bootstrap_servers: str, group_id: str) -> None:
-        self._producer = Producer({"bootstrap.servers": bootstrap_servers, "enable.idempotence": True})
+        self._producer = Producer(client_config(bootstrap_servers, {"enable.idempotence": True}))
         self._group_id = group_id
 
     async def send(self, message: Message, error: BaseException, attempts: int) -> None:

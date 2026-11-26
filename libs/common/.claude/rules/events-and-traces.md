@@ -21,3 +21,7 @@ paths:
 - **Events:** `mytube.events.handled{topic,type,result}` (`handled`, `dead_lettered`) and `mytube.events.retried{topic,type}` of `KafkaEventConsumer`.
 - **The outbox:** `mytube.outbox.unpublished`, a gauge with the number of events saved and not published yet, measured after every run of the publisher (a growing number means the broker is down).
 - In Prometheus these are `http_server_duration_milliseconds_*`, `mytube_events_handled_total`, `mytube_events_retried_total`, and `mytube_outbox_unpublished`, with the service in the `service_name` label.
+
+# The login to Kafka (E12-S7, 0.10.0)
+
+`KafkaEventBroker`, `KafkaEventConsumer`, and the dead letters build their client configuration with `kafka.client_config(servers, settings)`, which adds the login of the environment: `KAFKA_SECURITY_PROTOCOL` (for example `SASL_PLAINTEXT`), `KAFKA_SASL_MECHANISM` (`SCRAM-SHA-512`), `KAFKA_SASL_USERNAME`, and `KAFKA_SASL_PASSWORD`. A process without `KAFKA_SECURITY_PROTOCOL` talks plain (Compose, the tests); a SASL protocol with a part of the login missing stops the process at start. The services do not know of it: the cluster gives every process its own user (`deploy/chart`, the ACLs of `values`), and the environment does the rest.

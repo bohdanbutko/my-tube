@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="The acceptance tests of the cluster (E12): they break things in the running cluster and look at what happens; name a test to run only it"
+set -euo pipefail
+
+cd deploy/tests
+if [ "$#" -gt 0 ]; then tests=("$@"); else tests=(probes.sh workers.py); fi
+for test in "${tests[@]}"; do
+  echo "== $test"
+  "./$test"
+done

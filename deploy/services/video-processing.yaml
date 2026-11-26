@@ -14,6 +14,7 @@ workloads:
       VIDEO_PROCESSING_SCHEMA_REGISTRY_URL: http://schema-registry:8081
   worker:
     command: [python, -m, video_processing.worker]
+    replicas: 2 # several workers take jobs from the one queue; a job a stopped worker had goes back to it (0037)
     terminationGracePeriodSeconds: 45 # longer than the grace period of the worker (25 s) and the give-back after it
     resources:
       requests: {cpu: 200m, memory: 256Mi}
