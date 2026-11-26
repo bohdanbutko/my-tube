@@ -10,16 +10,6 @@ IDENTITY_EVENTS = "identity-events"
 PASSWORD_RESETS = "password-resets"
 
 
-class OutboxEvents:
-    """Collects the events of a unit of work; the unit of work writes them to the outbox on commit."""
-
-    def __init__(self) -> None:
-        self.collected: list[DomainEvent] = []
-
-    def add(self, event: DomainEvent) -> None:
-        self.collected.append(event)
-
-
 def _message(topic: str, type: str, user_id: UUID, fields: dict[str, Any]) -> tuple[str, EventEnvelope]:
     envelope = EventEnvelope.create(
         type=f"mytube.auth.{type}", source=SOURCE, key=str(user_id), payload={"user_id": str(user_id), **fields}

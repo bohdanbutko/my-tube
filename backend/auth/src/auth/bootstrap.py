@@ -4,21 +4,18 @@ from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from mytube_common.http import create_ready_router, database_is_up, health_router, register_validation_error_handler
 from mytube_common.observability import setup_observability
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from auth.adapters.inbound.http.account import create_account_router
 from auth.adapters.inbound.http.accounts import create_accounts_router
-from auth.adapters.inbound.http.errors import register_error_handlers
-from auth.adapters.inbound.http.health import router as health_router
 from auth.adapters.inbound.http.jwks import create_jwks_router
 from auth.adapters.inbound.http.login import create_login_router
 from auth.adapters.inbound.http.password_reset import create_password_reset_router
-from auth.adapters.inbound.http.ready import create_ready_router
 from auth.adapters.inbound.http.session import create_session_router
 from auth.adapters.outbound.argon2_hasher import Argon2PasswordHasher
 from auth.adapters.outbound.jwt_access_tokens import JwtAccessTokens
-from auth.adapters.outbound.postgres.readiness import database_is_up
 from auth.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
 from auth.application.change_email import ChangeEmail
 from auth.application.change_password import ChangePassword
@@ -65,7 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(lifespan=lifespan)
     setup_observability(app)
-    register_error_handlers(app)
+    register_validation_error_handler(app)
 
     # Routers
     app.include_router(health_router)

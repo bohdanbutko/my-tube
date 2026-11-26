@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Response
+from mytube_common.http import invalid_field
 from pydantic import BaseModel, SecretStr
 
-from auth.adapters.inbound.http.errors import invalid_input
 from auth.application.errors import InvalidResetToken
 from auth.application.request_password_reset import RequestPasswordReset
 from auth.application.reset_password import ResetPassword
@@ -38,7 +38,7 @@ def create_password_reset_router(
         try:
             await reset_password(request.token.get_secret_value(), request.new_password.get_secret_value())
         except InvalidPassword as error:
-            raise invalid_input("new_password", error) from error
+            raise invalid_field("new_password", str(error)) from error
         except InvalidResetToken as error:
             raise HTTPException(400, "The link is unknown, used, or old") from error
         return Response(status_code=204)

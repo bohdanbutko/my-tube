@@ -1,9 +1,9 @@
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
+from mytube_common.http import invalid_field
 from pydantic import BaseModel, SecretStr
 
-from auth.adapters.inbound.http.errors import invalid_input
 from auth.application.errors import EmailAlreadyRegistered
 from auth.application.register_account import RegisterAccount
 from auth.domain.errors import InvalidEmail, InvalidPassword
@@ -26,9 +26,9 @@ def create_accounts_router(register_account: RegisterAccount) -> APIRouter:
         try:
             account_id = await register_account(request.email, request.password.get_secret_value())
         except InvalidEmail as error:
-            raise invalid_input("email", error) from error
+            raise invalid_field("email", str(error)) from error
         except InvalidPassword as error:
-            raise invalid_input("password", error) from error
+            raise invalid_field("password", str(error)) from error
         except EmailAlreadyRegistered as error:
             raise HTTPException(status_code=409, detail="The email is already registered") from error
         return AccountCreated(id=account_id)
