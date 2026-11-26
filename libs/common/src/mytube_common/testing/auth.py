@@ -13,6 +13,7 @@ from jwt.algorithms import ECAlgorithm
 from mytube_common.auth import JwksClient, JwtVerifier
 
 ISSUER = "mytube-auth"
+AUDIENCE = "mytube"
 JWKS_URL = "http://auth.test/.well-known/jwks.json"
 
 
@@ -32,6 +33,7 @@ class SigningKey:
         claims: dict[str, Any] = {
             "sub": str(account_id or uuid4()),
             "iss": ISSUER,
+            "aud": AUDIENCE,
             "iat": now,
             "exp": now + 900,
         } | changes
@@ -79,4 +81,4 @@ def jwks_http(*keys: SigningKey, down: bool = False) -> httpx.AsyncClient:
 
 
 def verifier_with(*keys: SigningKey, down: bool = False) -> JwtVerifier:
-    return JwtVerifier(JwksClient(JWKS_URL, jwks_http(*keys, down=down)), issuer=ISSUER)
+    return JwtVerifier(JwksClient(JWKS_URL, jwks_http(*keys, down=down)), issuer=ISSUER, audience=AUDIENCE)

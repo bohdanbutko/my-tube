@@ -20,7 +20,8 @@ paths:
 - **HTTP (RED):** the FastAPI instrumentation measures every request as `http.server.duration` (the count is the rate, the status the errors, the buckets the duration). A view keeps only `http.method` and `http.status_code` on these: the address has ids in it, and every id would be a series of its own in Prometheus. The health checks are not measured.
 - **Events:** `mytube.events.handled{topic,type,result}` (`handled`, `dead_lettered`) and `mytube.events.retried{topic,type}` of `KafkaEventConsumer`.
 - **The outbox:** `mytube.outbox.unpublished`, a gauge with the number of events saved and not published yet, measured after every run of the publisher (a growing number means the broker is down).
-- In Prometheus these are `http_server_duration_milliseconds_*`, `mytube_events_handled_total`, `mytube_events_retried_total`, and `mytube_outbox_unpublished`, with the service in the `service_name` label.
+- **The publisher itself (E14-S4, 0.11.0):** `mytube.outbox.oldest_unpublished_age` (how many seconds the oldest unpublished event has waited) and `mytube.outbox.last_run_age` (seconds since the loop of the publisher last went round). Both are worked out when read, so a publisher that hangs shows them growing instead of freezing. Each run also touches the file `OutboxPublisherConfig.heartbeat_file` (default `/tmp/outbox-publisher.alive`): a liveness probe looks at its age.
+- In Prometheus these are `http_server_duration_milliseconds_*`, `mytube_events_handled_total`, `mytube_events_retried_total`, `mytube_outbox_unpublished`, `mytube_outbox_oldest_unpublished_age_seconds`, and `mytube_outbox_last_run_age_seconds`, with the service in the `service_name` label.
 
 # The login to Kafka (E12-S7, 0.10.0)
 

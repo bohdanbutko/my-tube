@@ -11,7 +11,7 @@ from mytube_common.http import (
     invalid_field,
     register_validation_error_handler,
 )
-from mytube_common.testing.auth import ISSUER, JWKS_URL, FakeAuth, SigningKey
+from mytube_common.testing.auth import AUDIENCE, ISSUER, JWKS_URL, FakeAuth, SigningKey
 
 
 class Login(BaseModel):
@@ -19,7 +19,7 @@ class Login(BaseModel):
 
 
 def app_with(auth: FakeAuth) -> TestClient:
-    verifier = JwtVerifier(JwksClient(JWKS_URL, auth.http()), issuer=ISSUER)
+    verifier = JwtVerifier(JwksClient(JWKS_URL, auth.http()), issuer=ISSUER, audience=AUDIENCE)
     current_account = create_current_account(verifier)
     router = APIRouter()
 

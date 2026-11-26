@@ -1,6 +1,7 @@
 import asyncio
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -17,6 +18,7 @@ class OutboxPublisherConfig:
     schemas: Mapping[str, str]  # by the full record name, see `load_schemas`
     batch_size: int = 100
     interval: float = 1.0  # the pause, in seconds, when there is nothing to publish or a run failed
+    heartbeat_file: Path = Path("/tmp/outbox-publisher.alive")  # touched by every run, see the liveness probe
 
 
 async def publish_outbox_until(stop: asyncio.Event, config: OutboxPublisherConfig) -> None:
@@ -24,7 +26,9 @@ async def publish_outbox_until(stop: asyncio.Event, config: OutboxPublisherConfi
     engine = create_async_engine(config.database_url)
     broker = KafkaEventBroker(config.bootstrap_servers, config.registry_url, config.schemas)
     try:
-        await OutboxPublisher(async_sessionmaker(engine), broker, config.batch_size, config.interval).run(stop)
+        await OutboxPublisher(
+            async_sessionmaker(engine), broker, config.batch_size, config.interval, heartbeat_file=config.heartbeat_file
+        ).run(stop)
     finally:
         await broker.close()
         await engine.dispose()
