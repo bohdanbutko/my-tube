@@ -4,6 +4,6 @@ from mytube_common.events import EventEnvelope
 
 
 class EventBroker(Protocol):
-    """Where the outbox publisher sends the events; the Kafka implementation comes with E2-S4."""
+    """Where the outbox publisher sends the events (`KafkaEventBroker` in production)."""
 
     async def publish(self, topic: str, envelope: EventEnvelope) -> None: ...

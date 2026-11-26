@@ -1,4 +1,3 @@
-import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -6,7 +5,7 @@ from datetime import UTC, datetime
 from confluent_kafka import Message, Producer
 from sqlalchemy.exc import InterfaceError, OperationalError
 
-from mytube_common.kafka.broker import DELIVERY_TIMEOUT, settle_delivery
+from mytube_common.kafka.broker import produce_and_wait
 
 log = logging.getLogger(__name__)
 
@@ -68,22 +67,14 @@ class DeadLetters:
             "dlq_consumer_group": self._group_id,
             "dlq_time": datetime.now(UTC).isoformat(),
         }
-        loop = asyncio.get_running_loop()
-        delivered = loop.create_future()
-
-        def on_delivery(failure, _message) -> None:  # runs in the thread of librdkafka
-            loop.call_soon_threadsafe(settle_delivery, delivered, failure)
-
-        self._producer.produce(
+        await produce_and_wait(
+            self._producer,
             f"{topic}{DEAD_LETTER_SUFFIX}",
+            "the dead letter",
             value=message.value(),
             key=message.key(),
             headers=[*header_bytes(message).items(), *((name, value.encode()) for name, value in details.items())],
-            on_delivery=on_delivery,
         )
-        if await loop.run_in_executor(None, self._producer.flush, DELIVERY_TIMEOUT):
-            raise TimeoutError(f"the dead letter was not delivered in {DELIVERY_TIMEOUT} seconds")
-        await delivered
         log.warning(
             "an event was sent to the dead-letter topic",
             extra={"topic": topic, "offset": message.offset(), "attempts": attempts, "error": description},

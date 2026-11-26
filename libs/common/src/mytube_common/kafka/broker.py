@@ -1,6 +1,7 @@
 import asyncio
 from collections.abc import Mapping
 from dataclasses import replace
+from typing import Any
 
 from confluent_kafka import KafkaException, Producer
 from confluent_kafka.schema_registry import AsyncSchemaRegistryClient, topic_record_subject_name_strategy
@@ -36,6 +37,21 @@ def settle_delivery(future: asyncio.Future[None], error: object) -> None:
         future.set_result(None)
 
 
+async def produce_and_wait(producer: Producer, topic: str, what: str, **message: Any) -> None:
+    """Sends one message and returns when Kafka has acknowledged it; `what` names it in the error of a timeout."""
+    loop = asyncio.get_running_loop()
+    delivered = loop.create_future()
+
+    def on_delivery(error, _message) -> None:  # runs in the thread of librdkafka
+        loop.call_soon_threadsafe(settle_delivery, delivered, error)
+
+    producer.produce(topic, on_delivery=on_delivery, **message)
+    # ponytail: one message at a time, as the outbox publisher publishes them; batch if throughput matters
+    if await loop.run_in_executor(None, producer.flush, DELIVERY_TIMEOUT):
+        raise TimeoutError(f"{what} was not delivered in {DELIVERY_TIMEOUT} seconds")
+    await delivered
+
+
 class KafkaEventBroker:
     """Publishes an event to Kafka: the attributes as `ce_*` headers, the key as the key, the payload as Avro."""
 
@@ -68,24 +84,14 @@ class KafkaEventBroker:
     async def _publish(self, topic: str, envelope: EventEnvelope) -> None:
         serializer = await self._serializer(envelope.type)
         value = await serializer(dict(envelope.payload), SerializationContext(topic, MessageField.VALUE))
-
-        loop = asyncio.get_running_loop()
-        delivered = loop.create_future()
-
-        def on_delivery(error, _message) -> None:  # runs in the thread of librdkafka
-            loop.call_soon_threadsafe(settle_delivery, delivered, error)
-
-        self._producer.produce(
+        await produce_and_wait(
+            self._producer,
             topic,
+            f"the event {envelope.id}",
             value=value,
             key=envelope.key.encode(),
             headers=list(envelope.to_headers().items()),
-            on_delivery=on_delivery,
         )
-        # ponytail: one event at a time, as the outbox publisher publishes them; batch if throughput matters
-        if await loop.run_in_executor(None, self._producer.flush, DELIVERY_TIMEOUT):
-            raise TimeoutError(f"the event {envelope.id} was not delivered in {DELIVERY_TIMEOUT} seconds")
-        await delivered
 
     async def close(self) -> None:
         await asyncio.get_running_loop().run_in_executor(None, self._producer.flush, DELIVERY_TIMEOUT)
