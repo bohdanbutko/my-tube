@@ -3,10 +3,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from mytube_common.http import create_ready_router, database_is_up, health_router
+from mytube_common.http import database_is_up
 from mytube_common.observability import setup_observability
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from video_processing.adapters.inbound.http.health import router as health_router
+from video_processing.adapters.inbound.http.ready import create_ready_router
 from video_processing.adapters.outbound.rabbitmq.readiness import broker_is_up
 from video_processing.settings import Settings
 

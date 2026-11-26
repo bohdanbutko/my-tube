@@ -5,10 +5,12 @@ import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from mytube_common.auth import JwksClient, JwtVerifier
-from mytube_common.http import create_current_account, create_ready_router, database_is_up, health_router
+from mytube_common.http import create_current_account, database_is_up
 from mytube_common.observability import setup_observability
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from notification.adapters.inbound.http.health import router as health_router
+from notification.adapters.inbound.http.ready import create_ready_router
 from notification.adapters.inbound.http.stream import create_stream_router
 from notification.adapters.outbound.postgres.inbox_reader import PostgresInboxReader
 from notification.settings import Settings
