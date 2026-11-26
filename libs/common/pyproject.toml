@@ -1,12 +1,13 @@
 [project]
 name = "mytube-common"
-version = "0.7.0"
-description = "Infrastructure code shared by the my-tube services: events, outbox, Kafka, observability, verification of access tokens"
+version = "0.8.0"
+description = "Infrastructure code shared by the my-tube services: events, outbox, Kafka, observability, verification of access tokens, the common parts of an HTTP service"
 readme = "README.md"
 authors = [{ name = "Bohdan Butko", email = "bohdanbutko@gmail.com" }]
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "confluent-kafka[avro,schemaregistry]>=2.16.0",
+    "fastapi>=0.143.2",
     "httpx>=0.28.1",
     "opentelemetry-exporter-otlp-proto-http>=1.45.1",
     "opentelemetry-instrumentation-fastapi>=0.66b1",
@@ -26,7 +27,6 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "fastapi>=0.143.2",
     "psycopg[binary]>=3.3.6",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",

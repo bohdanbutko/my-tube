@@ -1,4 +1,4 @@
-"""A fake `auth` for the tests of the verification: signing keys, tokens, and a JWKS endpoint that counts calls."""
+"""A fake `auth` for the tests of the services that verify access tokens: signing keys, tokens, and a JWKS endpoint."""
 
 import asyncio
 import time
@@ -10,7 +10,9 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric import ec
 from jwt.algorithms import ECAlgorithm
 
-ISSUER = "my-tube-auth"
+from mytube_common.auth import JwksClient, JwtVerifier
+
+ISSUER = "mytube-auth"
 JWKS_URL = "http://auth.test/.well-known/jwks.json"
 
 
@@ -67,3 +69,14 @@ class Clock:
 
     def advance(self, seconds: float) -> None:
         self.now += seconds
+
+
+def jwks_http(*keys: SigningKey, down: bool = False) -> httpx.AsyncClient:
+    """An HTTP client with a fake auth behind it, serving the keys; `down` makes that auth refuse every request."""
+    auth = FakeAuth(*keys)
+    auth.down = down
+    return auth.http()
+
+
+def verifier_with(*keys: SigningKey, down: bool = False) -> JwtVerifier:
+    return JwtVerifier(JwksClient(JWKS_URL, jwks_http(*keys, down=down)), issuer=ISSUER)
