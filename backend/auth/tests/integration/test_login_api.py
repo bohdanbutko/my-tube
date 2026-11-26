@@ -12,8 +12,8 @@ from in_memory import (
     InMemoryDatabase,
     InMemoryUnitOfWork,
 )
+from mytube_common.http import register_validation_error_handler
 
-from auth.adapters.inbound.http.errors import register_error_handlers
 from auth.adapters.inbound.http.login import create_login_router
 from auth.application.login import Login
 from auth.application.register_account import RegisterAccount
@@ -24,7 +24,7 @@ def make_client(cookie_secure: bool = True) -> TestClient:
     register_account = RegisterAccount(lambda: InMemoryUnitOfWork(database), hasher, lambda: NOW)
     login = Login(lambda: InMemoryUnitOfWork(database), hasher, FakeAccessTokens(), lambda: NOW, REFRESH_LIFETIME)
     app = FastAPI()
-    register_error_handlers(app)
+    register_validation_error_handler(app)
     app.include_router(create_login_router(login, cookie_secure, REFRESH_LIFETIME))
     client = TestClient(app, base_url="https://testserver")
     asyncio.run(register_account("ada@example.com", PASSWORD))

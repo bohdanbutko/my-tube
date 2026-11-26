@@ -12,9 +12,9 @@ from in_memory import (
     InMemoryDatabase,
     InMemoryUnitOfWork,
 )
+from mytube_common.http import register_validation_error_handler
 
 from auth.adapters.inbound.http.account import create_account_router
-from auth.adapters.inbound.http.errors import register_error_handlers
 from auth.application.change_email import ChangeEmail
 from auth.application.change_password import ChangePassword
 from auth.application.login import Login
@@ -32,7 +32,7 @@ class Service:
         self.login = Login(self._work, self.hasher, tokens, lambda: NOW, REFRESH_LIFETIME)
         self.register = RegisterAccount(self._work, self.hasher, lambda: NOW)
         app = FastAPI()
-        register_error_handlers(app)
+        register_validation_error_handler(app)
         router = create_account_router(
             ChangePassword(self._work, self.hasher, lambda: NOW), ChangeEmail(self._work, self.hasher), tokens
         )

@@ -12,8 +12,8 @@ from in_memory import (
     InMemoryDatabase,
     InMemoryUnitOfWork,
 )
+from mytube_common.http import register_validation_error_handler
 
-from auth.adapters.inbound.http.errors import register_error_handlers
 from auth.adapters.inbound.http.login import create_login_router
 from auth.adapters.inbound.http.session import create_session_router
 from auth.application.login import Login
@@ -34,7 +34,7 @@ def client() -> TestClient:
 
     login = Login(unit_of_work, hasher, access_tokens, now, REFRESH_LIFETIME)
     app = FastAPI()
-    register_error_handlers(app)
+    register_validation_error_handler(app)
     app.include_router(create_login_router(login, True, REFRESH_LIFETIME))
     refresh_access_token = RefreshAccessToken(unit_of_work, access_tokens, now)
     app.include_router(create_session_router(refresh_access_token, Logout(unit_of_work, now), True))

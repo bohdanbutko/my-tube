@@ -13,8 +13,8 @@ from in_memory import (
     InMemoryDatabase,
     InMemoryUnitOfWork,
 )
+from mytube_common.http import register_validation_error_handler
 
-from auth.adapters.inbound.http.errors import register_error_handlers
 from auth.adapters.inbound.http.password_reset import create_password_reset_router
 from auth.application.login import Login
 from auth.application.register_account import RegisterAccount
@@ -32,7 +32,7 @@ class Service:
         self.database, hasher = InMemoryDatabase(), FakePasswordHasher()
         self.login = Login(self._work, hasher, FakeAccessTokens(), lambda: NOW, REFRESH_LIFETIME)
         app = FastAPI()
-        register_error_handlers(app)
+        register_validation_error_handler(app)
         router = create_password_reset_router(
             RequestPasswordReset(self._work, lambda: NOW, timedelta(minutes=30), "http://x/reset"),
             ResetPassword(self._work, hasher, lambda: NOW),

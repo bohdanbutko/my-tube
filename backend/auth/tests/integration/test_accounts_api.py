@@ -2,9 +2,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from in_memory import NOW, PASSWORD, FakePasswordHasher, InMemoryDatabase, InMemoryUnitOfWork
+from mytube_common.http import register_validation_error_handler
 
 from auth.adapters.inbound.http.accounts import create_accounts_router
-from auth.adapters.inbound.http.errors import register_error_handlers
 from auth.application.register_account import RegisterAccount
 
 
@@ -17,7 +17,7 @@ def database() -> InMemoryDatabase:
 def client(database: InMemoryDatabase) -> TestClient:
     register_account = RegisterAccount(lambda: InMemoryUnitOfWork(database), FakePasswordHasher(), lambda: NOW)
     app = FastAPI()
-    register_error_handlers(app)
+    register_validation_error_handler(app)
     app.include_router(create_accounts_router(register_account))
     return TestClient(app)
 

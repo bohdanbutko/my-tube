@@ -4,9 +4,9 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from mytube_common.http import invalid_field
 from pydantic import BaseModel, SecretStr
 
-from auth.adapters.inbound.http.errors import invalid_input
 from auth.application.change_email import ChangeEmail
 from auth.application.change_password import ChangePassword
 from auth.application.errors import EmailAlreadyRegistered, InvalidAccessToken, InvalidCredentials
@@ -63,7 +63,7 @@ def create_account_router(
                 account_id, request.current_password.get_secret_value(), request.new_password.get_secret_value()
             )
         except InvalidPassword as error:
-            raise invalid_input("new_password", error) from error
+            raise invalid_field("new_password", str(error)) from error
         except InvalidCredentials as error:
             raise HTTPException(403, WRONG_PASSWORD) from error
         return Response(status_code=204)
@@ -73,7 +73,7 @@ def create_account_router(
         try:
             await change_email(account_id, request.password.get_secret_value(), request.new_email)
         except InvalidEmail as error:
-            raise invalid_input("new_email", error) from error
+            raise invalid_field("new_email", str(error)) from error
         except InvalidCredentials as error:
             raise HTTPException(403, WRONG_PASSWORD) from error
         except EmailAlreadyRegistered as error:
