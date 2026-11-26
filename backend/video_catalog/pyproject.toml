@@ -18,7 +18,7 @@ dependencies = [
 # A tag, not a branch: the service moves to a new version of the library only when this tag is changed on purpose.
 # After changing it: uv lock --upgrade-package mytube-common
 [tool.uv.sources]
-mytube-common = { git = "ssh://git@github.com/bohdanbutko/my-tube.git", subdirectory = "libs/common", tag = "common-v0.8.0" }
+mytube-common = { git = "ssh://git@github.com/bohdanbutko/my-tube.git", subdirectory = "libs/common", tag = "common-v0.9.0" }
 
 [build-system]
 requires = ["uv_build>=0.12.21,<0.13.0"]
