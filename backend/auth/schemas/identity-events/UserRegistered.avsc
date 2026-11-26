@@ -5,6 +5,7 @@
   "doc": "A user signed up. Published to identity-events with the user id as the key.",
   "fields": [
     { "name": "user_id", "type": "string", "doc": "The id of the account, a UUID" },
-    { "name": "email", "type": "string", "doc": "The normalized (lowercase) email address" }
+    { "name": "email", "type": "string", "doc": "The normalized (lowercase) email address" },
+    { "name": "nickname", "type": "string", "doc": "A required field without a default breaks the old readers" }
   ]
 }
