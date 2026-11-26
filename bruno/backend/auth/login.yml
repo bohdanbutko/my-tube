@@ -18,6 +18,8 @@ runtime:
         // The access token for the requests of the other services. The refresh token is a cookie that Bruno keeps itself.
         if (res.status === 200) {
           bru.setVar("access_token", res.body.access_token);
+          // The account id is the `sub` of the token; the profile of the user is found by it.
+          bru.setVar("user_id", JSON.parse(Buffer.from(res.body.access_token.split(".")[1], "base64url").toString()).sub);
         }
   assertions:
     - expression: res.status

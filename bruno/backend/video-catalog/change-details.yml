@@ -1,0 +1,25 @@
+info:
+  name: change the title and description of the last video
+  type: http
+  seq: 6
+
+http:
+  method: PUT
+  url: "{{video_catalog_url}}/videos/{{video_id}}/details"
+  body:
+    type: json
+    data: '{"title": "A better title", "description": "A better text"}'
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

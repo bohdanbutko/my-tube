@@ -1,0 +1,34 @@
+info:
+  name: start the avatar upload
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{user_url}}/profile/avatar"
+  body:
+    type: json
+    data: '{"content_type": "image/png", "size": 1000}'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // Send the file with: curl -X PUT -H "Content-Type: image/png" --data-binary @picture.png "<avatar_upload_url>"
+        // (the size must be the exact length of the file, and the picture the kind that was declared).
+        if (res.status === 201) {
+          bru.setVar("avatar_key", res.body.key);
+          bru.setVar("avatar_upload_url", res.body.url);
+        }
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
