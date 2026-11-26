@@ -1,8 +1,8 @@
 import json
-from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 from mytube_common.events import EventEnvelope
+from mytube_common.kafka import Handler
 
 from video_catalog.application.commands.mark_video_failed import MarkVideoFailed, MarkVideoFailedHandler
 from video_catalog.application.commands.mark_video_ready import MarkVideoReady, MarkVideoReadyHandler
@@ -60,8 +60,6 @@ READER_SCHEMAS = {
     ),
     FAILED: _record("VideoFailed", "mytube.video_processing", _strings("video_id", "reason", "message")),
 }
-
-Handler = Callable[[EventEnvelope], Awaitable[None]]
 
 
 def video_event_handlers(
