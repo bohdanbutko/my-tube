@@ -29,3 +29,4 @@
 - Browsers differ on the `Secure` cookies over plain HTTP on `localhost`, hence the setting.
 - Rotating the signing key means publishing several public keys in the JWKS; the `kid` is there for it.
 - Nothing limits the number of login attempts yet (rate limiting and lockout are a later step).
+- Rotation has a grace window (I-50): a token that a refresh replaced gets a pair of its own for `AUTH_REFRESH_GRACE` (10 s) after the refresh, because two tabs of one browser send the same cookie at the same moment. Only a replaced token counts (`replaced_by`); a token revoked by a logout or a password change is never a retry. For those seconds a stolen old cookie works too.

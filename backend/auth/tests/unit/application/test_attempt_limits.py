@@ -4,6 +4,7 @@ import pytest
 from in_memory import (
     NOW,
     PASSWORD,
+    REFRESH_GRACE,
     REFRESH_LIFETIME,
     FakeAccessTokens,
     FakePasswordHasher,
@@ -132,7 +133,9 @@ async def test_refreshing_with_tokens_that_do_not_work_is_limited_by_address_and
     database: InMemoryDatabase, limiter: AttemptLimiter, clock: Clock, login: Login
 ):
     session = await login(ADA, PASSWORD)
-    refresh = RefreshAccessToken(lambda: InMemoryUnitOfWork(database), FakeAccessTokens(), clock, REFRESH_LIFETIME)
+    refresh = RefreshAccessToken(
+        lambda: InMemoryUnitOfWork(database), FakeAccessTokens(), clock, REFRESH_LIFETIME, REFRESH_GRACE
+    )
     limited = LimitedRefresh(refresh, limiter, LIMIT)
     for _ in range(LIMIT.max_attempts):
         with pytest.raises(InvalidRefreshToken):

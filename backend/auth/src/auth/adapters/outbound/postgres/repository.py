@@ -85,6 +85,7 @@ class PostgresRefreshTokenRepository:
                 created_at=token.created_at,
                 expires_at=token.expires_at,
                 revoked_at=token.revoked_at,
+                replaced_by=token.replaced_by,
             )
         )
 
@@ -102,12 +103,20 @@ class PostgresRefreshTokenRepository:
         if row is None:
             return None
         return RefreshToken(
-            row["id"], row["account_id"], row["token_hash"], row["created_at"], row["expires_at"], row["revoked_at"]
+            row["id"],
+            row["account_id"],
+            row["token_hash"],
+            row["created_at"],
+            row["expires_at"],
+            row["revoked_at"],
+            row["replaced_by"],
         )
 
     async def update(self, token: RefreshToken) -> None:
         await self._session.execute(
-            update(refresh_tokens).where(refresh_tokens.c.id == token.id).values(revoked_at=token.revoked_at)
+            update(refresh_tokens)
+            .where(refresh_tokens.c.id == token.id)
+            .values(revoked_at=token.revoked_at, replaced_by=token.replaced_by)
         )
 
     async def revoke_all_of(self, account_id: UUID, now: datetime) -> None:

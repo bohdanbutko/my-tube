@@ -26,6 +26,7 @@ refresh_tokens = Table(
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("expires_at", DateTime(timezone=True), nullable=False),
     Column("revoked_at", DateTime(timezone=True)),
+    Column("replaced_by", Uuid),
 )
 
 # A link to set a new password: only the hash of the secret is stored, the link works once and for a short time.

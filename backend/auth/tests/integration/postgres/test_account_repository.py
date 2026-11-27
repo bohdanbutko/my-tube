@@ -151,3 +151,24 @@ async def test_of_two_requests_with_the_same_link_only_one_gets_it(unit_of_work:
     results = await asyncio.gather(take(), take(), take())
 
     assert sum(result is not None for result in results) == 1
+
+
+async def test_a_token_that_a_refresh_replaced_remembers_by_which(unit_of_work: Callable[[], PostgresUnitOfWork]):
+    from datetime import timedelta
+
+    from auth.domain.refresh_token import RefreshToken
+
+    ada = an_account()
+    old, _ = RefreshToken.issue(ada.id, NOW, timedelta(days=1))
+    new, _ = RefreshToken.issue(ada.id, NOW, timedelta(days=1))
+    async with unit_of_work() as uow:
+        await uow.accounts.add(ada)
+        await uow.refresh_tokens.add(old)
+        await uow.refresh_tokens.add(new)
+        await uow.refresh_tokens.update(old.replace_with(new.id, NOW))
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        found = await uow.refresh_tokens.find_by_hash(old.token_hash)
+    assert found is not None
+    assert (found.revoked_at, found.replaced_by) == (NOW, new.id)

@@ -60,8 +60,8 @@ async def test_refreshing_and_logging_out_through_the_service(database_url: str,
     with TestClient(create_app(Settings(database_url=database_url)), base_url="https://testserver") as client:
         client.post("/accounts", json={"email": "ada@example.com", "password": PASSWORD})
         client.post("/login", json={"email": "ada@example.com", "password": PASSWORD})
-        refresh_cookie = client.cookies["refresh_token"]
         refreshed = client.post("/refresh")
+        refresh_cookie = client.cookies["refresh_token"]
         logged_out = client.post("/logout")
         client.cookies.set("refresh_token", refresh_cookie)
         after_logout = client.post("/refresh")

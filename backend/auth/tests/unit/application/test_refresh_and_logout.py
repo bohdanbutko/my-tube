@@ -1,7 +1,15 @@
 from datetime import timedelta
 
 import pytest
-from in_memory import NOW, PASSWORD, REFRESH_LIFETIME, FakeAccessTokens, InMemoryDatabase, InMemoryUnitOfWork
+from in_memory import (
+    NOW,
+    PASSWORD,
+    REFRESH_GRACE,
+    REFRESH_LIFETIME,
+    FakeAccessTokens,
+    InMemoryDatabase,
+    InMemoryUnitOfWork,
+)
 
 from auth.application.errors import InvalidRefreshToken
 from auth.application.login import Login, TokenPair
@@ -19,7 +27,7 @@ async def session(register_account: RegisterAccount, login: Login) -> TokenPair:
 
 def refresh_at(database: InMemoryDatabase, moment) -> RefreshAccessToken:
     unit_of_work = lambda: InMemoryUnitOfWork(database)  # noqa: E731
-    return RefreshAccessToken(unit_of_work, FakeAccessTokens(), lambda: moment, REFRESH_LIFETIME)
+    return RefreshAccessToken(unit_of_work, FakeAccessTokens(), lambda: moment, REFRESH_LIFETIME, REFRESH_GRACE)
 
 
 def logout_at(database: InMemoryDatabase, moment) -> Logout:
@@ -88,14 +96,15 @@ async def test_using_an_old_refresh_token_again_is_taken_for_theft_and_ends_ever
 ):
     other_device = await login("ada@example.com", PASSWORD)
     renewed = await refresh_at(database, NOW)(session.refresh_token)
+    later = NOW + REFRESH_GRACE
 
     with pytest.raises(InvalidRefreshToken):
-        await refresh_at(database, NOW)(session.refresh_token)  # the old one comes back
+        await refresh_at(database, later)(session.refresh_token)  # the old one comes back
 
-    assert all(token.revoked_at == NOW for token in database.refresh_tokens.values())
+    assert all(token.revoked_at is not None for token in database.refresh_tokens.values())
     for secret in (renewed.refresh_token, other_device.refresh_token):
         with pytest.raises(InvalidRefreshToken):
-            await refresh_at(database, NOW)(secret)
+            await refresh_at(database, later)(secret)
 
 
 async def test_a_theft_on_one_account_leaves_the_sessions_of_the_others(
@@ -104,8 +113,39 @@ async def test_a_theft_on_one_account_leaves_the_sessions_of_the_others(
     await register_account("grace@example.com", PASSWORD)
     grace = await login("grace@example.com", PASSWORD)
     await refresh_at(database, NOW)(session.refresh_token)
+    later = NOW + REFRESH_GRACE
+
+    with pytest.raises(InvalidRefreshToken):
+        await refresh_at(database, later)(session.refresh_token)
+
+    await refresh_at(database, later)(grace.refresh_token)
+
+
+async def test_the_old_token_again_within_the_grace_is_a_retry_of_a_second_tab_and_not_a_theft(
+    session: TokenPair, login: Login, database: InMemoryDatabase
+):
+    other_device = await login("ada@example.com", PASSWORD)
+    first_tab = await refresh_at(database, NOW)(session.refresh_token)
+    just_after = NOW + REFRESH_GRACE - timedelta(seconds=1)
+
+    second_tab = await refresh_at(database, just_after)(session.refresh_token)  # the same cookie, a moment later
+
+    assert second_tab.refresh_token not in (first_tab.refresh_token, session.refresh_token)
+    for secret in (first_tab.refresh_token, second_tab.refresh_token, other_device.refresh_token):
+        await refresh_at(database, just_after)(secret)  # nobody was signed out
+
+
+@pytest.mark.parametrize("how", ["logout", "everything-revoked"])
+async def test_a_token_that_was_revoked_for_another_reason_is_no_retry_even_within_the_grace(
+    session: TokenPair, database: InMemoryDatabase, how: str
+):
+    if how == "logout":
+        await logout_at(database, NOW)(session.refresh_token)
+    else:
+        (stored,) = database.refresh_tokens.values()
+        async with InMemoryUnitOfWork(database) as work:  # what a password change does
+            await work.refresh_tokens.revoke_all_of(stored.account_id, NOW)
+            await work.commit()
 
     with pytest.raises(InvalidRefreshToken):
         await refresh_at(database, NOW)(session.refresh_token)
-
-    await refresh_at(database, NOW)(grace.refresh_token)
