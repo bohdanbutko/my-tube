@@ -87,6 +87,8 @@ Done when: a Python service accepts a valid token and rejects expired and forged
 **E2-S7 [P2] Idempotent handling.** A consumer helper that tracks already-processed event ids.
 Done when: redelivering the same event does not change state.
 
+**Status:** done differently, 2026-11-27: there is no shared helper in `common`; every consumer is idempotent by its own data, and each has a test of a redelivery (`.claude/test-audit-v1.md`).
+
 **E2-S8 [P4] Retries and DLQ for Kafka consumers.** A few retries inside the handler, then sending to a DLQ topic with error details.
 Done when: a poison message ends up in the DLQ and the consumer keeps processing the next ones.
 **Status:** done on 2026-11-25: `RetryPolicy` of `common` 0.7.0 (retries, then `<topic>.dlq` with the error in the headers; an outage still stops the consumer); used by `video_catalog`, `notification`, and `video_processing`.
@@ -204,10 +206,12 @@ Done when: streaming requests appear in Grafana alongside traces from the Python
 
 **E8-S1 [P4] Email directory.** A `UserRegistered` consumer fills a local `user_id → email` table. On first start the service replays `identity-events` from the beginning.
 Done when: the directory contains the emails of all users who registered before the service existed.
+
+**Replaced by E14-S2 (0045):** the service keeps no directory and asks `auth` for an address when it sends an email.
 **Status:** done on 2026-11-25: the directory in the Postgres of `notification`, filled from `identity-events` read from the start.
 
 **E8-S2 [P4] Video-ready email.** On `VideoReady`, an email to the author (to Mailpit), using the directory.
-Done when: redelivering `VideoReady` does not send a second email, and `auth` being down does not prevent sending.
+Done when: redelivering `VideoReady` does not send a second email, and `auth` being down does not prevent sending. (Since E14-S2 the second half is no longer true: with `auth` down the email waits and is sent when the event is delivered again.)
 **Status:** done on 2026-11-25: the email goes to Mailpit; each result is told once (`rules/emails.md`).
 
 **E8-S3 [P4] Processing failure notification.** On `VideoFailed`.

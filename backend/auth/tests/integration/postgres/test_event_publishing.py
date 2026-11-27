@@ -19,7 +19,7 @@ TOPIC = "identity-events"
 SCHEMAS = Path(__file__).parents[3] / "schemas" / TOPIC
 
 
-async def test_after_sign_up_the_event_appears_in_identity_events(
+async def test_after_sign_up_and_an_email_change_the_events_appear_in_identity_events(
     database_url: str, engine: AsyncEngine, kafka_stack: KafkaStack
 ):
     kafka_stack.create_topic(TOPIC)
@@ -36,7 +36,7 @@ async def test_after_sign_up_the_event_appears_in_identity_events(
         kafka_stack.registry_url,
         f"group-{uuid4().hex[:8]}",
         [TOPIC],
-        {"mytube.auth.UserRegistered": handle},
+        {"mytube.auth.UserRegistered": handle, "mytube.auth.UserEmailChanged": handle},
     )
     stop = asyncio.Event()
     publisher = asyncio.create_task(
@@ -54,14 +54,24 @@ async def test_after_sign_up_the_event_appears_in_identity_events(
     consuming = asyncio.create_task(consumer.run(stop))
 
     with TestClient(create_app(Settings(database_url=database_url))) as client:
-        created = client.post("/accounts", json={"email": "Ada@Example.com", "password": "correct horse battery"})
+        password = "correct horse battery"
+        created = client.post("/accounts", json={"email": "Ada@Example.com", "password": password})
+        token = client.post("/login", json={"email": "ada@example.com", "password": password}).json()["access_token"]
+        changed = client.post(
+            "/account/email",
+            json={"password": password, "new_email": "ada@lovelace.test"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert changed.status_code == 204  # noqa: PLR2004
         async with asyncio.timeout(60):
-            while not received:
+            while len(received) < 2:  # noqa: PLR2004
                 await asyncio.sleep(0.1)
     stop.set()
     await asyncio.wait_for(asyncio.gather(publisher, consuming), timeout=20)
 
     account_id = created.json()["id"]
-    (event,) = received
-    assert (event.type, event.source, event.key) == ("mytube.auth.UserRegistered", "auth", account_id)
-    assert event.payload == {"user_id": account_id}
+    assert [(e.type, e.source, e.key) for e in received] == [
+        ("mytube.auth.UserRegistered", "auth", account_id),
+        ("mytube.auth.UserEmailChanged", "auth", account_id),  # the same key: the events of one user stay in order
+    ]
+    assert [e.payload for e in received] == [{"user_id": account_id}, {"user_id": account_id}]
