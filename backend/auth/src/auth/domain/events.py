@@ -7,13 +7,13 @@ from auth.domain.email import Email
 @dataclass(frozen=True)
 class UserRegistered:
     user_id: UUID
-    email: Email
 
 
 @dataclass(frozen=True)
 class UserEmailChanged:
+    """The address of the account changed. It does not say to what: whoever needs it asks `auth` (0045)."""
+
     user_id: UUID
-    email: Email  # the new address
 
 
 @dataclass(frozen=True)

@@ -28,6 +28,6 @@ class RegisterAccount:
                 created_at=self._now(),
             )
             await unit_of_work.accounts.add(account)
-            unit_of_work.events.add(UserRegistered(user_id=account.id, email=account.email))
+            unit_of_work.events.add(UserRegistered(user_id=account.id))
             await unit_of_work.commit()
         return account.id

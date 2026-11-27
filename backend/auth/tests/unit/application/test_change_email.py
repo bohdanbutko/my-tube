@@ -7,7 +7,6 @@ from auth.application.change_email import ChangeEmail
 from auth.application.errors import EmailAlreadyRegistered, InvalidCredentials
 from auth.application.login import Login
 from auth.application.register_account import RegisterAccount
-from auth.domain.email import Email
 from auth.domain.errors import InvalidEmail
 from auth.domain.events import UserEmailChanged, UserRegistered
 
@@ -31,8 +30,8 @@ async def test_after_a_change_the_new_email_logs_in_and_the_old_one_does_not_and
     with pytest.raises(InvalidCredentials):
         await login("ada@example.com", PASSWORD)
     assert database.events == [
-        UserRegistered(ada, Email("ada@example.com")),
-        UserEmailChanged(ada, Email("ada.lovelace@example.com")),
+        UserRegistered(ada),
+        UserEmailChanged(ada),
     ]
 
 
