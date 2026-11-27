@@ -44,6 +44,7 @@ Names in code, events, and documentation must match this glossary. A new term is
 | Token pair              | The access token and the refresh token that `auth` gives together at a login and at every refresh (`TokenPair`)                                              |
 | Access token            | A short-lived JWT signed by `auth`; the services verify it with the public key from the JWKS                                                                 |
 | Refresh token           | A long-lived opaque string; `auth` keeps only its hash; it is exchanged for a new access token and revoked on logout                                         |
+| Service token           | A JWT that `auth` gives a service for its client id and secret (`sub` = `service:<id>`, a `scope` claim); no user is behind it (0045)                        |
 | JWKS                    | The public keys of `auth` at `/.well-known/jwks.json`, found by `kid`; a service caches them                                                                 |
 | Principal               | Who a verified access token belongs to (the account id); what a service gets from the verification                                                           |
 

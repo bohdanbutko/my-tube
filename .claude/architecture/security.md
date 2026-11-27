@@ -12,6 +12,11 @@
 - `auth` publishes its public keys through a JWKS endpoint. Services fetch and cache them.
 - Python services use the implementation in `common`; the Rust service has its own.
 
+## Service tokens
+
+- A service that needs something from `auth` gets a service token with its client id and secret (`POST /service-token`), and sends it as a bearer token. The token has `sub` = `service:<client id>` and a `scope`; `auth` checks the scope of the endpoint (`email:read` for `GET /accounts/{id}/email`). A user's access token does not work there, and a service token does not work as a user's (its `sub` is not an account id). Decision 0045.
+- The secrets of the clients are random, kept by the services as Secrets or `.env`; `auth` keeps only their hashes in its configuration.
+
 ## Video access
 
 - Every video is public: there are no per-video permission checks.
