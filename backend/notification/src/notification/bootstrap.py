@@ -25,7 +25,7 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
     engine = create_async_engine(settings.database_url, connect_args={"connect_timeout": DATABASE_CONNECT_TIMEOUT})
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     http = jwks_http or httpx.AsyncClient(timeout=JWKS_TIMEOUT)
-    verifier = JwtVerifier(JwksClient(settings.jwks_url, http), settings.jwt_issuer)
+    verifier = JwtVerifier(JwksClient(settings.jwks_url, http), settings.jwt_issuer, settings.jwt_audience)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:

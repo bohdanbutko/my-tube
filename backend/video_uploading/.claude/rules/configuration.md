@@ -17,6 +17,7 @@ Environment variables with the `VIDEO_UPLOADING_` prefix, read once into `Settin
 | `VIDEO_UPLOADING_DATABASE_URL`            | SQLAlchemy URL of the service's Postgres, driver psycopg              | required                                     |
 | `VIDEO_UPLOADING_JWKS_URL`                | The JWKS of `auth` (`<auth>/.well-known/jwks.json`)                   | required                                     |
 | `VIDEO_UPLOADING_JWT_ISSUER`              | The `iss` that the tokens must have (the `AUTH_JWT_ISSUER` of `auth`) | `mytube-auth`                                |
+| `VIDEO_UPLOADING_JWT_AUDIENCE` | The `aud` the tokens must have (the `AUTH_JWT_AUDIENCE` of `auth`) | `mytube` |
 | `VIDEO_UPLOADING_STORAGE_ENDPOINT`        | The object storage as the service reaches it                          | required                                     |
 | `VIDEO_UPLOADING_STORAGE_PUBLIC_ENDPOINT` | The storage as the browser reaches it (the URLs are signed for it)    | the storage endpoint                         |
 | `VIDEO_UPLOADING_STORAGE_ACCESS_KEY`      | Access key of the storage                                             | required                                     |

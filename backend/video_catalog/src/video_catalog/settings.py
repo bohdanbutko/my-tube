@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     # Who asks for "my videos": the keys of the access tokens come from the JWKS of auth (0034).
     jwks_url: str
     jwt_issuer: str = "mytube-auth"
+    jwt_audience: str = "mytube"
 
     model_config = SettingsConfigDict(env_prefix="VIDEO_CATALOG_")
 
