@@ -1,6 +1,6 @@
 [project]
 name = "mytube-common"
-version = "0.11.0"
+version = "0.12.0"
 description = "Infrastructure code shared by the my-tube services: events, outbox, Kafka, observability, verification of access tokens, the common parts of an HTTP service"
 readme = "README.md"
 authors = [{ name = "Bohdan Butko", email = "bohdanbutko@gmail.com" }]
