@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Protocol, Self
 from uuid import UUID
 
@@ -54,6 +54,10 @@ class UploadRepository(Protocol):
 
     async def update(self, upload: Upload) -> None:
         """Saves the status of an upload that exists (the only thing about an upload that changes)."""
+        ...
+
+    async def delete_started_before(self, moment: datetime) -> int:
+        """Deletes the uploads that are still `started` and were made before the moment; returns how many."""
         ...
 
 

@@ -1,6 +1,7 @@
 import asyncio
 from collections.abc import Callable
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from uuid import uuid7
 
 import pytest
@@ -87,3 +88,24 @@ async def test_an_upload_that_is_locked_makes_the_next_one_who_asks_for_it_wait(
         assert not waiting.done()  # it waits for the first transaction to end
         await first.commit()
         assert (await asyncio.wait_for(waiting, timeout=5)) == upload
+
+
+async def test_only_the_uploads_that_were_started_before_the_moment_and_not_confirmed_are_deleted(
+    unit_of_work: Callable[[], PostgresUnitOfWork],
+):
+    old, confirmed, recent = an_upload(), an_upload(), an_upload()
+    async with unit_of_work() as uow:
+        await uow.uploads.add(old)
+        await uow.uploads.add(confirmed)
+        await uow.uploads.add(replace(recent, created_at=NOW + timedelta(days=1)))
+        await uow.uploads.update(confirmed.confirm())
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        assert await uow.uploads.delete_started_before(NOW + timedelta(hours=1)) == 1
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        assert await uow.uploads.find(old.id) is None
+        assert await uow.uploads.find(confirmed.id) is not None
+        assert await uow.uploads.find(recent.id) is not None

@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -14,8 +15,10 @@ from video_uploading.adapters.inbound.http.errors import register_error_handlers
 from video_uploading.adapters.inbound.http.health import router as health_router
 from video_uploading.adapters.inbound.http.ready import create_ready_router
 from video_uploading.adapters.inbound.http.uploads import create_uploads_router
+from video_uploading.adapters.inbound.periodic import run_every
 from video_uploading.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
 from video_uploading.adapters.outbound.s3.storage import S3ObjectStorage
+from video_uploading.application.clean_abandoned_uploads import CleanAbandonedUploads
 from video_uploading.application.complete_upload import CompleteUpload
 from video_uploading.application.get_upload import GetUpload
 from video_uploading.application.limits import UploadLimits
@@ -55,9 +58,13 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
     http = jwks_http or httpx.AsyncClient(timeout=JWKS_TIMEOUT)
     verifier = JwtVerifier(JwksClient(settings.jwks_url, http), settings.jwt_issuer, settings.jwt_audience)
 
+    clean_abandoned_uploads = CleanAbandonedUploads(unit_of_work, _now, settings.abandoned_upload_age)
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+        cleaning = asyncio.create_task(run_every(settings.cleanup_interval.total_seconds(), clean_abandoned_uploads))
         yield
+        cleaning.cancel()
         await http.aclose()
         await engine.dispose()
 
