@@ -1,0 +1,69 @@
+#!/usr/bin/env -S uv run --script
+#MISE description="List the messages of the dead-letter topics (<topic>.dlq) of the Compose stack with the error of each; name topics to list only those"
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["confluent-kafka"]
+# ///
+import os
+import sys
+import uuid
+
+from confluent_kafka import Consumer, KafkaError
+
+BOOTSTRAP = os.environ.get("KAFKA_BOOTSTRAP", "localhost:9092")
+SHOWN = ("dlq_error", "dlq_attempts", "dlq_source_topic", "dlq_source_partition", "dlq_source_offset", "dlq_time")
+
+
+def dead_letter_topics(consumer: Consumer) -> list[str]:
+    return sorted(name for name in consumer.list_topics(timeout=10).topics if name.endswith(".dlq"))
+
+
+def messages(consumer: Consumer, topic: str):
+    """Every message of the topic, read from the start and never committed: listing changes nothing."""
+    consumer.subscribe([topic])
+    ended: set[int] = set()
+    try:
+        while True:
+            message = consumer.poll(5)
+            if message is None:
+                return
+            error = message.error()
+            if error and error.code() == KafkaError._PARTITION_EOF:
+                ended.add(message.partition())
+                if len(ended) == len(consumer.assignment()):
+                    return
+            elif error:
+                raise RuntimeError(error)
+            else:
+                yield message
+    finally:
+        consumer.unsubscribe()
+
+
+def main() -> None:
+    wanted = set(sys.argv[1:])
+    consumer = Consumer(
+        {
+            "bootstrap.servers": BOOTSTRAP,
+            "group.id": f"dlq-list-{uuid.uuid4().hex[:8]}",
+            "enable.auto.commit": False,
+            "auto.offset.reset": "earliest",
+            "enable.partition.eof": True,
+        }
+    )
+    total = 0
+    for topic in dead_letter_topics(consumer):
+        if wanted and topic not in wanted:
+            continue
+        for message in messages(consumer, topic):
+            headers = {name: (value or b"").decode(errors="replace") for name, value in message.headers() or []}
+            print(f"{topic} [{message.partition()}:{message.offset()}] key={(message.key() or b'').decode(errors='replace')}")
+            print(f"    type: {headers.get('ce_type', '?')}")
+            for name in SHOWN:
+                print(f"    {name.removeprefix('dlq_')}: {headers.get(name, '?')}")
+            total += 1
+    consumer.close()
+    print(f"{total} dead letter(s)")
+
+
+main()

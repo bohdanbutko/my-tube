@@ -16,7 +16,7 @@ The registry default is `BACKWARD`; it must be changed.
 
 - The publisher changes a schema before consumers are updated, independently, so old consumers must read new messages (forward).
 - Through replay, new consumers read old messages (backward).
-- `FULL_TRANSITIVE` requires both directions against all previous versions.
+- `FULL_TRANSITIVE` requires both directions against all previous versions. So a field that once had no default can never be removed (a reader of the first version would need it): deprecate it with a default and stop filling it, or make a new event type.
 
 In practice:
 
