@@ -20,6 +20,8 @@ services:
     environment:
       OTEL_SERVICE_NAME: user
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      # The origin of the client; without it a browser refuses the answers (the .env of the service is optional).
+      USER_CORS_ORIGINS: '["http://localhost:5173"]'
       USER_DATABASE_URL: postgresql+psycopg://profiles:${USER_DB_PASSWORD:?set USER_DB_PASSWORD in .env}@user-db:5432/profiles
       USER_JWKS_URL: http://auth:8000/.well-known/jwks.json
       # The service signs the upload URLs for the address the browser reaches (the storage of the Compose network is

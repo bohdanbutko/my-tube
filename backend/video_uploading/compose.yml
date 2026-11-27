@@ -22,6 +22,8 @@ services:
     environment:
       OTEL_SERVICE_NAME: video-uploading
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      # The origin of the client; without it a browser refuses the answers (the .env of the service is optional).
+      VIDEO_UPLOADING_CORS_ORIGINS: '["http://localhost:5173"]'
       VIDEO_UPLOADING_DATABASE_URL: postgresql+psycopg://uploading:${VIDEO_UPLOADING_DB_PASSWORD:?set VIDEO_UPLOADING_DB_PASSWORD in .env}@video-uploading-db:5432/uploading
       VIDEO_UPLOADING_JWKS_URL: http://auth:8000/.well-known/jwks.json
       VIDEO_UPLOADING_STORAGE_ENDPOINT: http://storage:9000
