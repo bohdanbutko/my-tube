@@ -24,6 +24,7 @@ workloads:
       VIDEO_PROCESSING_STORAGE_ENDPOINT: http://storage:9000
   outbox-publisher:
     command: [python, -m, video_processing.outbox_publisher]
+    heartbeatFile: /tmp/outbox-publisher.alive
     kafka: {write: [video-processing]}
     config:
       VIDEO_PROCESSING_KAFKA_BOOTSTRAP_SERVERS: kafka-kafka-bootstrap:9092

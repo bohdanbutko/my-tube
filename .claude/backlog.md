@@ -349,6 +349,8 @@ Done when: many failed logins in a row are answered with a refusal that does not
 **E14-S4 [P7] Health and backlog of the outbox publisher.** A liveness signal for the `<service>-outbox-publisher` process and the metric "size of the unpublished outbox" (promised in `architecture/observability.md`); an alert when it grows.
 Done when: a stuck publisher is visible in Grafana.
 
+**Status:** done on 2026-11-27: `common` 0.11.0 measures the age of the oldest event and the time since the last round and touches a heartbeat file; two alert rules in `infra/prometheus/alerts.yml`, two panels in the dashboard, and a liveness probe (`heartbeatFile`) of the publisher pods in the chart (`deploy/tools/check.sh` requires it).
+
 **E14-S5 [P7] Password check outside the transaction.** `Login` keeps a database connection while Argon2 verifies the password.
 Done when: the connection is released before the slow check and the tests still pass.
 **Status:** done on 2026-11-26: `Login` reads the account in one short unit of work, checks the password with none open, and stores the refresh token in a second one (a unit test counts the open units during the check).

@@ -52,6 +52,15 @@ spec:
             timeoutSeconds: 3
             failureThreshold: 2
           {{- end }}
+          {{- with $workload.heartbeatFile }}
+          # a worker has no port: it is alive while it keeps touching its file (the publisher does it on every round)
+          livenessProbe:
+            exec:
+              command: [sh, -c, 'test -n "$(find {{ . }} -mmin -1)"']
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 3
+          {{- end }}
           resources: {{ toJson (default $.Values.defaults.resources $workload.resources) }}
           {{- include "service.volumeMounts" $ | nindent 10 }}
       {{- include "service.volumes" $ | nindent 6 }}

@@ -23,6 +23,10 @@ for file in services/*.yaml; do
   bad=$(echo "$rendered" | yq 'select(.kind == "Deployment") | select(.spec.template.spec.containers[0].ports != null) | select(.spec.template.spec.containers[0].readinessProbe.httpGet.path != "/ready" or .spec.template.spec.containers[0].livenessProbe.httpGet.path != "/health") | .metadata.name')
   [ -z "$bad" ] || { echo "$service: no /ready and /health probes on: $bad" >&2; status=1; }
 
+  # An outbox publisher has no port, so its liveness is the age of its heartbeat file: a hung one gets restarted.
+  bad=$(echo "$rendered" | yq 'select(.kind == "Deployment") | select(.metadata.name | test("outbox-publisher$")) | select(.spec.template.spec.containers[0].livenessProbe.exec == null) | .metadata.name')
+  [ -z "$bad" ] || { echo "$service: no heartbeat liveness probe on: $bad" >&2; status=1; }
+
   # Nothing runs without a request for memory (the scheduler cannot place it well) and a limit (one pod cannot take the node).
   bad=$(echo "$rendered" | yq 'select(.kind == "Deployment") | select(.spec.template.spec.containers[0].resources.requests.memory == null or .spec.template.spec.containers[0].resources.limits.memory == null) | .metadata.name')
   [ -z "$bad" ] || { echo "$service: no memory request or limit on: $bad" >&2; status=1; }

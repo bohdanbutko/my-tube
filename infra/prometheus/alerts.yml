@@ -1,0 +1,17 @@
+groups:
+  - name: outbox
+    rules:
+      # The oldest event has waited too long: the broker or the publisher is down. A short wait is normal (the
+      # publisher goes round once a second), so five minutes means something is broken.
+      - alert: OutboxEventsNotPublished
+        expr: max by (service_name) (mytube_outbox_oldest_unpublished_age_seconds) > 300
+        for: 1m
+        annotations:
+          summary: "{{ $labels.service_name }}: an event has waited more than 5 minutes in the outbox"
+
+      # The loop of the publisher has not gone round: it hangs (a call to the broker that never returns).
+      - alert: OutboxPublisherStuck
+        expr: max by (service_name) (mytube_outbox_last_run_age_seconds) > 60
+        for: 1m
+        annotations:
+          summary: "{{ $labels.service_name }}: the outbox publisher has not gone round for more than a minute"

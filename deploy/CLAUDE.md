@@ -41,6 +41,7 @@ mise run check deploy      # helm lint and the rules of the rendered objects (ch
 
 - **Kafka has users** (E12-S7, decision 0043): a workload that uses it says what it writes and reads in the `kafka` values of its service, and the chart makes its `KafkaUser` and puts the login in its environment (`common` 0.10.0 reads it).
 
+- **A worker without a port has a liveness probe too** when its values have `heartbeatFile`: the probe passes while the file was touched in the last minute (the outbox publishers do it on every round). `tools/check.sh` fails an `outbox-publisher` without it.
 - **A service is one release.** `service` is the name; the HTTP workload (`http`) is called after it (`auth`), another one `<service>-<workload>` (`auth-outbox-publisher`). The Service of an HTTP workload has the name Compose gave the container, so the addresses in the configuration (`http://auth:8000`) are the same in both.
 - **The configuration** of a workload is a ConfigMap (the values of the service and of the workload), and the Secrets named in `secrets` are read as a whole (every key is a variable). A Secret is never in a file of the repository: `cluster:secrets` makes it from the `.env`. A change of a ConfigMap restarts the pods of the service (a checksum in the template).
 - **The migrations** are a Job that Helm runs before the new version (a hook, the image of the service, `alembic upgrade head`); a service without a database says `migrate: {enabled: false}`.

@@ -20,13 +20,13 @@ config() {
 }
 config loki-config --from-file=loki.yml=infra/loki/loki.yml
 config tempo-config --from-file=tempo.yml=infra/tempo/tempo.yml
-config prometheus-config --from-file=prometheus.yml=infra/prometheus/prometheus.yml
+config prometheus-config --from-file=prometheus.yml=infra/prometheus/prometheus.yml --from-file=alerts.yml=infra/prometheus/alerts.yml
 config otel-collector-config --from-file=collector.yml="$collector"
 config grafana-datasources --from-file=datasources.yml=infra/grafana/provisioning/datasources/datasources.yml
 config grafana-dashboard-providers --from-file=dashboards.yml=infra/grafana/provisioning/dashboards/dashboards.yml
 config grafana-dashboards --from-file=infra/grafana/dashboards
 # A change of one of the files restarts the pods that read it.
-config_hash=$(cat infra/loki/loki.yml infra/tempo/tempo.yml infra/prometheus/prometheus.yml "$collector" \
+config_hash=$(cat infra/loki/loki.yml infra/tempo/tempo.yml infra/prometheus/prometheus.yml infra/prometheus/alerts.yml "$collector" \
   infra/grafana/provisioning/datasources/datasources.yml infra/grafana/provisioning/dashboards/dashboards.yml \
   infra/grafana/dashboards/*.json | shasum | cut -c1-16)
 
