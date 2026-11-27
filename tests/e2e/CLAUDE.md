@@ -6,6 +6,8 @@ End-to-end tests (Playwright) through the browser against the running stack (`mi
 mise run e2e        # here, or at the root; installs the dependencies and Chromium first
 ```
 
+In CI the workflow `e2e.yml` starts the whole stack and runs the specs and the resilience scenarios after every merge into `main` and on request (about 20 minutes; the traces of Playwright are kept when it fails).
+
 ## Details
 
 They live in `.claude/rules/` and load by themselves when you open the files they describe:

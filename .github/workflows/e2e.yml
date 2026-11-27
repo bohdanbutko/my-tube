@@ -4,7 +4,6 @@ name: e2e
 # drives a browser through the sign-up, the upload, the processing, the emails, and the traces. It takes a long time,
 # so it runs after a merge into main and on request, not on every pull request.
 on:
-  pull_request: # TEMPORARY, to try the workflow in this pull request
   push:
     branches: [main]
   workflow_dispatch:
