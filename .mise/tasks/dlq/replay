@@ -1,0 +1,60 @@
+#!/usr/bin/env -S uv run --script
+#MISE description="Put the messages of a dead-letter topic back in the topic they came from, once the cause is mended (Compose stack); each message is put back once. Usage: mise run dlq:replay <topic>.dlq [--dry-run]"
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["confluent-kafka"]
+# ///
+import os
+import sys
+
+from confluent_kafka import Consumer, KafkaError, Producer
+
+BOOTSTRAP = os.environ.get("KAFKA_BOOTSTRAP", "localhost:9092")
+SUFFIX = ".dlq"
+
+
+def main() -> None:
+    arguments = [argument for argument in sys.argv[1:] if not argument.startswith("--")]
+    dry_run = "--dry-run" in sys.argv
+    if len(arguments) != 1 or not arguments[0].endswith(SUFFIX):
+        sys.exit("usage: mise run dlq:replay <topic>.dlq [--dry-run]")
+    dead_letters = arguments[0]
+    # The group remembers how far the topic was replayed, so a second run puts back only what is new.
+    consumer = Consumer(
+        {
+            "bootstrap.servers": BOOTSTRAP,
+            "group.id": f"dlq-replay-{dead_letters}",
+            "enable.auto.commit": False,
+            "auto.offset.reset": "earliest",
+            "enable.partition.eof": True,
+        }
+    )
+    producer = Producer({"bootstrap.servers": BOOTSTRAP, "enable.idempotence": True})
+    consumer.subscribe([dead_letters])
+    ended: set[int] = set()
+    replayed = 0
+    while True:
+        message = consumer.poll(5)
+        if message is None:
+            break
+        error = message.error()
+        if error and error.code() == KafkaError._PARTITION_EOF:
+            ended.add(message.partition())
+            if len(ended) == len(consumer.assignment()):
+                break
+            continue
+        if error:
+            raise RuntimeError(error)
+        headers = [(name, value) for name, value in message.headers() or [] if not name.startswith("dlq_")]
+        source = dict(message.headers() or []).get("dlq_source_topic", b"").decode() or dead_letters.removesuffix(SUFFIX)
+        print(f"{'would put back' if dry_run else 'put back'} [{message.partition()}:{message.offset()}] in {source}")
+        if not dry_run:
+            producer.produce(source, value=message.value(), key=message.key(), headers=headers)
+            producer.flush(10)
+            consumer.commit(message=message, asynchronous=False)
+        replayed += 1
+    consumer.close()
+    print(f"{replayed} message(s)")
+
+
+main()
