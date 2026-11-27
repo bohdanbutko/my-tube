@@ -123,7 +123,8 @@ test("the events are delivered again: nobody is emailed twice and no video is ma
         const response = await request.get("http://localhost:9090/api/v1/query", {
           params: {
             // A partition that never had an event has no committed offset and the exporter reports -1 for it.
-            query: 'sum(clamp_min(kafka_consumergroup_lag{consumergroup=~"notification|video-catalog"}, 0))',
+            query:
+              'sum(clamp_min(kafka_consumergroup_lag{consumergroup=~"notification|video-catalog"}, 0))',
           },
         });
         const body = (await response.json()) as { data: { result: { value: [number, string] }[] } };
