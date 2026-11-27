@@ -19,11 +19,12 @@ function useObjectUrl(blob: Blob | undefined) {
 }
 
 /** A file of the player, fetched with the token, as an address for `<img src>` or `poster` (undefined until it comes). */
-export function useFileUrl(bucket: string, key: string) {
+export function useFileUrl(bucket: string, key: string, enabled = true) {
   const file = useQuery({
     queryKey: ["file", bucket, key],
     queryFn: () => fetchFile(bucket, key),
     staleTime: Infinity, // the file under a key does not change
+    enabled,
   });
   return useObjectUrl(file.data);
 }
