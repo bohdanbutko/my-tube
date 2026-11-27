@@ -1,6 +1,6 @@
 service: notification
 image: {repository: my-tube/notification}
-secrets: [notification-env] # NOTIFICATION_DATABASE_URL
+secrets: [notification-env] # NOTIFICATION_DATABASE_URL, NOTIFICATION_AUTH_CLIENT_SECRET
 config:
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
   NOTIFICATION_CORS_ORIGINS: '["http://localhost:5173"]'
@@ -9,8 +9,9 @@ workloads:
   http: {port: 8000, nodePort: 30805}
   consumer:
     command: [python, -m, notification.consumer]
-    kafka: {group: notification, read: [identity-events, password-resets, video-uploads, video-processing]}
+    kafka: {group: notification, read: [password-resets, video-uploads, video-processing]}
     config:
       NOTIFICATION_KAFKA_BOOTSTRAP_SERVERS: kafka-kafka-bootstrap:9092
       NOTIFICATION_SCHEMA_REGISTRY_URL: http://schema-registry:8081
       NOTIFICATION_SMTP_HOST: mailpit
+      NOTIFICATION_AUTH_URL: http://auth:8000

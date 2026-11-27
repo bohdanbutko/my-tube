@@ -1,12 +1,12 @@
 # notification
 
-Notification service: a local email directory fed by events, emails (to Mailpit locally), and real-time notifications (epic E8). Principles are in `.claude/`; this file holds only what is specific to `notification`.
+Notification service: emails (to Mailpit locally), and real-time notifications (epic E8). Principles are in `.claude/`; this file holds only what is specific to `notification`.
 
 ## Status
 
-E8-S1…S3 are done: the container `notification-consumer` (`python -m notification.consumer`, the same image) reads `identity-events`, `video-uploads`, and `video-processing`, keeps the directory `user_id → email` and what it knows of each video in its own Postgres, and sends an email to the author when a video is ready or failed (to Mailpit locally). Moved to `common` 0.7.0: dead letters, traces (a handled event continues the trace of the event), metrics, and the main of the consumer (`mytube_common.process`). The real-time notifications (E8-S4, decision 0041) are done: the HTTP side serves `GET /notifications/stream`, server-sent events for the signed-in user (the only endpoint that needs an access token), next to `/health`, `/ready`, CORS. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
+E8-S1…S3 are done: the container `notification-consumer` (`python -m notification.consumer`, the same image) reads `password-resets`, `video-uploads`, and `video-processing`, keeps what it knows of each video in its own Postgres, and sends an email to the author (at the address it asks `auth` for at that moment since E14-S2, decision 0045; it keeps no addresses) when a video is ready or failed (to Mailpit locally). Moved to `common` 0.7.0: dead letters, traces (a handled event continues the trace of the event), metrics, and the main of the consumer (`mytube_common.process`). The real-time notifications (E8-S4, decision 0041) are done: the HTTP side serves `GET /notifications/stream`, server-sent events for the signed-in user (the only endpoint that needs an access token), next to `/health`, `/ready`, CORS. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
 
-Publishes nothing. Consumes `identity-events` (`UserRegistered`; `UserEmailChanged`, E8-S5), `video-uploads` (`VideoUploaded`), `video-processing` (`VideoReady`, `VideoFailed`), and `password-resets` (`PasswordResetRequested`, E8-S6: the email with the link to set a new password).
+Publishes nothing. Consumes `video-uploads` (`VideoUploaded`), `video-processing` (`VideoReady`, `VideoFailed`), and `password-resets` (`PasswordResetRequested`, E8-S6: the email with the link to set a new password).
 
 ## Run and test
 
@@ -30,7 +30,7 @@ They live in `.claude/rules/` and load by themselves when you open the files the
 
 | Rule                     | About                                                                |
 | ------------------------ | -------------------------------------------------------------------- |
-| `rules/emails.md`        | the directory, the order of the events, when an email is sent        |
+| `rules/emails.md`        | the address from `auth`, the order of the events, when an email is sent |
 | `rules/realtime.md`      | the inbox, the stream of server-sent events, the token, reconnecting |
 | `rules/configuration.md` | the variables of the service                                         |
 

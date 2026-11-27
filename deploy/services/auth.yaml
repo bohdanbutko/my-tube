@@ -1,6 +1,6 @@
 service: auth
 image: {repository: my-tube/auth}
-secrets: [auth-env] # AUTH_DATABASE_URL
+secrets: [auth-env] # AUTH_DATABASE_URL, AUTH_SERVICE_CLIENTS
 secretFiles:
   - {secret: auth-jwt, key: jwt-private.pem, path: /run/secrets/jwt_private_key}
 config:

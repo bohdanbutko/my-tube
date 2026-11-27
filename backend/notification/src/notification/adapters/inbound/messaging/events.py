@@ -6,12 +6,9 @@ from mytube_common.kafka import Handler
 
 from notification.application.notifications import Notifications
 
-IDENTITY_TOPIC = "identity-events"
 UPLOADS_TOPIC = "video-uploads"
 PROCESSING_TOPIC = "video-processing"
 RESETS_TOPIC = "password-resets"
-USER_REGISTERED = "mytube.auth.UserRegistered"
-USER_EMAIL_CHANGED = "mytube.auth.UserEmailChanged"
 PASSWORD_RESET_REQUESTED = "mytube.auth.PasswordResetRequested"
 VIDEO_UPLOADED = "mytube.video_uploading.VideoUploaded"
 VIDEO_READY = "mytube.video_processing.VideoReady"
@@ -32,8 +29,6 @@ def _record(name: str, namespace: str, *fields: str) -> str:
 # A tolerant reader (event-contracts.md): only the fields this service uses. They are not registered anywhere, the
 # schema of an event belongs to the service that publishes it.
 READER_SCHEMAS = {
-    USER_REGISTERED: _record("UserRegistered", "mytube.auth", "user_id", "email"),
-    USER_EMAIL_CHANGED: _record("UserEmailChanged", "mytube.auth", "user_id", "email"),
     PASSWORD_RESET_REQUESTED: _record("PasswordResetRequested", "mytube.auth", "email", "reset_link"),
     VIDEO_UPLOADED: _record("VideoUploaded", "mytube.video_uploading", "video_id", "author_id", "title"),
     VIDEO_READY: _record("VideoReady", "mytube.video_processing", "video_id"),
@@ -43,14 +38,6 @@ READER_SCHEMAS = {
 
 def event_handlers(notifications: Notifications) -> dict[str, Handler]:
     """The integration events of the other services as calls of the application, by the type of the event."""
-
-    async def on_user_registered(event: EventEnvelope) -> None:
-        p = event.payload
-        await notifications.user_registered(UUID(p["user_id"]), p["email"])
-
-    async def on_user_email_changed(event: EventEnvelope) -> None:
-        p = event.payload
-        await notifications.email_changed(UUID(p["user_id"]), p["email"])
 
     async def on_password_reset_requested(event: EventEnvelope) -> None:
         p = event.payload
@@ -68,8 +55,6 @@ def event_handlers(notifications: Notifications) -> dict[str, Handler]:
         await notifications.video_failed(UUID(p["video_id"]), p["reason"], p["message"])
 
     return {
-        USER_REGISTERED: on_user_registered,
-        USER_EMAIL_CHANGED: on_user_email_changed,
         PASSWORD_RESET_REQUESTED: on_password_reset_requested,
         VIDEO_UPLOADED: on_video_uploaded,
         VIDEO_READY: on_video_ready,

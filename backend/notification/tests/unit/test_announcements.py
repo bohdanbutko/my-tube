@@ -1,7 +1,7 @@
 from uuid import UUID
 
 import pytest
-from in_memory import InMemoryDatabase, InMemoryUnitOfWork, RecordingMailer
+from in_memory import FakeAuthorEmails, InMemoryDatabase, InMemoryUnitOfWork, RecordingMailer
 
 from notification.application.notifications import Notifications
 
@@ -21,7 +21,7 @@ def mailer() -> RecordingMailer:
 
 @pytest.fixture
 def notifications(database: InMemoryDatabase, mailer: RecordingMailer) -> Notifications:
-    return Notifications(lambda: InMemoryUnitOfWork(database), mailer)
+    return Notifications(lambda: InMemoryUnitOfWork(database), mailer, FakeAuthorEmails())
 
 
 async def test_the_author_is_told_in_the_application_when_the_video_is_ready_without_an_address_or_a_mail_server(

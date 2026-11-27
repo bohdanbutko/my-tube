@@ -46,6 +46,8 @@ env:
   USER_DB_PASSWORD: ci-user-db-password
   RABBITMQ_USER: ci-rabbitmq-user
   RABBITMQ_PASSWORD: ci-rabbitmq-password
+  NOTIFICATION_AUTH_CLIENT_SECRET: ci-notification-auth-client-secret
+  NOTIFICATION_AUTH_CLIENT_SECRET_HASH: ci-notification-auth-client-secret-hash
 
 jobs:
   validate:

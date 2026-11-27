@@ -12,22 +12,9 @@ from notification.domain.video_record import VideoRecord
 class InMemoryDatabase:
     """What is committed."""
 
-    emails: dict[UUID, str] = field(default_factory=dict)
     videos: dict[UUID, VideoRecord] = field(default_factory=dict)
     inbox: list[InboxEntry] = field(default_factory=list)
     reset_emails: set[UUID] = field(default_factory=set)
-
-
-class InMemoryEmails:
-    def __init__(self, database: InMemoryDatabase) -> None:
-        self._database = database
-        self.staged: dict[UUID, str] = {}
-
-    async def remember(self, user_id: UUID, email: str) -> None:
-        self.staged[user_id] = email
-
-    async def find(self, user_id: UUID) -> str | None:
-        return {**self._database.emails, **self.staged}.get(user_id)
 
 
 class InMemoryVideos:
@@ -40,14 +27,6 @@ class InMemoryVideos:
 
     async def save(self, record: VideoRecord) -> None:
         self.staged[record.video_id] = record
-
-    async def waiting_for(self, author_id: UUID) -> list[UUID]:
-        every = {**self._database.videos, **self.staged}
-        return [
-            r.video_id
-            for r in every.values()
-            if r.author_id == author_id and r.outcome is not None and r.outcome != r.emailed
-        ]
 
 
 class InMemoryInbox:
@@ -86,7 +65,6 @@ class InMemoryUnitOfWork:
 
     def __init__(self, database: InMemoryDatabase) -> None:
         self._database = database
-        self.emails = InMemoryEmails(database)
         self.videos = InMemoryVideos(database)
         self.inbox = InMemoryInbox(database)
         self.reset_emails = InMemoryResetEmails(database)
@@ -98,7 +76,6 @@ class InMemoryUnitOfWork:
         return None
 
     async def commit(self) -> None:
-        self._database.emails.update(self.emails.staged)
         self._database.videos.update(self.videos.staged)
         self._database.inbox.extend(self.inbox.staged)
         self._database.reset_emails.update(self.reset_emails.staged)
@@ -120,3 +97,16 @@ class RecordingMailer:
         if self.down:
             raise ConnectionError("the mail server is down")
         self.sent.append(Mail(to, subject, body))
+
+
+class FakeAuthorEmails:
+    """What `auth` knows (the real one is an `AuthClient`)."""
+
+    def __init__(self, emails: dict[UUID, str] | None = None) -> None:
+        self.emails = emails or {}
+        self.down = False
+
+    async def email_of(self, user_id: UUID) -> str | None:
+        if self.down:
+            raise ConnectionError("auth is down")
+        return self.emails.get(user_id)

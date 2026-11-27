@@ -34,5 +34,8 @@ The consumer has its own settings, `ConsumerSettings`:
 | `NOTIFICATION_SMTP_HOST`               | The mail server (`mailpit` in Compose)                   | required                          |
 | `NOTIFICATION_SMTP_PORT`               | Its SMTP port                                            | `1025`                            |
 | `NOTIFICATION_MAIL_FROM`               | The sender of the emails                                 | `my-tube <noreply@my-tube.local>` |
+| `NOTIFICATION_AUTH_URL`                | `auth`, asked for the address of an author (0045)        | required                          |
+| `NOTIFICATION_AUTH_CLIENT_ID`          | The client id of the service in `auth`                   | `notification`                    |
+| `NOTIFICATION_AUTH_CLIENT_SECRET`      | Its secret (`auth` keeps the hash, `AUTH_SERVICE_CLIENTS`) | required                        |
 
 The password of the database is `NOTIFICATION_DB_PASSWORD` in the `.env` at the root of the repository (Compose reads it). The Postgres is published on `localhost:5436`, Mailpit on `localhost:1025` (SMTP) and `localhost:8025` (the mailbox in the browser and its API).
