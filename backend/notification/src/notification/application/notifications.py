@@ -22,12 +22,15 @@ class Notifications:
         self._mailer = mailer
         self._emails = emails
 
-    async def password_reset_requested(self, event_id: UUID, email: str, link: str) -> None:
-        """Emails the link to set a new password to the address that is in the event (the link must reach whoever `auth`
-        meant when it asked). Once for each event; at least once, like the
-        other emails: the note that the event was handled is saved after the email is sent, in one transaction."""
+    async def password_reset_requested(self, event_id: UUID, user_id: UUID, link: str) -> None:
+        """Emails the link to set a new password to the address `auth` has of the user (the event carries no address,
+        E14-S2). Once for each event; at least once, like the other emails: the note that the event was handled is
+        saved after the email is sent, in one transaction."""
         async with self._unit_of_work() as work:
             if not await work.reset_emails.first_time(event_id):
+                return
+            email = await self._emails.email_of(user_id)
+            if email is None:
                 return
             subject, body = reset_email(link)
             await self._mailer.send(email, subject, body)

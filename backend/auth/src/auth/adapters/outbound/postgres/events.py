@@ -8,6 +8,8 @@ from auth.domain.events import DomainEvent, PasswordResetRequested, UserEmailCha
 SOURCE = "auth"
 IDENTITY_EVENTS = "identity-events"
 PASSWORD_RESETS = "password-resets"
+# `PasswordResetRequested` still has the field `email`, with a default; the next release removes it (0045).
+REMOVED_EMAIL = ""
 
 
 def _message(topic: str, type: str, user_id: UUID, fields: dict[str, Any]) -> tuple[str, EventEnvelope]:
@@ -24,6 +26,6 @@ def to_message(event: DomainEvent) -> tuple[str, EventEnvelope]:
             return _message(IDENTITY_EVENTS, "UserRegistered", user_id, {})
         case UserEmailChanged(user_id=user_id):
             return _message(IDENTITY_EVENTS, "UserEmailChanged", user_id, {})
-        case PasswordResetRequested(user_id=user_id, email=email, reset_link=reset_link):
-            fields = {"email": email.value, "reset_link": reset_link}
+        case PasswordResetRequested(user_id=user_id, reset_link=reset_link):
+            fields = {"email": REMOVED_EMAIL, "reset_link": reset_link}
             return _message(PASSWORD_RESETS, "PasswordResetRequested", user_id, fields)

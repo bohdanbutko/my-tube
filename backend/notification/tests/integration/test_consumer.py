@@ -40,7 +40,11 @@ def _string(name: str) -> dict:
 # The schemas of the publishers as test fixtures: this service never imports the code of another one.
 WRITER_SCHEMAS = {
     RESET_REQUESTED: _schema(
-        "PasswordResetRequested", "mytube.auth", _string("user_id"), _string("email"), _string("reset_link")
+        "PasswordResetRequested",
+        "mytube.auth",
+        _string("user_id"),
+        {"name": "email", "type": "string", "default": ""},  # not filled any more
+        _string("reset_link"),
     ),
     UPLOADED: _schema(
         "VideoUploaded",
@@ -58,8 +62,8 @@ WRITER_SCHEMAS = {
 }
 
 
-def reset_requested(user_id: str, email: str, link: str) -> EventEnvelope:
-    payload = {"user_id": user_id, "email": email, "reset_link": link}
+def reset_requested(user_id: str, link: str) -> EventEnvelope:
+    payload = {"user_id": user_id, "email": "", "reset_link": link}
     return EventEnvelope.create(RESET_REQUESTED, "auth", user_id, payload)
 
 
@@ -202,17 +206,17 @@ async def test_an_event_that_cannot_be_handled_goes_to_the_dead_letters_and_the_
     assert [m["Subject"] for m in mailpit.messages()] == ['Your video "Fine" is ready']
 
 
-async def test_a_reset_link_goes_to_the_address_of_the_event_and_only_once(
+async def test_a_reset_link_goes_to_the_address_auth_has_and_only_once(
     kafka_stack: KafkaStack, database_url: str, mailpit: Mailpit
 ):
     kafka_stack.register_schema(f"{RESETS}-{RESET_REQUESTED}", WRITER_SCHEMAS[RESET_REQUESTED])
     user = str(uuid7())
     link = "http://localhost:5173/reset-password?token=the-secret"
-    asked = reset_requested(user, "ada@example.com", link)
+    asked = reset_requested(user, link)
     broker = KafkaEventBroker(kafka_stack.bootstrap_servers, kafka_stack.registry_url, WRITER_SCHEMAS)
     stop = asyncio.Event()
     consumer = asyncio.create_task(
-        run_consumer(settings_for(kafka_stack, database_url, mailpit), stop, FakeAuth({}).http())
+        run_consumer(settings_for(kafka_stack, database_url, mailpit), stop, FakeAuth({user: "ada@example.com"}).http())
     )
     try:
         await broker.publish(RESETS, asked)
