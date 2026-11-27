@@ -224,7 +224,7 @@ Done when: an open client tab receives the video-ready notification without a re
 
 **E8-S5 [P5] Directory updates.** A `UserEmailChanged` consumer.
 Done when: after an email change, the next notification goes to the new address.
-**Status:** done on 2026-11-26: `UserEmailChanged` updates the directory and delivers the videos that waited for an address. (Replaced by E14-S2: the service keeps no directory.)
+**Status:** done on 2026-11-26: `UserEmailChanged` updates the directory and delivers the videos that waited for an address.
 
 **E8-S6 [P5] Password reset email.** On `PasswordResetRequested`.
 Done when: the link in the Mailpit email leads to setting a new password.
@@ -345,8 +345,6 @@ Done when: a token with another audience is rejected.
 
 **E14-S2 [P7] Personal data in `identity-events`.** The email is in `UserRegistered`, and the topic keeps its messages without a limit, which conflicts with deleting a user's data. Decide and implement: events without the email (the consumers ask `auth`), or compaction with tombstones, or another way.
 Done when: a deleted user's email is no longer readable from the topic.
-
-**Status:** done on 2026-11-27 (decision 0045): `auth` gives services a service token (`POST /service-token`, clients in `AUTH_SERVICE_CLIENTS`) and an email lookup for it (`GET /accounts/{id}/email`, scope `email:read`); `common` 0.12.0 has `AuthClient`; `notification` asks `auth` when it sends an email and keeps no addresses (the table `emails` is gone); the field `email` was removed from `UserRegistered` and `UserEmailChanged` in two steps (a default, then the removal). The messages that were in `identity-events` before keep their addresses until the topic is emptied (written in 0045). `PasswordResetRequested` still carries the address (I-52).
 
 **E14-S3 [P7] Limits on login, sign-up, and refresh.** A limit on the attempts per address and per account (and a pause or lockout after repeated failures).
 Done when: many failed logins in a row are answered with a refusal that does not depend on the password.

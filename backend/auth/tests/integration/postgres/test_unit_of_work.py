@@ -39,7 +39,7 @@ async def test_registration_saves_the_account_and_the_event_in_one_commit(
         "auth",
         str(account_id),
     )
-    assert event["payload"] == {"user_id": str(account_id)}
+    assert event["payload"] == {"user_id": str(account_id), "email": ""}
     assert event["published_at"] is None
 
 

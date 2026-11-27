@@ -8,7 +8,8 @@ from auth.domain.events import DomainEvent, PasswordResetRequested, UserEmailCha
 SOURCE = "auth"
 IDENTITY_EVENTS = "identity-events"
 PASSWORD_RESETS = "password-resets"
-# `PasswordResetRequested` still has the field `email`, with a default; the next release removes it (0045).
+# The schemas keep the field `email` with a default and it is always empty: under FULL_TRANSITIVE a field cannot be
+# removed once a version without a default existed (0045).
 REMOVED_EMAIL = ""
 
 
@@ -23,9 +24,9 @@ def to_message(event: DomainEvent) -> tuple[str, EventEnvelope]:
     """The topic and the envelope of an event; the names and fields follow the Avro schema of the event."""
     match event:
         case UserRegistered(user_id=user_id):
-            return _message(IDENTITY_EVENTS, "UserRegistered", user_id, {})
+            return _message(IDENTITY_EVENTS, "UserRegistered", user_id, {"email": REMOVED_EMAIL})
         case UserEmailChanged(user_id=user_id):
-            return _message(IDENTITY_EVENTS, "UserEmailChanged", user_id, {})
+            return _message(IDENTITY_EVENTS, "UserEmailChanged", user_id, {"email": REMOVED_EMAIL})
         case PasswordResetRequested(user_id=user_id, reset_link=reset_link):
             fields = {"email": REMOVED_EMAIL, "reset_link": reset_link}
             return _message(PASSWORD_RESETS, "PasswordResetRequested", user_id, fields)
