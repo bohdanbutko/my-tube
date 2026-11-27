@@ -5,7 +5,7 @@ import { userIdOf } from "@/features/auth/user-id";
 import { Avatar } from "@/features/profile/Avatar";
 import { useProfile } from "@/features/profile/use-profile";
 
-/** The frame of the pages where a signed-in user watches: the name, and the way to upload and to the account. */
+/** The frame of the pages where a signed-in user watches: the name, and the way to my videos and to the account. */
 export function AppLayout() {
   const profile = useProfile(useSession((state) => userIdOf(state.accessToken)));
   return (
@@ -17,9 +17,6 @@ export function AppLayout() {
         <nav className="flex gap-6">
           <Link to="/my-videos" className="text-primary hover:underline">
             My videos
-          </Link>
-          <Link to="/upload" className="text-primary hover:underline">
-            Upload
           </Link>
           <Link to="/account" className="flex items-center gap-2 text-primary hover:underline">
             <Avatar profile={profile.data} className="size-6 text-xs" />

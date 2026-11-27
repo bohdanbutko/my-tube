@@ -31,7 +31,7 @@ export function FeedPage() {
       ) : videos.length === 0 ? (
         <p className="text-muted-foreground">
           No videos yet.{" "}
-          <Link to="/upload" className="text-primary hover:underline">
+          <Link to="/my-videos" className="text-primary hover:underline">
             Upload the first one
           </Link>
         </p>

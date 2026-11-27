@@ -58,23 +58,21 @@ describe("my videos", () => {
     useSession.getState().setSignedIn("the-token");
     server.use(...fakeMyVideos([], [myVideo(1, "uploaded")]).handlers);
     renderApp("/my-videos");
-    expect(await screen.findByText("You have not uploaded anything yet.")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Upload a video" })).toBeInTheDocument();
 
     await vi.advanceTimersByTimeAsync(PROCESSING_POLL_MS);
 
     expect(await screen.findByText("Processing")).toBeInTheDocument();
   });
 
-  it("points a user with no videos to the upload", async () => {
+  it("offers the plus tile first, and only that to a user with no videos", async () => {
     useSession.getState().setSignedIn("the-token");
     server.use(...fakeMyVideos([]).handlers);
 
     renderApp("/my-videos");
 
-    expect(await screen.findByRole("link", { name: "Upload a video" })).toHaveAttribute(
-      "href",
-      "/upload",
-    );
+    expect(await screen.findByRole("button", { name: "Upload a video" })).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("is one click away in the menu", async () => {
@@ -109,7 +107,14 @@ describe("when to ask again", () => {
     // An upload reaches the catalog by an event, a moment after the upload is done: the list may be empty at first.
     ["the list is empty and was only just asked", [], 1, PROCESSING_POLL_MS],
     ["the list stays empty for long", [], EMPTY_LIST_POLLS, false],
-  ])("when %s", (_name, items, asked, expected) => {
-    expect(pollInterval(items, asked)).toBe(expected);
+    [
+      "an uploaded video is not in the list yet",
+      [myVideo(1, "ready")],
+      50,
+      PROCESSING_POLL_MS,
+      true,
+    ],
+  ])("when %s", (_name, items, asked, expected, waiting = false) => {
+    expect(pollInterval(items, asked, waiting)).toBe(expected);
   });
 });
