@@ -40,4 +40,4 @@ def test_the_message_of_an_event_matches_its_avro_schema_and_its_topic_folder(ev
 def test_no_event_carries_an_address(event):
     _, envelope = to_message(event)
 
-    assert envelope.payload.get("email", "") == ""  # `PasswordResetRequested` still has the empty field (0045)
+    assert "email" not in envelope.payload
