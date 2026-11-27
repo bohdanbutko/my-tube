@@ -19,7 +19,7 @@ ADA = Email("ada@example.com")
     [
         (UserRegistered(user_id=UUID(int=1)), "identity-events"),
         (UserEmailChanged(user_id=UUID(int=1)), "identity-events"),
-        (PasswordResetRequested(UUID(int=1), ADA, "http://x/reset?token=t"), "password-resets"),
+        (PasswordResetRequested(UUID(int=1), "http://x/reset?token=t"), "password-resets"),
     ],
     ids=["user-registered", "user-email-changed", "password-reset-requested"],
 )
@@ -32,8 +32,12 @@ def test_the_message_of_an_event_matches_its_avro_schema_and_its_topic_folder(ev
     validate(envelope.payload, parse_schema(json.loads(schemas[envelope.type])), strict=True)
 
 
-@pytest.mark.parametrize("event", [UserRegistered(UUID(int=1)), UserEmailChanged(UUID(int=1))])
-def test_the_events_of_the_identity_topic_carry_no_address(event):
+@pytest.mark.parametrize(
+    "event",
+    [UserRegistered(UUID(int=1)), UserEmailChanged(UUID(int=1)), PasswordResetRequested(UUID(int=1), "http://x")],
+    ids=["user-registered", "user-email-changed", "password-reset-requested"],
+)
+def test_no_event_carries_an_address(event):
     _, envelope = to_message(event)
 
-    assert envelope.payload == {"user_id": str(UUID(int=1))}
+    assert envelope.payload.get("email", "") == ""  # `PasswordResetRequested` still has the empty field (0045)

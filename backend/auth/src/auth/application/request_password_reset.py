@@ -32,5 +32,5 @@ class RequestPasswordReset:
                 return
             token, secret = PasswordResetToken.issue(account.id, self._now(), self._lifetime)
             await unit_of_work.password_reset_tokens.add(token)
-            unit_of_work.events.add(PasswordResetRequested(account.id, account.email, f"{self._link}?token={secret}"))
+            unit_of_work.events.add(PasswordResetRequested(account.id, f"{self._link}?token={secret}"))
             await unit_of_work.commit()

@@ -5,7 +5,6 @@ from in_memory import NOW, PASSWORD, InMemoryDatabase, InMemoryUnitOfWork
 
 from auth.application.register_account import RegisterAccount
 from auth.application.request_password_reset import RequestPasswordReset
-from auth.domain.email import Email
 from auth.domain.events import PasswordResetRequested, UserRegistered
 from auth.domain.secret import hash_secret
 
@@ -32,7 +31,7 @@ async def test_a_known_email_gets_a_token_that_is_kept_hashed_and_a_link_goes_ou
     assert (token.account_id, token.expires_at, token.used_at) == (ada, NOW + LIFETIME, None)
     requested = [event for event in database.events if isinstance(event, PasswordResetRequested)]
     (event,) = requested
-    assert (event.user_id, event.email) == (ada, Email("ada@example.com"))
+    assert event.user_id == ada
     secret = event.reset_link.removeprefix(f"{LINK}?token=")
     assert hash_secret(secret) == token.token_hash
     assert secret not in token.token_hash

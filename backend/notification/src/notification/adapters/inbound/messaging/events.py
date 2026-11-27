@@ -29,7 +29,7 @@ def _record(name: str, namespace: str, *fields: str) -> str:
 # A tolerant reader (event-contracts.md): only the fields this service uses. They are not registered anywhere, the
 # schema of an event belongs to the service that publishes it.
 READER_SCHEMAS = {
-    PASSWORD_RESET_REQUESTED: _record("PasswordResetRequested", "mytube.auth", "email", "reset_link"),
+    PASSWORD_RESET_REQUESTED: _record("PasswordResetRequested", "mytube.auth", "user_id", "reset_link"),
     VIDEO_UPLOADED: _record("VideoUploaded", "mytube.video_uploading", "video_id", "author_id", "title"),
     VIDEO_READY: _record("VideoReady", "mytube.video_processing", "video_id"),
     VIDEO_FAILED: _record("VideoFailed", "mytube.video_processing", "video_id", "reason", "message"),
@@ -41,7 +41,7 @@ def event_handlers(notifications: Notifications) -> dict[str, Handler]:
 
     async def on_password_reset_requested(event: EventEnvelope) -> None:
         p = event.payload
-        await notifications.password_reset_requested(event.id, p["email"], p["reset_link"])
+        await notifications.password_reset_requested(event.id, UUID(p["user_id"]), p["reset_link"])
 
     async def on_video_uploaded(event: EventEnvelope) -> None:
         p = event.payload

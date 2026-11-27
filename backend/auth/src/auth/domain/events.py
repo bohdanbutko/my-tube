@@ -1,8 +1,6 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from auth.domain.email import Email
-
 
 @dataclass(frozen=True)
 class UserRegistered:
@@ -22,7 +20,6 @@ class PasswordResetRequested:
     so its topic is kept for an hour only (`architecture/security.md`)."""
 
     user_id: UUID
-    email: Email
     reset_link: str
 
 
