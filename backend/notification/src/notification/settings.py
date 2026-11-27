@@ -1,3 +1,4 @@
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -25,5 +26,9 @@ class ConsumerSettings(BaseSettings):
     smtp_host: str
     smtp_port: int = 1025  # the port of Mailpit
     mail_from: str = "my-tube <noreply@my-tube.local>"
+    # How the service asks `auth` for the address of an author (0045): its client id and secret.
+    auth_url: str
+    auth_client_id: str = "notification"
+    auth_client_secret: SecretStr
 
     model_config = SettingsConfigDict(env_prefix="NOTIFICATION_")

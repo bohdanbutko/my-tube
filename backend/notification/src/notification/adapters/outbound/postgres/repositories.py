@@ -1,28 +1,12 @@
 from uuid import UUID
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from notification.adapters.outbound.postgres.tables import emails, notifications, reset_emails, videos
+from notification.adapters.outbound.postgres.tables import notifications, reset_emails, videos
 from notification.application.ports import InboxEntry
 from notification.domain.video_record import Outcome, VideoRecord
-
-
-class PostgresEmailDirectory:
-    def __init__(self, session: AsyncSession) -> None:
-        self._session = session
-
-    async def remember(self, user_id: UUID, email: str) -> None:
-        statement = insert(emails).values(user_id=user_id, email=email)
-        await self._session.execute(
-            statement.on_conflict_do_update(index_elements=[emails.c.user_id], set_={"email": email})
-        )
-
-    async def find(self, user_id: UUID) -> str | None:
-        return (
-            await self._session.execute(select(emails.c.email).where(emails.c.user_id == user_id))
-        ).scalar_one_or_none()
 
 
 class PostgresVideoRecords:
@@ -61,14 +45,6 @@ class PostgresVideoRecords:
         }
         statement = insert(videos).values(video_id=record.video_id, **values)
         await self._session.execute(statement.on_conflict_do_update(index_elements=[videos.c.video_id], set_=values))
-
-    async def waiting_for(self, author_id: UUID) -> list[UUID]:
-        query = select(videos.c.video_id).where(
-            videos.c.author_id == author_id,
-            videos.c.outcome.is_not(None),
-            text("outcome IS DISTINCT FROM emailed"),
-        )
-        return list((await self._session.execute(query)).scalars())
 
 
 class PostgresInbox:

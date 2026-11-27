@@ -5,12 +5,11 @@ from uuid import UUID
 from notification.domain.video_record import VideoRecord
 
 
-class EmailDirectory(Protocol):
-    async def remember(self, user_id: UUID, email: str) -> None:
-        """The address of a user; a second one for the same user replaces the first."""
+class AuthorEmails(Protocol):
+    async def email_of(self, user_id: UUID) -> str | None:
+        """The address of a user, asked of `auth` (0045); None when there is no such account. An error when `auth`
+        cannot be asked: the event is delivered again."""
         ...
-
-    async def find(self, user_id: UUID) -> str | None: ...
 
 
 class VideoRecords(Protocol):
@@ -20,10 +19,6 @@ class VideoRecords(Protocol):
         ...
 
     async def save(self, record: VideoRecord) -> None: ...
-
-    async def waiting_for(self, author_id: UUID) -> list[UUID]:
-        """The videos of the author with a result that has not been told."""
-        ...
 
 
 @dataclass(frozen=True)
@@ -62,9 +57,6 @@ class PasswordResetEmails(Protocol):
 
 class UnitOfWork(Protocol):
     """One transaction: the changes are made visible by `commit`, leaving the block without it drops them."""
-
-    @property
-    def emails(self) -> EmailDirectory: ...
 
     @property
     def videos(self) -> VideoRecords: ...

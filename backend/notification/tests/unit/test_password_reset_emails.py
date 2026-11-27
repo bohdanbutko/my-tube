@@ -1,7 +1,7 @@
 from uuid import UUID, uuid7
 
 import pytest
-from in_memory import InMemoryDatabase, InMemoryUnitOfWork, RecordingMailer
+from in_memory import FakeAuthorEmails, InMemoryDatabase, InMemoryUnitOfWork, RecordingMailer
 
 from notification.application.notifications import Notifications
 
@@ -16,7 +16,7 @@ def mailer() -> RecordingMailer:
 @pytest.fixture
 def notifications(mailer: RecordingMailer) -> Notifications:
     database = InMemoryDatabase()
-    return Notifications(lambda: InMemoryUnitOfWork(database), mailer)
+    return Notifications(lambda: InMemoryUnitOfWork(database), mailer, FakeAuthorEmails())
 
 
 async def test_the_link_is_emailed_to_the_address_the_event_carries(notifications: Notifications, mailer):

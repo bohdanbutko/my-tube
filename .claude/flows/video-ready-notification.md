@@ -4,19 +4,17 @@
 
 ## Steps
 
-1. `notification` consumes `VideoReady` (or `VideoFailed`) from `video-processing`, and `VideoUploaded` from `video-uploads` (the result does not tell the author or the title; the three topics are read independently, so the pieces come in any order).
-2. When the author, the title, and the result of a video are known, it looks up the author's email in its local directory.
+1. `notification` consumes `VideoReady` (or `VideoFailed`) from `video-processing`, and `VideoUploaded` from `video-uploads` (the result does not tell the author or the title; the topics are read independently, so the pieces come in any order).
+2. When the author, the title, and the result of a video are known, it asks `auth` for the author's email.
 3. It sends an email (locally — to Mailpit).
 4. It tells the author in the application, too: an entry in the inbox that the open tab of the client receives over SSE (`GET /notifications/stream`, 0041), whether or not the address or the mail server is there.
 
-## Email directory
+## The address comes from `auth`
 
-`notification` does not ask `auth` for emails; it keeps its own `user_id → email` table (event-carried state transfer):
+`notification` keeps no addresses (E14-S2, decision 0045). It asks `auth` (`GET /accounts/{id}/email`) with a service token, at the moment it sends the email:
 
-- populated from `UserRegistered`, updated on `UserEmailChanged` (both in `identity-events`, keyed by `user_id`, so per-user ordering is guaranteed);
-- on first start the service replays `identity-events` from the beginning;
-- notifications go out even when `auth` is down;
-- the cost: after an email change, emails may briefly go to the old address.
+- an address that changed is the one used, and no personal data stays in this service after the account is gone;
+- the cost: when `auth` is down no email is sent; the consumer stops and the event is delivered again when `auth` is back (the entry in the application does not wait for `auth`).
 
 ## Notes
 

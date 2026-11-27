@@ -28,7 +28,7 @@ Rule: **a topic holds events that must stay ordered relative to each other, and 
 
 | Topic              | Owner            | Events                               | Key        | Consumers                                     | Retention |
 | ------------------ | ---------------- | ------------------------------------ | ---------- | --------------------------------------------- | --------- |
-| `identity-events`  | auth             | `UserRegistered`, `UserEmailChanged` | `user_id`  | user (`UserRegistered`), notification (both)  | unlimited |
+| `identity-events`  | auth             | `UserRegistered`, `UserEmailChanged` | `user_id`  | user (`UserRegistered`)  | unlimited |
 | `password-resets`  | auth             | `PasswordResetRequested`             | `user_id`  | notification                                  | 1 hour    |
 | `video-uploads`    | video_uploading  | `VideoUploaded`                      | `video_id` | video_processing, video_catalog, notification | 7 days    |
 | `video-processing` | video_processing | `VideoReady`, `VideoFailed`          | `video_id` | video_catalog, notification                   | 7 days    |

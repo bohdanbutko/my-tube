@@ -55,7 +55,7 @@ services:
         condition: service_healthy
     restart: "no"
 
-  # Reads identity-events, video-uploads and video-processing, keeps the directory of the addresses, and sends the emails
+  # Reads password-resets, video-uploads and video-processing, asks `auth` for the address of an author, and sends the emails
   # (E8). The image of the service, another command. Kafka, Schema Registry, and Mailpit come from the root Compose file;
   # until they are up it logs the failure and tries again.
   notification-consumer:
@@ -72,6 +72,8 @@ services:
       NOTIFICATION_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       NOTIFICATION_SCHEMA_REGISTRY_URL: http://schema-registry:8081
       NOTIFICATION_SMTP_HOST: mailpit
+      NOTIFICATION_AUTH_URL: http://auth:8000
+      NOTIFICATION_AUTH_CLIENT_SECRET: ${NOTIFICATION_AUTH_CLIENT_SECRET:?set NOTIFICATION_AUTH_CLIENT_SECRET in .env}
     depends_on:
       notification-migrate:
         condition: service_completed_successfully
