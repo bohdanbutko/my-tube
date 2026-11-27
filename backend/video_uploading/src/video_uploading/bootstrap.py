@@ -9,13 +9,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from mytube_common.auth import JwksClient, JwtVerifier
 from mytube_common.http import create_current_account, database_is_up
 from mytube_common.observability import setup_observability
+from mytube_common.process import run_every
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from video_uploading.adapters.inbound.http.errors import register_error_handlers
 from video_uploading.adapters.inbound.http.health import router as health_router
 from video_uploading.adapters.inbound.http.ready import create_ready_router
 from video_uploading.adapters.inbound.http.uploads import create_uploads_router
-from video_uploading.adapters.inbound.periodic import run_every
 from video_uploading.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
 from video_uploading.adapters.outbound.s3.storage import S3ObjectStorage
 from video_uploading.application.clean_abandoned_uploads import CleanAbandonedUploads
