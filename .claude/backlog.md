@@ -337,6 +337,8 @@ Gaps and risks found while building `auth` (E3). They are deliberately left to t
 **E14-S1 [P7] Audience of the access token.** An `aud` claim in the access tokens, checked by the services that verify them (E2-S6), so that a token is meant for the services of this application only.
 Done when: a token with another audience is rejected.
 
+**Status:** done on 2026-11-27: `auth` issues `aud` (`AUTH_JWT_AUDIENCE`, default `mytube`); `JwtVerifier` of `common` 0.11.0 and `video_streaming` require it, and the four services that verify tokens read `<SERVICE>_JWT_AUDIENCE`.
+
 **E14-S2 [P7] Personal data in `identity-events`.** The email is in `UserRegistered`, and the topic keeps its messages without a limit, which conflicts with deleting a user's data. Decide and implement: events without the email (the consumers ask `auth`), or compaction with tombstones, or another way.
 Done when: a deleted user's email is no longer readable from the topic.
 

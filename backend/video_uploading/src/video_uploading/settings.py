@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     # Who may upload: the keys of the access tokens come from the JWKS of auth (0034).
     jwks_url: str
     jwt_issuer: str = "mytube-auth"
+    jwt_audience: str = "mytube"
 
     # The object storage (0036). The service calls `storage_endpoint`; the URLs it gives the browser are made for
     # `storage_public_endpoint`, which is the address the browser reaches (the same one when it is not set).

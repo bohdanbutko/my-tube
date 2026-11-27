@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     # Who may follow the notifications: the keys of the access tokens come from the JWKS of auth (0034).
     jwks_url: str
     jwt_issuer: str = "mytube-auth"
+    jwt_audience: str = "mytube"
 
     stream_poll_seconds: float = 1.0  # how often an open stream looks for new entries
 

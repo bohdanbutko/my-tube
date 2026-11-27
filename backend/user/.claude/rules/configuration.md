@@ -17,6 +17,7 @@ Environment variables with the `USER_` prefix, read once into `Settings` (`src/u
 | `USER_DATABASE_URL`                                   | SQLAlchemy URL of the service's Postgres, driver psycopg                          | required      |
 | `USER_JWKS_URL`                                       | The keys of `auth` (`<auth>/.well-known/jwks.json`), to check who edits a profile | required      |
 | `USER_JWT_ISSUER`                                     | The `iss` the tokens must have                                                    | `mytube-auth` |
+| `USER_JWT_AUDIENCE` | The `aud` the tokens must have (the `AUTH_JWT_AUDIENCE` of `auth`) | `mytube` |
 | `USER_STORAGE_ENDPOINT`                               | The object storage the service calls (`HEAD` of a picture)                        | required      |
 | `USER_STORAGE_PUBLIC_ENDPOINT`                        | The address of the storage the browser reaches; the upload URLs are made for it   | the endpoint  |
 | `USER_STORAGE_ACCESS_KEY` / `USER_STORAGE_SECRET_KEY` | The keys of the storage (in Compose `RUSTFS_*`)                                   | required      |
