@@ -57,7 +57,7 @@ describe("the feed", () => {
     expect(await screen.findByText("No videos yet.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Upload the first one" })).toHaveAttribute(
       "href",
-      "/upload",
+      "/my-videos",
     );
   });
 

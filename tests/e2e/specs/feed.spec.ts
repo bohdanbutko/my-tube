@@ -11,7 +11,7 @@ test("a video that is uploaded shows up in the feed with its preview, and has a 
   test.setTimeout(150_000);
   const title = `Test pattern ${Date.now()}`;
   const email = await signUp(page, "feed");
-  await upload(page, title); // and goes to "my videos": the video is there at once and turns ready without a reload
+  await upload(page, title); // the tile is there at once and the video turns ready without a reload
 
   const mine = page.getByRole("link", { name: new RegExp(title) });
   await expect(mine).toBeVisible({ timeout: 100_000 });

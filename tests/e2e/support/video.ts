@@ -16,16 +16,17 @@ export async function signUp(page: Page, name: string): Promise<string> {
 /** What a user picks in the file dialog: a path, or a file made in the test. */
 export type Pick = string | { name: string; mimeType: string; buffer: Buffer };
 
-/** Uploads a video (the short test video unless told otherwise) and goes to "my videos". */
+/** Uploads a video (the short test video unless told otherwise) from "my videos" and waits until its tile says "Processing". */
 export async function upload(
   page: Page,
   title: string,
   file: Pick = "fixtures/short.mp4",
 ): Promise<void> {
-  await page.getByRole("link", { name: "Upload", exact: true }).click();
-  await page.getByLabel("Title").fill(title);
-  await page.getByLabel("Video file").setInputFiles(file);
-  await page.getByRole("button", { name: "Upload" }).click();
-  await expect(page.getByText("Your video is uploaded.")).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("link", { name: "Go to my videos" }).click();
+  await page.getByRole("link", { name: "My videos" }).click();
+  await page.getByRole("button", { name: "Upload a video" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Title").fill(title);
+  await dialog.getByLabel("Video file").setInputFiles(file);
+  await dialog.getByRole("button", { name: "Upload", exact: true }).click();
+  await expect(page.getByText("Processing")).toBeVisible({ timeout: 30_000 });
 }

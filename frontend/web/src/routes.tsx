@@ -7,7 +7,6 @@ import { ResetPasswordPage } from "@/features/auth/ResetPasswordPage";
 import { SignInPage } from "@/features/auth/SignInPage";
 import { SignUpPage } from "@/features/auth/SignUpPage";
 import { AppLayout } from "@/features/layout/AppLayout";
-import { UploadPage } from "@/features/upload/UploadPage";
 import { FeedPage } from "@/features/videos/FeedPage";
 import { MyVideosPage } from "@/features/videos/MyVideosPage";
 import { VideoPage } from "@/features/videos/VideoPage";
@@ -35,7 +34,6 @@ export const routes: RouteObject[] = [
         ],
       },
       { path: "/account", element: <AccountPage /> },
-      { path: "/upload", element: <UploadPage /> },
     ],
   },
 ];

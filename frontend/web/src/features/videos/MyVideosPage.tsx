@@ -1,8 +1,15 @@
+import { Plus } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import type { components } from "@/api/video-catalog/schema";
+import { useSession } from "@/features/auth/session-store";
+import { userIdOf } from "@/features/auth/user-id";
+import { usePending } from "@/features/upload/pending-uploads";
+import { UploadDialog, type Details } from "@/features/upload/UploadDialog";
 import { formatDuration } from "@/lib/format";
 
+import { PendingTile } from "./PendingTile";
 import { Preview } from "./Preview";
 import { useMyVideos } from "./use-my-videos";
 
@@ -18,7 +25,7 @@ const FAILURES: Record<string, string> = {
 
 const STATUS = { uploaded: "Processing", ready: "Ready", failed: "Failed" } as const;
 
-function Card({ video }: { video: MyVideo }) {
+function Card({ video, onUploadAgain }: { video: MyVideo; onUploadAgain: () => void }) {
   const body = (
     <>
       <div className="relative">
@@ -40,6 +47,15 @@ function Card({ video }: { video: MyVideo }) {
           {FAILURES[video.failure_reason ?? ""] ?? "Processing failed."}
         </span>
       )}
+      {video.status === "failed" && (
+        <button
+          type="button"
+          onClick={onUploadAgain}
+          className="self-start text-sm text-primary hover:underline"
+        >
+          Upload again
+        </button>
+      )}
     </>
   );
   // Only a ready video has a page: the catalog answers 404 for the others.
@@ -55,6 +71,15 @@ function Card({ video }: { video: MyVideo }) {
 export function MyVideosPage() {
   const my = useMyVideos();
   const videos = my.data?.pages.flatMap((page) => page.items) ?? [];
+  const [dialog, setDialog] = useState<Details | "new" | null>(null);
+  const owner = userIdOf(useSession((state) => state.accessToken));
+  const pending = usePending((state) => state.items).filter((item) => item.ownerId === owner);
+  const reconcile = usePending((state) => state.reconcile);
+
+  useEffect(() => {
+    const listed = my.data?.pages.flatMap((page) => page.items) ?? [];
+    reconcile(new Set(listed.map((video) => video.video_id)));
+  }, [my.data, reconcile]);
 
   return (
     <section className="flex flex-col gap-6">
@@ -75,19 +100,30 @@ export function MyVideosPage() {
         <p aria-busy="true" className="text-muted-foreground">
           Loading…
         </p>
-      ) : videos.length === 0 ? (
-        <p className="text-muted-foreground">
-          You have not uploaded anything yet.{" "}
-          <Link to="/upload" className="text-primary hover:underline">
-            Upload a video
-          </Link>
-        </p>
       ) : (
         <>
           <ul className="grid gap-x-4 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+            <li>
+              <button
+                type="button"
+                aria-label="Upload a video"
+                onClick={() => setDialog("new")}
+                className="flex aspect-video w-full items-center justify-center rounded-xl border border-dashed border-input transition-colors hover:bg-muted"
+              >
+                <Plus className="size-10 text-muted-foreground" aria-hidden />
+              </button>
+            </li>
+            {pending.map((item) => (
+              <li key={item.id}>
+                <PendingTile item={item} />
+              </li>
+            ))}
             {videos.map((video) => (
               <li key={video.video_id}>
-                <Card video={video} />
+                <Card
+                  video={video}
+                  onUploadAgain={() => setDialog({ title: video.title, description: "" })}
+                />
               </li>
             ))}
           </ul>
@@ -102,6 +138,12 @@ export function MyVideosPage() {
             </button>
           )}
         </>
+      )}
+      {dialog && (
+        <UploadDialog
+          initial={dialog === "new" ? undefined : dialog}
+          onClose={() => setDialog(null)}
+        />
       )}
     </section>
   );
