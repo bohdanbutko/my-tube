@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --script
-# MISE description="Register the Avro schemas of the services (backend/*/schemas/<topic>/*.avsc) in Schema Registry (idempotent); SCHEMAS_ROOT names another folder of services"
+# MISE description="Register the Avro schemas of the services (backend/*/schemas/<topic>/*.avsc) in Schema Registry (idempotent); SCHEMAS_ROOT names another folder of services, SCHEMAS_HISTORY_REPO a checkout whose earlier versions of the schemas are registered in order first"
 
 # /// script
 # requires-python = ">=3.14"
@@ -7,9 +7,11 @@
 # ///
 import json
 import os
+import subprocess
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
 
 # The registry as the host sees it (the published port). Its default compatibility mode is FULL_TRANSITIVE
@@ -17,14 +19,20 @@ from pathlib import Path
 registry = os.environ.get("SCHEMA_REGISTRY_URL", "http://localhost:8081")
 # The folder that holds the services. CI registers the schemas of `main` from a copy of it first, then those of the branch.
 root = Path(os.environ.get("SCHEMAS_ROOT", "backend"))
-rejected = False
+# A checkout with its whole history. FULL_TRANSITIVE checks a version against every earlier one, and a fresh registry
+# knows none, so CI replays the versions that were committed (I-53).
+history_repo = os.environ.get("SCHEMAS_HISTORY_REPO")
+PATTERN = "backend/*/schemas/*/*.avsc"
 
-# The folder of a schema is its topic; the subject is <topic>-<full record name> (TopicRecordNameStrategy).
-for path in sorted(root.glob("*/schemas/*/*.avsc")):
-    text = path.read_text()
+
+def subject_of(topic: str, text: str) -> str:
+    """The folder of a schema is its topic; the subject is <topic>-<full record name> (TopicRecordNameStrategy)."""
     schema = json.loads(text)
-    name = ".".join(filter(None, [schema.get("namespace"), schema["name"]]))
-    subject = f"{path.parent.name}-{name}"
+    return f"{topic}-" + ".".join(filter(None, [schema.get("namespace"), schema["name"]]))
+
+
+def register(subject: str, text: str) -> str | None:
+    """None when it is registered, else why it was refused."""
     request = urllib.request.Request(
         f"{registry}/subjects/{subject}/versions",
         data=json.dumps({"schema": text}).encode(),
@@ -34,10 +42,42 @@ for path in sorted(root.glob("*/schemas/*/*.avsc")):
     try:
         with urllib.request.urlopen(request) as response:
             print(f"registered: {subject} (schema id {json.load(response)['id']})")
+            return None
     except urllib.error.HTTPError as error:
-        print(f"REJECTED: {subject} ({path}): {error.read().decode()}", file=sys.stderr)
-        rejected = True
+        return error.read().decode()
     except urllib.error.URLError:
         sys.exit(f"the registry is not reachable at {registry}: run `docker compose up -d --wait schema-registry` first")
+
+
+def git(*arguments: str) -> str:
+    return subprocess.run(["git", "-C", str(history_repo), *arguments], capture_output=True, text=True).stdout
+
+
+def committed_versions() -> Iterator[tuple[str, str]]:
+    """Every version of every schema file that was committed, oldest first (a file that a commit deleted is skipped)."""
+    for path in git("ls-files", PATTERN).split():
+        previous = None
+        for commit in git("log", "--reverse", "--format=%H", "--", path).split():
+            text = git("show", f"{commit}:{path}")
+            if text and text != previous:
+                yield subject_of(Path(path).parent.name, text), text
+                previous = text
+
+
+if history_repo:
+    # A version that the registry refuses here was refused when it was written too (and then reverted): not a failure.
+    for subject, text in committed_versions():
+        refusal = register(subject, text)
+        if refusal:
+            print(f"skipped (refused in the history): {subject}")
+
+rejected = False
+for path in sorted(root.glob("*/schemas/*/*.avsc")):
+    text = path.read_text()
+    subject = subject_of(path.parent.name, text)
+    refusal = register(subject, text)
+    if refusal:
+        print(f"REJECTED: {subject} ({path}): {refusal}", file=sys.stderr)
+        rejected = True
 
 sys.exit(1 if rejected else 0)

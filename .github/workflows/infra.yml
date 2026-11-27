@@ -119,10 +119,13 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: base
+          fetch-depth: 0 # the whole history: the earlier versions of the schemas are registered too
 
-      - name: Register the event schemas of main
+      # FULL_TRANSITIVE checks a version against every earlier one, so the registry must know the history of the schemas
+      # of main (versions that were refused when they were written are skipped), not only their last version.
+      - name: Register the event schemas of main, with their history
         if: github.event_name == 'pull_request'
-        run: SCHEMAS_ROOT=base/backend mise run schemas-register
+        run: SCHEMAS_HISTORY_REPO=base SCHEMAS_ROOT=base/backend mise run schemas-register
 
       - name: Register the event schemas (a breaking change of one fails here)
         run: mise run schemas-register
