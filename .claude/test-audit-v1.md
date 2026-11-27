@@ -105,7 +105,7 @@ Result: every criterion has a proof. Two gaps were closed with tests (marked **c
 | E11-S3 | the dashboard shows where a video is stuck | **By hand:** the dashboard is a file (`infra/grafana/dashboards/overview.json`) loaded by provisioning; the queries are checked in Prometheus when it changes |
 | E11-S4 | after recovery nothing is lost or duplicated | e2e `resilience.spec.ts` (the worker down, Kafka down, events delivered again; Task: `resilience`) |
 | E11-S5 | a breaking schema change fails the build | CI `infra.yml` (`smoke`); proved with the closed PR #148 |
-| E11-S6 | the e2e test passes against Compose | e2e `tests/e2e` (7 specs plus 3 of resilience); also against the cluster |
+| E11-S6 | the e2e test passes against Compose | e2e `tests/e2e` (10 specs plus 3 of resilience, among them `journey.spec.ts` with two users, a broken file, and the session); CI `e2e.yml` runs them after a merge into `main`; also against the cluster |
 | E12-S1..S4 | the cluster, the charts, the infrastructure, the configuration | CI `deploy.yml` and `deploy/tools/check.sh` (lint, probes, limits, no password in a manifest); Task: `cluster:install` |
 | E12-S5 | an unready pod gets no traffic | Task: `cluster:test` (`probes.sh`) |
 | E12-S6 | several workers in parallel, no job lost | Task: `cluster:test` (`workers.py`) |

@@ -13,11 +13,18 @@ export async function signUp(page: Page, name: string): Promise<string> {
   return email;
 }
 
-/** Uploads the short test video and goes to "my videos". */
-export async function upload(page: Page, title: string): Promise<void> {
+/** What a user picks in the file dialog: a path, or a file made in the test. */
+export type Pick = string | { name: string; mimeType: string; buffer: Buffer };
+
+/** Uploads a video (the short test video unless told otherwise) and goes to "my videos". */
+export async function upload(
+  page: Page,
+  title: string,
+  file: Pick = "fixtures/short.mp4",
+): Promise<void> {
   await page.getByRole("link", { name: "Upload", exact: true }).click();
   await page.getByLabel("Title").fill(title);
-  await page.getByLabel("Video file").setInputFiles("fixtures/short.mp4");
+  await page.getByLabel("Video file").setInputFiles(file);
   await page.getByRole("button", { name: "Upload" }).click();
   await expect(page.getByText("Your video is uploaded.")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("link", { name: "Go to my videos" }).click();
