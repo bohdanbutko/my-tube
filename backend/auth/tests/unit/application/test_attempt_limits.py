@@ -12,7 +12,13 @@ from in_memory import (
     InMemoryUnitOfWork,
 )
 
-from auth.application.attempt_limits import AttemptLimiter, LimitedLogin, LimitedRefresh, LimitedRegisterAccount
+from auth.application.attempt_limits import (
+    AttemptLimiter,
+    CleanAttemptCounters,
+    LimitedLogin,
+    LimitedRefresh,
+    LimitedRegisterAccount,
+)
 from auth.application.errors import InvalidCredentials, InvalidRefreshToken, TooManyAttempts
 from auth.application.login import Login, TokenPair
 from auth.application.ports import Limit
@@ -144,3 +150,21 @@ async def test_refreshing_with_tokens_that_do_not_work_is_limited_by_address_and
     with pytest.raises(TooManyAttempts):
         await limited(session.refresh_token, HERE)
     await limited(session.refresh_token, ELSEWHERE)
+
+
+async def test_the_counters_whose_window_and_lock_are_over_are_deleted_and_the_others_are_kept(
+    database: InMemoryDatabase, limiter: AttemptLimiter, clock: Clock
+):
+    clean = CleanAttemptCounters(lambda: InMemoryUnitOfWork(database), clock, LIMIT.window)
+    await limiter.record("old-failure", LIMIT)
+    for _ in range(LIMIT.max_attempts):
+        await limiter.record("locked", LIMIT)
+    clock.pass_time(LIMIT.window + timedelta(minutes=1))  # the window of both is over, the lock of "locked" is not
+    await limiter.record("recent", LIMIT)
+
+    deleted = await clean()
+
+    assert deleted == 1
+    assert set(database.attempts) == {"locked", "recent"}
+    clock.pass_time(LIMIT.lockout)
+    assert await clean() == 2  # "locked" is over now, "recent" had its window over as well

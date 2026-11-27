@@ -67,3 +67,22 @@ async def test_attempts_at_the_same_moment_are_all_counted(limiter: AttemptLimit
 
     with pytest.raises(TooManyAttempts):
         await limiter.check("key")
+
+
+async def test_the_finished_counters_are_deleted_and_the_open_ones_are_not(
+    unit_of_work: Callable[[], PostgresUnitOfWork], limiter: AttemptLimiter, clock: Clock
+):
+    await limiter.record("finished", LIMIT)
+    for _ in range(LIMIT.max_attempts):
+        await limiter.record("locked", LIMIT)
+    clock.now += LIMIT.window + timedelta(minutes=1)
+    await limiter.record("recent", LIMIT)
+
+    async with unit_of_work() as work:
+        deleted = await work.attempts.delete_finished(clock.now - LIMIT.window, clock.now)
+        await work.commit()
+
+    assert deleted == 1
+    async with unit_of_work() as work:
+        assert await work.attempts.locked_until("locked") is not None
+        assert await work.attempts.locked_until("finished") is None

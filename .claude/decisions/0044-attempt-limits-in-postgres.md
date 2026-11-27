@@ -22,5 +22,5 @@ E14-S3: nothing stops a script from trying passwords for one email, or from sign
 ## Consequences
 
 - An attacker who knows an email can keep it locked by failing again and again (a denial of service for that user). The cost of the other choice (no lock) is guessing without limit, so the lock stays; a longer-term answer is a lock that grows with the repeats, or a CAPTCHA.
-- Every failed login writes to the database, and the counters are never cleaned: a job that deletes old rows is a later task (I-51).
+- Every failed login writes to the database. A task inside each `auth` process (`CleanAttemptCounters`, every `AUTH_ATTEMPT_CLEANUP_INTERVAL`) deletes the counters whose window and lock are over (I-51); several pods delete the same rows harmlessly.
 - One counter per key and a fixed window, not a sliding one: a client can make twice the limit around the edge of two windows. Fine for this limit.

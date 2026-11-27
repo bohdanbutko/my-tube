@@ -121,6 +121,16 @@ class InMemoryAttempts:
     async def clear(self, key: str) -> None:
         self.staged[key] = None
 
+    async def delete_finished(self, started_before: datetime, now: datetime) -> int:
+        finished = [
+            key
+            for key, counter in self._known().items()
+            if counter is not None and counter[1] < started_before and (counter[2] is None or counter[2] <= now)
+        ]
+        for key in finished:
+            self.staged[key] = None
+        return len(finished)
+
 
 class InMemoryEvents:
     def __init__(self) -> None:

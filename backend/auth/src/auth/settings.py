@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     refresh_max_failures_per_address: int = 30
     attempt_window: timedelta = timedelta(minutes=15)
     attempt_lockout: timedelta = timedelta(minutes=15)
+    # How often the counters that have nothing left to say are deleted (I-51).
+    attempt_cleanup_interval: timedelta = timedelta(hours=1)
 
     model_config = SettingsConfigDict(env_prefix="AUTH_")
 

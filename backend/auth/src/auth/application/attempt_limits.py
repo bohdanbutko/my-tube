@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from auth.application.errors import InvalidCredentials, InvalidRefreshToken, TooManyAttempts
@@ -8,6 +8,23 @@ from auth.application.ports import Limit, UnitOfWork
 from auth.application.refresh_access_token import RefreshAccessToken
 from auth.application.register_account import RegisterAccount
 from auth.domain.secret import hash_secret
+
+
+class CleanAttemptCounters:
+    """Deletes the counters that have nothing left to say: their window is over and so is their lock (I-51). A counter
+    younger than `window` may still count, so it stays."""
+
+    def __init__(self, unit_of_work: Callable[[], UnitOfWork], now: Callable[[], datetime], window: timedelta):
+        self._unit_of_work = unit_of_work
+        self._now = now
+        self._window = window
+
+    async def __call__(self) -> int:
+        now = self._now()
+        async with self._unit_of_work() as unit_of_work:
+            deleted = await unit_of_work.attempts.delete_finished(now - self._window, now)
+            await unit_of_work.commit()
+        return deleted
 
 
 class AttemptLimiter:
