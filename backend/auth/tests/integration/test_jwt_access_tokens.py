@@ -84,3 +84,34 @@ def test_a_token_that_is_expired_forged_foreign_or_not_a_token_is_invalid(privat
     ):
         with pytest.raises(InvalidAccessToken):
             ours.verify(value)
+
+
+def test_a_service_token_names_the_service_and_its_scopes_and_is_not_a_users_token(private_key_pem: str):
+    tokens = JwtAccessTokens(private_key_pem, "mytube-auth", "mytube", LIFETIME, lambda: datetime.now(UTC))
+
+    value = tokens.issue_service("notification", frozenset({"email:read"})).value
+
+    service = tokens.verify_service(value)
+    assert (service.client_id, service.scopes) == ("notification", {"email:read"})
+    claims = jwt.decode(value, options={"verify_signature": False})
+    assert claims["sub"] == "service:notification"
+    with pytest.raises(InvalidAccessToken):
+        tokens.verify(value)  # the other services take it for an invalid token too: its `sub` is not an account id
+
+
+def test_a_users_token_is_not_a_service_token(private_key_pem: str):
+    tokens = JwtAccessTokens(private_key_pem, "mytube-auth", "mytube", LIFETIME, lambda: datetime.now(UTC))
+
+    with pytest.raises(InvalidAccessToken):
+        tokens.verify_service(tokens.issue(uuid7()).value)
+
+
+def test_an_expired_or_foreign_service_token_is_invalid(private_key_pem: str):
+    now = datetime.now(UTC)
+    ours = JwtAccessTokens(private_key_pem, "mytube-auth", "mytube", LIFETIME, lambda: now)
+    expired = JwtAccessTokens(private_key_pem, "mytube-auth", "mytube", LIFETIME, lambda: now - timedelta(days=1))
+    other_audience = JwtAccessTokens(private_key_pem, "mytube-auth", "another-application", LIFETIME, lambda: now)
+
+    for value in (expired.issue_service("n", frozenset()).value, other_audience.issue_service("n", frozenset()).value):
+        with pytest.raises(InvalidAccessToken):
+            ours.verify_service(value)

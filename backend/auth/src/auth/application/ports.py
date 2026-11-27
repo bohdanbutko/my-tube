@@ -22,12 +22,30 @@ class AccessToken:
     expires_in: int  # seconds
 
 
+@dataclass(frozen=True)
+class ServiceToken:
+    client_id: str
+    scopes: frozenset[str]
+
+
 class AccessTokens(Protocol):
     def issue(self, account_id: UUID) -> AccessToken: ...
+
+    def issue_service(self, client_id: str, scopes: frozenset[str]) -> AccessToken:
+        """A token for a service (0045): it names the service and what it may do, and is no account's token."""
+        ...
+
+    def verify_service(self, value: str) -> ServiceToken:
+        """The service a token of ours was issued to. Raises `InvalidAccessToken` for any other token."""
+        ...
 
     def verify(self, value: str) -> UUID:
         """The account an access token of ours belongs to. Raises `InvalidAccessToken`."""
         ...
+
+
+class ServiceClients(Protocol):
+    def verify(self, client_id: str, secret: str) -> bool: ...
 
 
 class AccountRepository(Protocol):

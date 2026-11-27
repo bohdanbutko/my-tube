@@ -16,8 +16,10 @@ from auth.adapters.inbound.http.limits import register_too_many_attempts_handler
 from auth.adapters.inbound.http.login import create_login_router
 from auth.adapters.inbound.http.password_reset import create_password_reset_router
 from auth.adapters.inbound.http.ready import create_ready_router
+from auth.adapters.inbound.http.service import create_service_router
 from auth.adapters.inbound.http.session import create_session_router
 from auth.adapters.outbound.argon2_hasher import Argon2PasswordHasher
+from auth.adapters.outbound.configured_service_clients import ConfiguredServiceClients
 from auth.adapters.outbound.jwt_access_tokens import JwtAccessTokens
 from auth.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
 from auth.application.attempt_limits import AttemptLimiter, LimitedLogin, LimitedRefresh, LimitedRegisterAccount
@@ -30,6 +32,7 @@ from auth.application.refresh_access_token import RefreshAccessToken
 from auth.application.register_account import RegisterAccount
 from auth.application.request_password_reset import RequestPasswordReset
 from auth.application.reset_password import ResetPassword
+from auth.application.service_tokens import IssueServiceToken, LookUpEmail
 from auth.settings import Settings
 
 DATABASE_CONNECT_TIMEOUT = 3  # seconds; a readiness check must not hang on a database that is down
@@ -79,6 +82,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         unit_of_work, _now, settings.password_reset_lifetime, settings.password_reset_url
     )
     reset_password = ResetPassword(unit_of_work, hasher, _now)
+    issue_service_token = IssueServiceToken(ConfiguredServiceClients(settings.service_clients), access_tokens)
+    look_up_email = LookUpEmail(unit_of_work, access_tokens)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
@@ -98,6 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(create_login_router(login, settings.cookie_secure, settings.refresh_token_lifetime))
     app.include_router(create_account_router(change_password, change_email, access_tokens))
     app.include_router(create_password_reset_router(request_password_reset, reset_password))
+    app.include_router(create_service_router(issue_service_token, look_up_email))
     session_router = create_session_router(
         refresh_access_token, logout, settings.cookie_secure, settings.refresh_token_lifetime
     )

@@ -7,7 +7,7 @@ from typing import Self
 from uuid import UUID
 
 from auth.application.errors import InvalidAccessToken
-from auth.application.ports import AccessToken, Limit
+from auth.application.ports import AccessToken, Limit, ServiceToken
 from auth.domain.account import Account
 from auth.domain.email import Email
 from auth.domain.events import DomainEvent
@@ -181,3 +181,22 @@ class FakeAccessTokens:
         if not value.startswith(self.PREFIX):
             raise InvalidAccessToken
         return UUID(value.removeprefix(self.PREFIX))
+
+    SERVICE_PREFIX = "service-token-of-"
+
+    def issue_service(self, client_id: str, scopes: frozenset[str]) -> AccessToken:
+        return AccessToken(value=f"{self.SERVICE_PREFIX}{client_id}:{','.join(sorted(scopes))}", expires_in=900)
+
+    def verify_service(self, value: str) -> ServiceToken:
+        if not value.startswith(self.SERVICE_PREFIX):
+            raise InvalidAccessToken
+        client_id, _, scopes = value.removeprefix(self.SERVICE_PREFIX).partition(":")
+        return ServiceToken(client_id, frozenset(filter(None, scopes.split(","))))
+
+
+class FakeServiceClients:
+    def __init__(self, secrets: dict[str, str]) -> None:
+        self._secrets = secrets
+
+    def verify(self, client_id: str, secret: str) -> bool:
+        return self._secrets.get(client_id) == secret

@@ -27,3 +27,11 @@ class TooManyAttempts(Exception):
     def __init__(self, retry_after: timedelta) -> None:
         super().__init__(f"try again in {retry_after}")
         self.retry_after = retry_after
+
+
+class InvalidServiceCredentials(Exception):
+    """The client id or the secret of a service is wrong; which of the two is never told."""
+
+
+class AccountNotFound(Exception):
+    pass

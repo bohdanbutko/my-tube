@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     jwt_issuer: str = "mytube-auth"
     # The tokens are meant for the services of this application (E14-S1); they all check it.
     jwt_audience: str = "mytube"
+    # The services that may ask for a token (0045): a client id and the SHA-256 of its secret, as JSON.
+    service_clients: dict[str, str] = {}
     access_token_lifetime: timedelta = timedelta(minutes=15)
     refresh_token_lifetime: timedelta = timedelta(days=30)
     # Browsers refuse a Secure cookie over plain HTTP on some platforms; switch it off for local development only.
