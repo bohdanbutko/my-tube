@@ -21,11 +21,15 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
 METRIC_INTERVAL_MS = 15_000  # the scrape interval of Prometheus
-# The measurements of the requests keep the method and the status only: the address has ids in it, and every id would be
-# a series of its own in Prometheus.
-VIEWS = [
-    View(instrument_name=name, attribute_keys={"http.method", "http.status_code"})
-    for name in ("http.server.duration", "http.server.response.size", "http.server.request.size")
+# The measurements of the requests keep the method, the status, and (the new names only) the route template: the
+# address has ids in it, and every id would be a series of its own in Prometheus, while `/videos/{video_id}` is one.
+# The instrumentation puts the route only on the metrics of the new conventions, so both are on (`http/dup`): the old
+# names stay for the dashboards and alerts that read them.
+OLD_HTTP = ("http.server.duration", "http.server.response.size", "http.server.request.size")
+NEW_HTTP = ("http.server.request.duration", "http.server.response.body.size", "http.server.request.body.size")
+VIEWS = [View(instrument_name=name, attribute_keys={"http.method", "http.status_code"}) for name in OLD_HTTP] + [
+    View(instrument_name=name, attribute_keys={"http.request.method", "http.route", "http.response.status_code"})
+    for name in NEW_HTTP
 ]
 HANDLER_NAME = "mytube-json-stdout"
 # Health checks run every few seconds; they would flood the traces. The send/receive spans of ASGI only add noise.
@@ -40,8 +44,10 @@ def setup_observability(
 
     Called by the service's composition root. The standard OTEL_* variables configure it
     (OTEL_SERVICE_NAME, OTEL_EXPORTER_OTLP_ENDPOINT, ...). A test passes its own `span_processor` and `metric_reader`.
-    The metrics are the rate, the errors, and the duration of the requests (`http.server.duration`, by status).
+    The metrics are the rate, the errors, and the duration of the requests (`http.server.duration`, by status;
+    `http.server.request.duration`, by route too).
     """
+    os.environ.setdefault("OTEL_SEMCONV_STABILITY_OPT_IN", "http/dup")
     resource = Resource.create()
     provider = TracerProvider(resource=resource)
     provider.add_span_processor(span_processor or BatchSpanProcessor(OTLPSpanExporter()))

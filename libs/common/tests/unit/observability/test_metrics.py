@@ -19,6 +19,10 @@ def app_with_metrics(monkeypatch: pytest.MonkeyPatch):
     def ping() -> dict:
         return {}
 
+    @app.get("/videos/{video_id}")
+    def video(video_id: str) -> dict:
+        return {}
+
     @app.get("/boom")
     def boom() -> dict:
         raise RuntimeError("it broke")
@@ -53,6 +57,18 @@ def test_the_address_of_a_request_is_not_a_label_of_the_measurements(app_with_me
     client.get("/ping")
 
     assert all("http.target" not in attributes for attributes, _ in duration_points(reader))
+
+
+def test_the_route_template_is_a_label_so_the_slow_endpoint_can_be_found_and_the_ids_do_not_multiply_series(
+    app_with_metrics,
+):
+    client, reader = app_with_metrics
+
+    client.get("/videos/1")
+    client.get("/videos/2")
+
+    routes = {a["http.route"]: count for a, count in points(reader, "http.server.request.duration")}
+    assert routes == {"/videos/{video_id}": 2}
 
 
 def test_the_health_checks_are_not_measured(app_with_metrics):
