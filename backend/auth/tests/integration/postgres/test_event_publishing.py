@@ -74,4 +74,7 @@ async def test_after_sign_up_and_an_email_change_the_events_appear_in_identity_e
         ("mytube.auth.UserRegistered", "auth", account_id),
         ("mytube.auth.UserEmailChanged", "auth", account_id),  # the same key: the events of one user stay in order
     ]
-    assert [e.payload for e in received] == [{"user_id": account_id}, {"user_id": account_id}]
+    assert [e.payload for e in received] == [
+        {"user_id": account_id, "email": ""},
+        {"user_id": account_id, "email": ""},
+    ]
