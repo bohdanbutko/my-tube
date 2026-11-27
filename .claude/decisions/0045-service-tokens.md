@@ -23,6 +23,8 @@ E14-S2: `UserRegistered` carries the email, and `identity-events` keeps its mess
 
 ## Consequences
 
+- **The messages already in `identity-events` keep their addresses.** Publishing without the address stops new leaks only; the topic is kept without a limit, so the old messages stay until the topic is emptied (for this project: delete and create the topic again, or set a retention and wait). Nothing in the application deletes an account yet, so this is a step to do together with that feature.
+
 - A client is added or its secret rotated by changing the configuration of `auth` and restarting it.
 - `POST /service-token` has no attempt limit: a secret of 32 random bytes cannot be guessed, and the limits of 0044 protect passwords, which can.
 - A consumer now depends on `auth` being up to learn an address: its retries and the dead letters (0027) already cover a service that is down.

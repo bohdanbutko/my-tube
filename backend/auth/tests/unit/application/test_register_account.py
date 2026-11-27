@@ -25,7 +25,7 @@ async def test_registration_raises_user_registered_together_with_the_account(
 ):
     account_id = await register_account("ada@example.com", PASSWORD)
 
-    assert database.events == [UserRegistered(user_id=account_id, email=Email("ada@example.com"))]
+    assert database.events == [UserRegistered(user_id=account_id)]
 
 
 async def test_an_email_that_is_taken_is_refused_whatever_its_case_and_nothing_more_is_stored(

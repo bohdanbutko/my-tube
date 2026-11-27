@@ -5,6 +5,11 @@
   "doc": "A user changed the email of the account. Published to identity-events with the user id as the key, so the events of one user stay in order.",
   "fields": [
     { "name": "user_id", "type": "string", "doc": "The id of the account, a UUID" },
-    { "name": "email", "type": "string", "doc": "The new address: normalized (lowercase), and the one to use from now on" }
+    {
+      "name": "email",
+      "type": "string",
+      "default": "",
+      "doc": "No longer filled, always empty (E14-S2): a consumer asks auth for the address. Removed in the next version of the schema."
+    }
   ]
 }

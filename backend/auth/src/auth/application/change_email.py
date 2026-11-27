@@ -27,5 +27,5 @@ class ChangeEmail:
             if owner is not None:
                 raise EmailAlreadyRegistered
             await unit_of_work.accounts.update(account.with_email(email))
-            unit_of_work.events.add(UserEmailChanged(account_id, email))
+            unit_of_work.events.add(UserEmailChanged(account_id))
             await unit_of_work.commit()

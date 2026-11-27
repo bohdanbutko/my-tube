@@ -39,7 +39,7 @@ async def test_registration_saves_the_account_and_the_event_in_one_commit(
         "auth",
         str(account_id),
     )
-    assert event["payload"] == {"user_id": str(account_id), "email": "ada@example.com"}
+    assert event["payload"] == {"user_id": str(account_id), "email": ""}
     assert event["published_at"] is None
 
 
@@ -64,7 +64,7 @@ async def test_leaving_without_a_commit_saves_neither_the_account_nor_the_event(
 
     async with unit_of_work() as uow:
         await uow.accounts.add(account)
-        uow.events.add(UserRegistered(user_id=account.id, email=account.email))
+        uow.events.add(UserRegistered(user_id=account.id))
 
     assert await rows(engine, accounts) == []
     assert await rows(engine, outbox) == []

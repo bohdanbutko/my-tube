@@ -7,9 +7,8 @@
 - **Profile:** the client updates profile data in `user`. Users can edit only their own profile.
 - **Avatar:** `user` issues a presigned URL → the client uploads the file directly to object storage → confirms with `user`. Same pattern as video upload.
 - **Password change:** in `auth`. All refresh tokens are revoked afterwards.
-- **Email change:** in `auth`; publishes `UserEmailChanged` to `identity-events` through the outbox → `notification` updates its directory.
+- **Email change:** in `auth`; publishes `UserEmailChanged` (without the address) to `identity-events` through the outbox. `notification` keeps no address: it asks `auth` when it sends an email (0045).
 
 ## Notes
 
 - The account (email, password) and the profile (public data) live in different services — see `architecture/overview.md`.
-- Until `UserEmailChanged` is processed, notifications may briefly go to the old address.

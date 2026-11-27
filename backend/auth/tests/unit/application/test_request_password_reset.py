@@ -45,4 +45,4 @@ async def test_an_unknown_email_or_one_that_cannot_exist_is_answered_the_same_an
     await request_reset(email)  # no error: the answer must not tell the known emails from the unknown ones
 
     assert database.password_reset_tokens == {}
-    assert database.events == [UserRegistered(ada, Email("ada@example.com"))]
+    assert database.events == [UserRegistered(ada)]
