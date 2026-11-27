@@ -28,6 +28,8 @@ Environment variables with the `VIDEO_UPLOADING_` prefix, read once into `Settin
 | `VIDEO_UPLOADING_CONTENT_TYPES`           | The accepted types of file, JSON list                                 | `video/mp4`, `video/webm`, `video/quicktime` |
 | `VIDEO_UPLOADING_MAX_PARTS_PER_REQUEST`   | How many URLs of parts one request may ask for                        | 100                                          |
 | `VIDEO_UPLOADING_PART_URL_LIFETIME`       | How long a URL of a part works                                        | 1 hour                                       |
+| `VIDEO_UPLOADING_ABANDONED_UPLOAD_AGE` | How old an unconfirmed upload must be before its record is deleted (the bucket drops its parts after a day) | 2 days |
+| `VIDEO_UPLOADING_CLEANUP_INTERVAL` | How often the task of the service looks for such records (I-05) | 1 hour |
 
 The password of the database is `VIDEO_UPLOADING_DB_PASSWORD` in the `.env` at the root of the repository (Compose reads it); the Postgres is published on `localhost:5433` (`auth` has 5432).
 

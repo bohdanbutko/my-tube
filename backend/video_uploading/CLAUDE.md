@@ -6,7 +6,7 @@ Ingestion service: issues presigned URLs for direct uploads, confirms an upload,
 
 E4 is done: an upload in parts (E4-S1) and its confirmation with the `VideoUploaded` event (E4-S2), decision 0036. The flow is in `flows/video-upload.md`.
 
-Not yet (E14): a key of the storage that is limited to one bucket, and cleaning the records of uploads that were never completed.
+Not yet (E14): a key of the storage that is limited to one bucket. The records of uploads that were never confirmed are deleted by a task of the service (I-05).
 
 Moved to `common` 0.7.0: the outbox has the column `traceparent` (migration `a7b8c9d0e1f2`), so `VideoUploaded` keeps the trace of the request that confirmed the upload, and the processing, the catalog, and the notification continue it; the publisher sends metrics too (the backlog of the outbox).
 

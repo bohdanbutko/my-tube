@@ -1,6 +1,7 @@
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from video_uploading.adapters.outbound.postgres.tables import uploads
@@ -30,6 +31,12 @@ class PostgresUploadRepository:
 
     async def update(self, upload: Upload) -> None:
         await self._session.execute(update(uploads).where(uploads.c.id == upload.id).values(status=upload.status.value))
+
+    async def delete_started_before(self, moment: datetime) -> int:
+        result = await self._session.execute(
+            delete(uploads).where(uploads.c.status == UploadStatus.STARTED.value, uploads.c.created_at < moment)
+        )
+        return result.rowcount  # ty: ignore[unresolved-attribute]
 
     async def find(self, video_id: UUID, lock: bool = False) -> Upload | None:
         query = select(uploads).where(uploads.c.id == video_id)

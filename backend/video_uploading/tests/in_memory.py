@@ -9,7 +9,7 @@ from video_uploading.application.errors import StorageUnavailable, UploadNotFoun
 from video_uploading.application.limits import UploadLimits
 from video_uploading.application.ports import SignedPart, UploadedPart
 from video_uploading.domain.events import DomainEvent
-from video_uploading.domain.upload import Upload
+from video_uploading.domain.upload import Upload, UploadStatus
 
 NOW = datetime(2026, 10, 21, 12, 0, 0, tzinfo=UTC)
 MiB = 1024 * 1024
@@ -34,6 +34,7 @@ class InMemoryUploads:
     def __init__(self, database: InMemoryDatabase) -> None:
         self._database = database
         self.staged: dict[UUID, Upload] = {}
+        self.deleted: list[UUID] = []
 
     async def add(self, upload: Upload) -> None:
         self.staged[upload.id] = upload
@@ -43,6 +44,15 @@ class InMemoryUploads:
 
     async def update(self, upload: Upload) -> None:
         self.staged[upload.id] = upload
+
+    async def delete_started_before(self, moment: datetime) -> int:
+        old = [
+            upload.id
+            for upload in self._database.uploads.values()
+            if upload.status == UploadStatus.STARTED and upload.created_at < moment
+        ]
+        self.deleted.extend(old)
+        return len(old)
 
 
 class InMemoryEvents:
@@ -72,6 +82,8 @@ class InMemoryUnitOfWork:
         if self._commit_fails:
             raise ConnectionError("the database is gone")
         self._database.uploads.update(self.uploads.staged)
+        for id in self.uploads.deleted:
+            self._database.uploads.pop(id, None)
         self._database.events.extend(self.events.staged)
 
 

@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     max_parts_per_request: int = Field(default=100, ge=1)
     part_url_lifetime: timedelta = timedelta(hours=1)
 
+    # The records of uploads that were never confirmed: the bucket aborts them after a day
+    # (`infra/storage/buckets.yml`), so the record is kept a day longer, then a task of the service deletes it (I-05).
+    abandoned_upload_age: timedelta = timedelta(days=2)
+    cleanup_interval: timedelta = timedelta(hours=1)
+
     model_config = SettingsConfigDict(env_prefix="VIDEO_UPLOADING_")
 
 
