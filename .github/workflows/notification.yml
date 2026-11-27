@@ -22,3 +22,4 @@ jobs:
       service: notification
       image_env: |
         NOTIFICATION_DB_PASSWORD=ci-notification-db-password
+        NOTIFICATION_AUTH_CLIENT_SECRET=ci-notification-auth-client-secret
