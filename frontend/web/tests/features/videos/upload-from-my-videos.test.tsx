@@ -175,6 +175,33 @@ describe("the plus tile of my videos", () => {
   });
 });
 
+describe("leaving the page", () => {
+  const leave = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it("is confirmed by the browser while a file is on its way, and not otherwise", async () => {
+    let release = () => {};
+    const until = new Promise<void>((resolve) => (release = resolve));
+    const { handlers, idle } = fakeUploading({ partSize: 4, hold: { numbers: [2], until } });
+    server.use(...handlers, ...fakeMyVideos([]).handlers);
+    const { user } = renderApp("/my-videos");
+    await screen.findByRole("button", { name: "Upload a video" });
+    expect(leave()).toBe(false);
+
+    await upload(user);
+    await screen.findByRole("progressbar");
+    expect(leave()).toBe(true);
+
+    release();
+    await idle();
+    await screen.findByText("Processing");
+    expect(leave()).toBe(false);
+  });
+});
+
 describe("the tiles that wait for the service", () => {
   it("are dropped when the service lists the video and when a day has passed", () => {
     const tile = (id: string, videoId: string | undefined, startedAt: number): Pending => ({
