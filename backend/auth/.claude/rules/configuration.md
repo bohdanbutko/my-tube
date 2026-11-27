@@ -18,6 +18,7 @@ Environment variables with the `AUTH_` prefix, read once into `Settings` (`src/a
 | `AUTH_JWT_PRIVATE_KEY_FILE`    | PEM file with the ES256 (P-256) signing key; in Compose a file secret                                    | required                               |
 | `AUTH_JWT_ISSUER`              | `iss` of the access tokens                                                                               | `mytube-auth`                          |
 | `AUTH_JWT_AUDIENCE`            | `aud` of the access tokens: who they are meant for (the services check it)                               | `mytube`                               |
+| `AUTH_SERVICE_CLIENTS` | The services that may ask for a service token (0045): JSON from a client id to the SHA-256 of its secret (`python -c "import hashlib;print(hashlib.sha256(b'<secret>').hexdigest())"`) | `{}` |
 | `AUTH_ACCESS_TOKEN_LIFETIME`   | Access token lifetime (seconds or ISO 8601)                                                              | 15 minutes                             |
 | `AUTH_REFRESH_TOKEN_LIFETIME`  | Refresh token and cookie lifetime                                                                        | 30 days                                |
 | `AUTH_COOKIE_SECURE`           | `Secure` flag of the refresh cookie; `false` only for plain-HTTP development                             | `true`                                 |

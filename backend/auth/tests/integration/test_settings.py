@@ -39,3 +39,11 @@ def test_the_database_url_is_required(monkeypatch: pytest.MonkeyPatch):
 
     with pytest.raises(ValidationError, match="database_url"):
         Settings()
+
+
+def test_the_service_clients_are_read_as_json_from_the_environment(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("AUTH_SERVICE_CLIENTS", '{"notification": "abc123"}')
+
+    assert Settings().service_clients == {"notification": "abc123"}
+    monkeypatch.delenv("AUTH_SERVICE_CLIENTS")
+    assert Settings().service_clients == {}

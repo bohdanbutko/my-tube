@@ -12,9 +12,10 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from jwt.algorithms import ECAlgorithm
 
 from auth.application.errors import InvalidAccessToken
-from auth.application.ports import AccessToken
+from auth.application.ports import AccessToken, ServiceToken
 
 ALGORITHM = "ES256"
+SERVICE_SUBJECT = "service:"
 
 
 class JwtAccessTokens:
@@ -39,9 +40,15 @@ class JwtAccessTokens:
         self.public_jwk: dict[str, Any] = {**jwk, "kid": kid, "alg": ALGORITHM, "use": "sig"}
 
     def issue(self, account_id: UUID) -> AccessToken:
+        return self._sign({"sub": str(account_id)})
+
+    def issue_service(self, client_id: str, scopes: frozenset[str]) -> AccessToken:
+        return self._sign({"sub": f"{SERVICE_SUBJECT}{client_id}", "scope": " ".join(sorted(scopes))})
+
+    def _sign(self, subject_claims: dict[str, str]) -> AccessToken:
         issued_at = self._now()
         claims = {
-            "sub": str(account_id),
+            **subject_claims,
             "iss": self._issuer,
             "aud": self._audience,
             "iat": int(issued_at.timestamp()),
@@ -50,11 +57,11 @@ class JwtAccessTokens:
         token = jwt.encode(claims, self._private_key, algorithm=ALGORITHM, headers={"kid": self.public_jwk["kid"]})
         return AccessToken(value=token, expires_in=int(self._lifetime.total_seconds()))
 
-    def verify(self, value: str) -> UUID:
-        """The account of an access token this service issued. The algorithm is fixed here and never read from the
-        token; `exp`, `iss`, `aud`, and `sub` are required."""
+    def _claims(self, value: str) -> dict[str, Any]:
+        """The claims of a token this service issued. The algorithm is fixed here and never read from the token;
+        `exp`, `iss`, `aud`, and `sub` are required."""
         try:
-            claims = jwt.decode(
+            return jwt.decode(
                 value,
                 self._public_key,
                 algorithms=[ALGORITHM],
@@ -62,6 +69,19 @@ class JwtAccessTokens:
                 audience=self._audience,
                 options={"require": ["exp", "iss", "aud", "sub"]},
             )
-            return UUID(claims["sub"])
-        except (jwt.InvalidTokenError, ValueError) as error:
+        except jwt.InvalidTokenError as error:
             raise InvalidAccessToken from error
+
+    def verify(self, value: str) -> UUID:
+        """The account of an access token; a service token is no account's, its `sub` is not an account id."""
+        try:
+            return UUID(self._claims(value)["sub"])
+        except ValueError as error:
+            raise InvalidAccessToken from error
+
+    def verify_service(self, value: str) -> ServiceToken:
+        claims = self._claims(value)
+        subject = claims["sub"]
+        if not subject.startswith(SERVICE_SUBJECT):
+            raise InvalidAccessToken
+        return ServiceToken(subject.removeprefix(SERVICE_SUBJECT), frozenset(str(claims.get("scope", "")).split()))
