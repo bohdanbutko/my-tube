@@ -20,6 +20,8 @@ services:
     environment:
       OTEL_SERVICE_NAME: video-catalog
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      # The origin of the client; without it a browser refuses the answers (the .env of the service is optional).
+      VIDEO_CATALOG_CORS_ORIGINS: '["http://localhost:5173"]'
       VIDEO_CATALOG_DATABASE_URL: postgresql+psycopg://catalog:${VIDEO_CATALOG_DB_PASSWORD:?set VIDEO_CATALOG_DB_PASSWORD in .env}@video-catalog-db:5432/catalog
       VIDEO_CATALOG_JWKS_URL: http://auth:8000/.well-known/jwks.json
     # The schema is made before the service starts (one-shot job below), not by the service itself.

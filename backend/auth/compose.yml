@@ -23,6 +23,8 @@ services:
     environment:
       OTEL_SERVICE_NAME: auth
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      # The origin of the client; without it a browser refuses the answers (the .env of the service is optional).
+      AUTH_CORS_ORIGINS: '["http://localhost:5173"]'
       AUTH_DATABASE_URL: postgresql+psycopg://auth:${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env}@auth-db:5432/auth
       AUTH_JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private_key
       # The browser is on plain HTTP locally, where some browsers refuse a Secure cookie (0034).

@@ -20,6 +20,8 @@ services:
     environment:
       OTEL_SERVICE_NAME: video-processing
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      # The origin of the client; without it a browser refuses the answers (the .env of the service is optional).
+      VIDEO_PROCESSING_CORS_ORIGINS: '["http://localhost:5173"]'
       VIDEO_PROCESSING_DATABASE_URL: postgresql+psycopg://processing:${VIDEO_PROCESSING_DB_PASSWORD:?set VIDEO_PROCESSING_DB_PASSWORD in .env}@video-processing-db:5432/processing
       VIDEO_PROCESSING_RABBITMQ_URL: amqp://${RABBITMQ_USER:?set RABBITMQ_USER in .env}:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}@rabbitmq:5672/
     # The broker is in the root Compose file: the service tells /ready while it is not there, so it does not wait for it.
