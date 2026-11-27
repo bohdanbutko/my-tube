@@ -26,3 +26,4 @@ paths:
 # The login to Kafka (E12-S7, 0.10.0)
 
 `KafkaEventBroker`, `KafkaEventConsumer`, and the dead letters build their client configuration with `kafka.client_config(servers, settings)`, which adds the login of the environment: `KAFKA_SECURITY_PROTOCOL` (for example `SASL_PLAINTEXT`), `KAFKA_SASL_MECHANISM` (`SCRAM-SHA-512`), `KAFKA_SASL_USERNAME`, and `KAFKA_SASL_PASSWORD`. A process without `KAFKA_SECURITY_PROTOCOL` talks plain (Compose, the tests); a SASL protocol with a part of the login missing stops the process at start. The services do not know of it: the cluster gives every process its own user (`deploy/chart`, the ACLs of `values`), and the environment does the rest.
+- `process.run_every(seconds, job)` runs a periodic job inside a service process (a task of the lifespan of an HTTP service) until it is cancelled; a job that fails is logged and runs again (0.13.0).
