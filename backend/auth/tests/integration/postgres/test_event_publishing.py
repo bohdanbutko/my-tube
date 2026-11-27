@@ -64,4 +64,4 @@ async def test_after_sign_up_the_event_appears_in_identity_events(
     account_id = created.json()["id"]
     (event,) = received
     assert (event.type, event.source, event.key) == ("mytube.auth.UserRegistered", "auth", account_id)
-    assert event.payload == {"user_id": account_id, "email": ""}
+    assert event.payload == {"user_id": account_id}

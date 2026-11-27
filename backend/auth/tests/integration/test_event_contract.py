@@ -36,4 +36,4 @@ def test_the_message_of_an_event_matches_its_avro_schema_and_its_topic_folder(ev
 def test_the_events_of_the_identity_topic_carry_no_address(event):
     _, envelope = to_message(event)
 
-    assert envelope.payload == {"user_id": str(UUID(int=1)), "email": ""}  # the field goes in the next release (0045)
+    assert envelope.payload == {"user_id": str(UUID(int=1))}
