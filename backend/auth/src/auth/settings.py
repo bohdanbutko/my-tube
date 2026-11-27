@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     service_clients: dict[str, str] = {}
     access_token_lifetime: timedelta = timedelta(minutes=15)
     refresh_token_lifetime: timedelta = timedelta(days=30)
+    # A refresh token used again within this time after a refresh is a second tab, not a theft (I-50).
+    refresh_grace: timedelta = timedelta(seconds=10)
     # Browsers refuse a Secure cookie over plain HTTP on some platforms; switch it off for local development only.
     cookie_secure: bool = True
     # The page of the client that sets a new password; the link in the email is this address with `?token=<secret>`.

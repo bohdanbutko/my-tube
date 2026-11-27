@@ -71,7 +71,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         address_limit=limit(settings.login_max_failures_per_address),
     )
     refresh_access_token = LimitedRefresh(
-        RefreshAccessToken(unit_of_work, access_tokens, _now, settings.refresh_token_lifetime),
+        RefreshAccessToken(unit_of_work, access_tokens, _now, settings.refresh_token_lifetime, settings.refresh_grace),
         limiter,
         limit(settings.refresh_max_failures_per_address),
     )

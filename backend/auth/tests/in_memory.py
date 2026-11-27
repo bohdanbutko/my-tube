@@ -16,6 +16,7 @@ from auth.domain.refresh_token import RefreshToken
 
 NOW = datetime(2026, 10, 16, 12, 0, 0, tzinfo=UTC)
 REFRESH_LIFETIME = timedelta(days=30)
+REFRESH_GRACE = timedelta(seconds=10)
 LIMITS_OUT_OF_THE_WAY = Limit(1000, timedelta(minutes=15), timedelta(minutes=15))
 PASSWORD = "correct horse battery"  # a valid password for the tests
 
