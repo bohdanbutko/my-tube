@@ -1,5 +1,6 @@
+import asyncio
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
 
 from fastapi import FastAPI
@@ -18,11 +19,18 @@ from auth.adapters.inbound.http.password_reset import create_password_reset_rout
 from auth.adapters.inbound.http.ready import create_ready_router
 from auth.adapters.inbound.http.service import create_service_router
 from auth.adapters.inbound.http.session import create_session_router
+from auth.adapters.inbound.periodic import run_every
 from auth.adapters.outbound.argon2_hasher import Argon2PasswordHasher
 from auth.adapters.outbound.configured_service_clients import ConfiguredServiceClients
 from auth.adapters.outbound.jwt_access_tokens import JwtAccessTokens
 from auth.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
-from auth.application.attempt_limits import AttemptLimiter, LimitedLogin, LimitedRefresh, LimitedRegisterAccount
+from auth.application.attempt_limits import (
+    AttemptLimiter,
+    CleanAttemptCounters,
+    LimitedLogin,
+    LimitedRefresh,
+    LimitedRegisterAccount,
+)
 from auth.application.change_email import ChangeEmail
 from auth.application.change_password import ChangePassword
 from auth.application.login import Login
@@ -85,9 +93,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     issue_service_token = IssueServiceToken(ConfiguredServiceClients(settings.service_clients), access_tokens)
     look_up_email = LookUpEmail(unit_of_work, access_tokens)
 
+    clean_attempt_counters = CleanAttemptCounters(unit_of_work, _now, settings.attempt_window)
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+        interval = settings.attempt_cleanup_interval.total_seconds()
+        cleaning = asyncio.create_task(run_every(interval, clean_attempt_counters))
         yield
+        cleaning.cancel()
+        with suppress(asyncio.CancelledError):
+            await cleaning
         await engine.dispose()
 
     app = FastAPI(lifespan=lifespan)

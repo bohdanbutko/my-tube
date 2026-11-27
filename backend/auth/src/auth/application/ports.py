@@ -104,6 +104,11 @@ class AttemptCounters(Protocol):
 
     async def clear(self, key: str) -> None: ...
 
+    async def delete_finished(self, started_before: datetime, now: datetime) -> int:
+        """Deletes the counters whose window began before `started_before` and whose lock is over (or never was); how
+        many."""
+        ...
+
 
 class Events(Protocol):
     """The events of the unit of work; they are saved together with its data (the outbox)."""

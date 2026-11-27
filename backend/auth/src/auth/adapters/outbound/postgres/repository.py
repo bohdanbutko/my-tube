@@ -2,7 +2,7 @@ from datetime import datetime
 from uuid import UUID
 
 from psycopg.errors import UniqueViolation
-from sqlalchemy import RowMapping, case, delete, insert, select, update
+from sqlalchemy import RowMapping, case, delete, insert, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -199,3 +199,13 @@ class PostgresAttemptCounters:
 
     async def clear(self, key: str) -> None:
         await self._session.execute(delete(attempt_counters).where(attempt_counters.c.key == key))
+
+    async def delete_finished(self, started_before: datetime, now: datetime) -> int:
+        counters = attempt_counters
+        result = await self._session.execute(
+            delete(counters).where(
+                counters.c.window_started_at < started_before,
+                or_(counters.c.locked_until.is_(None), counters.c.locked_until <= now),
+            )
+        )
+        return result.rowcount  # ty: ignore[unresolved-attribute]
