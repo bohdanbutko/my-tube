@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from mytube_common.http import database_is_up, register_validation_error_handler
 from mytube_common.observability import setup_observability
+from mytube_common.process import run_every
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from auth.adapters.inbound.http.account import create_account_router
@@ -19,7 +20,6 @@ from auth.adapters.inbound.http.password_reset import create_password_reset_rout
 from auth.adapters.inbound.http.ready import create_ready_router
 from auth.adapters.inbound.http.service import create_service_router
 from auth.adapters.inbound.http.session import create_session_router
-from auth.adapters.inbound.periodic import run_every
 from auth.adapters.outbound.argon2_hasher import Argon2PasswordHasher
 from auth.adapters.outbound.configured_service_clients import ConfiguredServiceClients
 from auth.adapters.outbound.jwt_access_tokens import JwtAccessTokens
