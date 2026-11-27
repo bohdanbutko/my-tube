@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from mytube_common.process import keep_running
+from mytube_common.process import keep_running, run_every
 
 
 async def test_a_run_that_stops_on_an_error_is_started_again_after_a_pause_and_not_after_the_stop():
@@ -45,3 +45,22 @@ async def test_a_run_that_returns_ends_the_loop_when_stop_is_set(pause: float):
     await keep_running(run, stop, "the test", pause=pause)
 
     assert calls == 1
+
+
+async def test_run_every_runs_the_job_again_and_again_even_after_it_failed_and_stops_when_cancelled():
+    runs = 0
+
+    async def job() -> None:
+        nonlocal runs
+        runs += 1
+        if runs == 1:
+            raise RuntimeError("the database is down for a moment")
+
+    task = asyncio.create_task(run_every(0.01, job))
+    async with asyncio.timeout(5):
+        while runs < 3:  # noqa: PLR2004
+            await asyncio.sleep(0.01)
+    task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task

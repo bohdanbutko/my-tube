@@ -25,6 +25,16 @@ async def keep_running(
                 await asyncio.wait_for(stop.wait(), timeout=pause)
 
 
+async def run_every(seconds: float, job: Callable[[], Awaitable[object]]) -> None:
+    """Runs the job again and again until the task is cancelled. A job that fails is logged and runs again."""
+    while True:
+        await asyncio.sleep(seconds)
+        try:
+            await job()
+        except Exception:
+            log.exception("a periodic job failed")
+
+
 def run_process(run: Callable[[asyncio.Event], Awaitable[None]]) -> None:
     """The main of a container without an HTTP application (a consumer, a worker, the outbox publisher): the JSON logs
     and the spans (to the collector, when `OTEL_EXPORTER_OTLP_ENDPOINT` is set), then `run` until SIGTERM or SIGINT sets
