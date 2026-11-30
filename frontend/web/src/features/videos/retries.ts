@@ -44,10 +44,14 @@ export const useRetries = create<RetriesState>()((set) => ({
 
 /** Asks for the processing of a failed video again; true when the service took the request. */
 export async function retryProcessing(videoId: string): Promise<boolean> {
-  const { response } = await videoUploadingClient.POST("/uploads/{video_id}/retry", {
-    params: { path: { video_id: videoId } },
-  });
-  if (!response.ok) return false;
+  try {
+    const { response } = await videoUploadingClient.POST("/uploads/{video_id}/retry", {
+      params: { path: { video_id: videoId } },
+    });
+    if (!response.ok) return false;
+  } catch {
+    return false; // the request did not get through at all (the network, a service that is down)
+  }
   useRetries.getState().asked(videoId);
   void queryClient.invalidateQueries({ queryKey: ["my-videos"] });
   return true;
