@@ -90,16 +90,17 @@ async def test_a_queued_job_is_done_its_files_are_stored_and_the_result_is_in_th
 
     assert (row["status"], row["failure_reason"]) == ("ready", None)
     listed = s3_client(storage_endpoint).list_objects_v2(Bucket=PROCESSED_BUCKET, Prefix=f"{video_id}/")["Contents"]
-    assert sorted(o["Key"] for o in listed) == [
-        f"{video_id}/hls/720p/000.ts",
-        f"{video_id}/hls/720p/index.m3u8",
-        f"{video_id}/hls/master.m3u8",
-        f"{video_id}/preview.jpg",
-    ]
     (event,) = [e for e in await rows(engine, outbox) if e["key"] == str(video_id)]
+    prefix = event["payload"]["master_playlist_key"].removesuffix("hls/master.m3u8")  # {video_id}/{run}/
+    assert prefix.startswith(f"{video_id}/")
+    assert sorted(o["Key"] for o in listed) == [
+        f"{prefix}hls/720p/000.ts",
+        f"{prefix}hls/720p/index.m3u8",
+        f"{prefix}hls/master.m3u8",
+        f"{prefix}preview.jpg",
+    ]
     assert (event["topic"], event["type"]) == ("video-processing", "mytube.video_processing.VideoReady")
     assert event["payload"]["bucket"] == PROCESSED_BUCKET
-    assert event["payload"]["master_playlist_key"] == f"{video_id}/hls/master.m3u8"
     assert await drain(rabbitmq_url) == []  # the message was answered
     assert list(tmp_path.iterdir()) == []  # nothing of the video stays on the disk
 
@@ -123,9 +124,10 @@ async def test_a_real_video_is_turned_into_renditions_with_ffmpeg(
 
     assert (row["status"], row["failure_reason"]) == ("ready", None)
     listed = s3_client(storage_endpoint).list_objects_v2(Bucket=PROCESSED_BUCKET, Prefix=f"{video_id}/")["Contents"]
-    keys = {o["Key"].removeprefix(f"{video_id}/") for o in listed}
-    assert {"hls/master.m3u8", "hls/360p/index.m3u8", "preview.jpg"} <= keys
     (event,) = [e for e in await rows(engine, outbox) if e["key"] == str(video_id)]
+    prefix = event["payload"]["master_playlist_key"].removesuffix("hls/master.m3u8")
+    keys = {o["Key"].removeprefix(prefix) for o in listed}
+    assert {"hls/master.m3u8", "hls/360p/index.m3u8", "preview.jpg"} <= keys
     assert event["payload"]["duration_seconds"] == pytest.approx(3, abs=0.5)
     assert [r["name"] for r in event["payload"]["renditions"]] == ["360p"]
 

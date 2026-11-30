@@ -1,4 +1,5 @@
 import asyncio
+import itertools
 import shutil
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -49,9 +50,12 @@ def work_area(tmp_path: Path):
 
 @pytest.fixture
 def process(database, storage, media, work_area):
+    runs = itertools.count(1)
+
     def make(*failing: bool, limits: ProcessingLimits = LIMITS) -> ProcessVideo:
         units = units_of_work(database, *failing)
-        return ProcessVideo(lambda: next(units), storage, media, lambda: NOW, limits, PROCESSED, work_area)
+        new_run = lambda: f"run-{next(runs)}"  # noqa: E731
+        return ProcessVideo(lambda: next(units), storage, media, lambda: NOW, limits, PROCESSED, work_area, new_run)
 
     return make
 
@@ -61,6 +65,22 @@ def a_queued_job(database: InMemoryDatabase, storage: FakeStorage) -> UUID:
     database.jobs[video_id] = TranscodingJob.new(video_id, RAW, NOW).enqueued(NOW)
     storage.objects[(RAW.bucket, RAW.key)] = b"the raw file"
     return video_id
+
+
+async def test_a_video_that_is_processed_again_writes_under_new_keys_and_leaves_the_old_files_alone(
+    process, database, storage
+):
+    # A file under a key never changes, so a browser may keep it for good (`immutable`).
+    video_id = a_queued_job(database, storage)
+    await process()(video_id, redelivered=False)
+    database.jobs[video_id] = TranscodingJob.new(video_id, RAW, NOW).enqueued(NOW)
+
+    await process()(video_id, redelivered=False)
+
+    first, second = database.events
+    assert first.preview_key == f"{video_id}/run-1/preview.jpg"
+    assert second.preview_key == f"{video_id}/run-2/preview.jpg"
+    assert len([key for bucket, key in storage.uploaded if bucket == PROCESSED]) == 8  # nothing was written twice
 
 
 async def test_a_video_is_transcoded_its_files_are_stored_and_the_result_is_told(
@@ -73,19 +93,19 @@ async def test_a_video_is_transcoded_its_files_are_stored_and_the_result_is_told
     assert outcome == Outcome.DONE
     assert database.jobs[video_id].status == JobStatus.READY
     assert sorted(key for bucket, key in storage.uploaded if bucket == PROCESSED) == [
-        f"{video_id}/hls/720p/000.ts",
-        f"{video_id}/hls/720p/index.m3u8",
-        f"{video_id}/hls/master.m3u8",
-        f"{video_id}/preview.jpg",
+        f"{video_id}/run-1/hls/720p/000.ts",
+        f"{video_id}/run-1/hls/720p/index.m3u8",
+        f"{video_id}/run-1/hls/master.m3u8",
+        f"{video_id}/run-1/preview.jpg",
     ]
     assert database.events == [
         VideoReady(
             video_id=video_id,
             bucket="processed-videos",
-            master_playlist_key=f"{video_id}/hls/master.m3u8",
-            preview_key=f"{video_id}/preview.jpg",
+            master_playlist_key=f"{video_id}/run-1/hls/master.m3u8",
+            preview_key=f"{video_id}/run-1/preview.jpg",
             duration_seconds=INFO.duration_seconds,
-            renditions=(Rendition("720p", 1280, 720, 2_800_000, f"{video_id}/hls/720p/index.m3u8"),),
+            renditions=(Rendition("720p", 1280, 720, 2_800_000, f"{video_id}/run-1/hls/720p/index.m3u8"),),
         )
     ]
     assert not storage.work_dirs[0].exists()  # nothing of the video stays on the disk of the worker
