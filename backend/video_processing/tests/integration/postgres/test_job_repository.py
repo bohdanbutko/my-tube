@@ -84,6 +84,27 @@ async def test_the_time_the_queue_took_the_job_is_written_down_once(unit_of_work
     assert (found.status, found.enqueued_at) == (JobStatus.QUEUED, NOW + timedelta(seconds=1))
 
 
+async def test_the_jobs_that_have_been_queued_for_long_are_found_oldest_first_and_a_requeued_one_is_not_found_again(
+    unit_of_work: Callable[[], PostgresUnitOfWork],
+):
+    stale, never_queued, recent, taken = a_job(), a_job(), a_job(), a_job()
+    async with unit_of_work() as uow:
+        for job in (stale.enqueued(NOW), never_queued, recent.enqueued(NOW + timedelta(hours=2)), taken.enqueued(NOW)):
+            await uow.jobs.add_if_absent(job)
+        await uow.jobs.update(taken.start(NOW))
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        before = await uow.jobs.queued_before(NOW + timedelta(hours=1), limit=10)
+        await uow.jobs.mark_requeued(stale.video_id, NOW + timedelta(hours=1))
+        await uow.commit()
+    async with unit_of_work() as uow:
+        after = await uow.jobs.queued_before(NOW + timedelta(hours=1), limit=10)
+
+    assert set(before) == {stale.video_id, never_queued.video_id}
+    assert after == [never_queued.video_id]
+
+
 async def test_leaving_without_a_commit_saves_nothing(
     unit_of_work: Callable[[], PostgresUnitOfWork], engine: AsyncEngine
 ):

@@ -17,6 +17,16 @@ class JobRepository(Protocol):
         """Remembers that the queue took the job (the first time only)."""
         ...
 
+    async def mark_requeued(self, video_id: UUID, at: datetime) -> None:
+        """Remembers that the queue took the job again, whenever that was (the message of a next attempt, or one put
+        in again because it was lost)."""
+        ...
+
+    async def queued_before(self, moment: datetime, limit: int) -> list[UUID]:
+        """The videos of the jobs that are `queued` and that the queue has not taken since `moment` (a job it never
+        took counts from its creation), the longest waiting first."""
+        ...
+
     async def find(self, video_id: UUID, lock: bool = False) -> TranscodingJob | None:
         """`lock` holds the row until the end of the transaction: who asks next waits for this one."""
         ...

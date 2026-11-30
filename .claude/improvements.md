@@ -15,7 +15,6 @@ The point of it is practice as much as the result: building new things is only h
 
 | ID   | Idea                                                                                                                                                                                                                                                                                                                                    | Size | Where it came from, and what it teaches                                                                                                                              |
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| I-03 | **A job lost between the database and the queue stays `queued` for ever.** The order (save the job, then the message) heals a stop between them, but a message that is lost afterwards is not healed. A reconciler puts the jobs that are `queued` for too long back in the queue.                                                      | M    | `backend/video_processing/.claude/rules/events.md` says it. Teaches repairing a gap in a design that is already running.                                             |
 
 ## Performance
 
@@ -45,6 +44,7 @@ The point of it is practice as much as the result: building new things is only h
 
 ## Done
 
+- **I-03** A job that is `queued` and that the queue has not taken for 30 minutes gets its message again (`RequeueStaleJobs`, every 5 minutes in `video-processing-consumer`). `enqueued_at` is now the last time the queue took the job (a failed attempt writes it when it goes to the retry queue). A job that only waits behind others gets a second message, which a worker answers and leaves alone.
 - **I-42** The docs no longer send the reader to E14 for I-05 and I-06 (both are done); the remaining mentions of E14 are its real stories (E14-S1 … S7).
 - **I-06** Every service has a storage key of its own (a user of RustFS with a policy) that opens only its buckets: `video_streaming` only reads, `video_processing` reads `raw-videos` and writes `processed-videos`, `video_uploading` works in `raw-videos`, `user` in `avatars`, Loki and Tempo in theirs. `infra/storage/access.yml`, `mise run storage-users`, and `mise run storage-access-check` (decision 0048).
 - **I-04** The keys of the files are `{video_id}/{run}/...`, a new `run` for every run of a job (`ProcessVideo`), so a file under a key never changes and `immutable` stays true: a video that is processed again gets new keys in the event, and a browser cannot keep the old file under them. The files of an earlier run stay in the bucket (nothing deletes them yet); videos made before keep their old keys.

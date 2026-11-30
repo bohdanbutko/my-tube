@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -65,6 +65,21 @@ class PostgresJobRepository:
                 attempts=job.attempts,
             )
         )
+
+    async def mark_requeued(self, video_id: UUID, at: datetime) -> None:
+        await self._session.execute(
+            update(processing_jobs).where(processing_jobs.c.video_id == video_id).values(enqueued_at=at)
+        )
+
+    async def queued_before(self, moment: datetime, limit: int) -> list[UUID]:
+        last_queued = func.coalesce(processing_jobs.c.enqueued_at, processing_jobs.c.created_at)
+        query = (
+            select(processing_jobs.c.video_id)
+            .where(processing_jobs.c.status == JobStatus.QUEUED.value, last_queued < moment)
+            .order_by(last_queued)
+            .limit(limit)
+        )
+        return list((await self._session.execute(query)).scalars())
 
     async def mark_enqueued(self, video_id: UUID, at: datetime) -> None:
         await self._session.execute(
