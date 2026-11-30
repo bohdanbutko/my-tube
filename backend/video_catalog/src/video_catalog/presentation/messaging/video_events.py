@@ -10,11 +10,13 @@ from video_catalog.application.commands.register_uploaded_video import (
     RegisterUploadedVideo,
     RegisterUploadedVideoHandler,
 )
+from video_catalog.application.commands.restart_processing import RestartProcessing, RestartProcessingHandler
 from video_catalog.domain.player_data import PlayerData, Rendition
 
 UPLOADS_TOPIC = "video-uploads"
 PROCESSING_TOPIC = "video-processing"
 UPLOADED = "mytube.video_uploading.VideoUploaded"
+RETRY_REQUESTED = "mytube.video_uploading.ProcessingRetryRequested"
 READY = "mytube.video_processing.VideoReady"
 FAILED = "mytube.video_processing.VideoFailed"
 
@@ -33,6 +35,7 @@ READER_SCHEMAS = {
     UPLOADED: _record(
         "VideoUploaded", "mytube.video_uploading", _strings("video_id", "author_id", "title", "description")
     ),
+    RETRY_REQUESTED: _record("ProcessingRetryRequested", "mytube.video_uploading", _strings("video_id")),
     READY: _record(
         "VideoReady",
         "mytube.video_processing",
@@ -63,7 +66,10 @@ READER_SCHEMAS = {
 
 
 def video_event_handlers(
-    register: RegisterUploadedVideoHandler, ready: MarkVideoReadyHandler, failed: MarkVideoFailedHandler
+    register: RegisterUploadedVideoHandler,
+    ready: MarkVideoReadyHandler,
+    failed: MarkVideoFailedHandler,
+    restart: RestartProcessingHandler,
 ) -> dict[str, Handler]:
     """The integration events of the other services as commands, by the type of the event."""
 
@@ -88,4 +94,7 @@ def video_event_handlers(
         p = event.payload
         await failed(MarkVideoFailed(UUID(p["video_id"]), p["reason"], p["message"]))
 
-    return {UPLOADED: on_uploaded, READY: on_ready, FAILED: on_failed}
+    async def on_retry_requested(event: EventEnvelope) -> None:
+        await restart(RestartProcessing(UUID(event.payload["video_id"])))
+
+    return {UPLOADED: on_uploaded, RETRY_REQUESTED: on_retry_requested, READY: on_ready, FAILED: on_failed}

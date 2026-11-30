@@ -15,6 +15,7 @@ from video_catalog.application.commands.register_uploaded_video import (
     RegisterUploadedVideo,
     RegisterUploadedVideoHandler,
 )
+from video_catalog.application.commands.restart_processing import RestartProcessing, RestartProcessingHandler
 from video_catalog.domain.errors import ConcurrentChange, NotTheAuthor, UnknownVideo
 from video_catalog.domain.player_data import PlayerData
 from video_catalog.domain.video import VideoStatus
@@ -152,3 +153,20 @@ async def test_a_video_nobody_knows_cannot_be_changed(database):
         await change(ChangeVideoDetails(uuid7(), AUTHOR, "A title", ""))
 
     assert database.streams == {}  # nothing was made of it
+
+
+async def test_a_video_that_failed_and_can_be_helped_is_processing_again_when_the_request_comes(database, handlers):
+    register, _, failed = handlers
+    video_id = uuid7()
+    await register(RegisterUploadedVideo(video_id, AUTHOR, "A title", "A text", UPLOADED_AT))
+    await failed(MarkVideoFailed(video_id, "retries_exhausted", "3 attempts failed"))
+
+    await RestartProcessingHandler(lambda: InMemoryUnitOfWork(database))(RestartProcessing(video_id))
+
+    assert database.videos[video_id].status == VideoStatus.UPLOADED
+
+
+async def test_a_request_for_a_video_nobody_knows_is_ignored(database):
+    await RestartProcessingHandler(lambda: InMemoryUnitOfWork(database))(RestartProcessing(uuid7()))
+
+    assert database.videos == {}

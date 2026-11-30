@@ -121,6 +121,17 @@
               }
             ]
           },
+          "retryable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retryable"
+          },
           "status": {
             "$ref": "#/components/schemas/VideoStatus"
           },
@@ -146,7 +157,8 @@
           "uploaded_at",
           "preview",
           "duration_seconds",
-          "failure_reason"
+          "failure_reason",
+          "retryable"
         ],
         "title": "MyVideoResponse",
         "type": "object"

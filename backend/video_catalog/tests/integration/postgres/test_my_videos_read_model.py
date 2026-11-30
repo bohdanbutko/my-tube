@@ -81,6 +81,25 @@ async def test_an_author_sees_their_videos_in_every_status_newest_upload_first_a
         12.5,
     )
     assert by_title["Failed"].failure_reason == "not_a_video"
+    assert [by_title[t].retryable for t in ("Waiting", "Ready", "Failed")] == [None, None, False]
+
+
+async def test_a_failed_video_says_whether_the_processing_could_be_done_again_and_a_restarted_one_says_nothing(
+    unit_of_work, my_videos
+):
+    helped = await upload(unit_of_work, 1, "Can be helped")
+    await change(unit_of_work, helped, lambda v: v.mark_failed("retries_exhausted", "3 attempts failed"))
+    restarted = await upload(unit_of_work, 2, "Restarted")
+    await change(unit_of_work, restarted, lambda v: v.mark_failed("retries_exhausted", "x").restart_processing())
+
+    by_title = {i.title: i for i in await my_videos.after(ME, None, 10)}
+
+    assert by_title["Can be helped"].retryable is True
+    assert (by_title["Restarted"].status, by_title["Restarted"].failure_reason, by_title["Restarted"].retryable) == (
+        VideoStatus.UPLOADED,
+        None,
+        None,
+    )
 
 
 async def test_a_video_whose_upload_event_has_not_been_read_is_not_listed(unit_of_work, my_videos):

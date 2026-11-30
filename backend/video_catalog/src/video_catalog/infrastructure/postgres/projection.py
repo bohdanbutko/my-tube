@@ -39,4 +39,5 @@ def _columns(video: Video) -> dict[str, Any]:
         "ready_at": video.ready_at,
         "failure_reason": video.failure_reason,
         "failure_message": video.failure_message,
+        "failure_retryable": video.failure_retryable,
     }

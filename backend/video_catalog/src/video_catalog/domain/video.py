@@ -8,6 +8,7 @@ from video_catalog.domain.errors import InvalidDetails, InvalidTransition, NotTh
 from video_catalog.domain.events import (
     DetailsChanged,
     ProcessingFailed,
+    ProcessingRestarted,
     UploadRegistered,
     VideoBecameReady,
     VideoEvent,
@@ -89,6 +90,14 @@ class Video:
                 )
             case DetailsChanged():
                 changed = replace(self, title=event.title, description=event.description)
+            case ProcessingRestarted():
+                changed = replace(
+                    self,
+                    status=VideoStatus.UPLOADED,
+                    failure_reason=None,
+                    failure_message=None,
+                    failure_retryable=None,
+                )
             case ProcessingFailed():
                 changed = replace(
                     self,
@@ -123,6 +132,14 @@ class Video:
         if self.status == VideoStatus.FAILED and (self.failure_reason, self.failure_message) == (reason, message):
             return self
         return self._record(ProcessingFailed(reason, message, retryable=reason not in PERMANENT_FAILURES))
+
+    def restart_processing(self) -> Video:
+        """The processing is done again, at the request of the author (the service that processes decides whether it
+        can be). Only a video that failed for a reason that can be helped goes back to being processed; anything else is
+        left as it is, and asking twice is the same as asking once."""
+        if self.status != VideoStatus.FAILED or not self.failure_retryable:
+            return self
+        return self._record(ProcessingRestarted())
 
     def change_details(self, actor: UUID, title: str, description: str) -> Video:
         """The author sets a new title and description, in any status of the video. The same text again changes nothing.

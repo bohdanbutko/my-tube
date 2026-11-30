@@ -22,6 +22,7 @@ def video(number: int, status: VideoStatus = VideoStatus.UPLOADED) -> MyVideo:
         preview_key=None,
         duration_seconds=None,
         failure_reason=None,
+        retryable=None,
     )
 
 

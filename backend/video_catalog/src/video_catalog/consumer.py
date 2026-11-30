@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from video_catalog.application.commands.mark_video_failed import MarkVideoFailedHandler
 from video_catalog.application.commands.mark_video_ready import MarkVideoReadyHandler
 from video_catalog.application.commands.register_uploaded_video import RegisterUploadedVideoHandler
+from video_catalog.application.commands.restart_processing import RestartProcessingHandler
 from video_catalog.domain.errors import ConcurrentChange
 from video_catalog.infrastructure.postgres.unit_of_work import PostgresUnitOfWork
 from video_catalog.presentation.messaging.video_events import (
@@ -33,6 +34,7 @@ async def run_consumer(settings: ConsumerSettings, stop: asyncio.Event) -> None:
         RegisterUploadedVideoHandler(unit_of_work),
         MarkVideoReadyHandler(unit_of_work),
         MarkVideoFailedHandler(unit_of_work),
+        RestartProcessingHandler(unit_of_work),
     )
     consumer = KafkaEventConsumer(
         settings.kafka_bootstrap_servers,

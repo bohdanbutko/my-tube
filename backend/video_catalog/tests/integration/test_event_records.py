@@ -3,7 +3,7 @@ from uuid import uuid7
 
 import pytest
 
-from video_catalog.domain.events import ProcessingFailed, UploadRegistered, VideoBecameReady
+from video_catalog.domain.events import ProcessingFailed, ProcessingRestarted, UploadRegistered, VideoBecameReady
 from video_catalog.domain.player_data import PlayerData, Rendition
 from video_catalog.infrastructure.postgres.event_records import from_record, to_record
 
@@ -14,6 +14,7 @@ EVENTS = [
     UploadRegistered(uuid7(), "A title", "A text", AT),
     VideoBecameReady(PlayerData("b", "m.m3u8", "p.jpg", 1.5, (Rendition("360p", 640, 360, 1, "p"),)), AT),
     ProcessingFailed("not_a_video", "no video stream", retryable=False),
+    ProcessingRestarted(),
 ]
 
 
@@ -23,7 +24,7 @@ def test_an_event_is_read_back_as_it_was_written(event):
 
 
 def test_an_event_is_written_in_its_latest_version():
-    assert [version for _, version, _ in map(to_record, EVENTS)] == [1, 1, 2]
+    assert [version for _, version, _ in map(to_record, EVENTS)] == [1, 1, 2, 1]
 
 
 @pytest.mark.parametrize(

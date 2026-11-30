@@ -28,6 +28,7 @@ class MyVideo:
     preview_key: str | None
     duration_seconds: float | None
     failure_reason: str | None
+    retryable: bool | None  # only a video that failed has it: whether processing it again could help
 
 
 @dataclass(frozen=True)
