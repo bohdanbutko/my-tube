@@ -1,10 +1,11 @@
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from notification.adapters.outbound.postgres.tables import notifications, reset_emails, videos
+from notification.adapters.outbound.postgres.tables import INBOX_CHANNEL, notifications, reset_emails, videos
 from notification.application.ports import InboxEntry
 from notification.domain.video_record import Outcome, VideoRecord
 
@@ -55,6 +56,12 @@ class PostgresInbox:
         await self._session.execute(
             insert(notifications).values(user_id=user_id, video_id=video_id, kind=kind, title=title, message=message)
         )
+        # Delivered when the transaction commits (a rolled back entry wakes nobody); the streams are in another process.
+        await self._session.execute(text("SELECT pg_notify(:channel, '')"), {"channel": INBOX_CHANNEL})
+
+    async def delete_before(self, moment: datetime) -> int:
+        result = await self._session.execute(delete(notifications).where(notifications.c.created_at < moment))
+        return result.rowcount  # ty: ignore[unresolved-attribute]
 
     async def after(self, user_id: UUID, after_id: int, limit: int) -> list[InboxEntry]:
         query = (

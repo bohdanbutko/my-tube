@@ -1,12 +1,13 @@
 """The main of the `notification-consumer` container: python -m notification.consumer."""
 
 import asyncio
+from datetime import UTC, datetime
 
 import httpx
 from aiosmtplib import SMTPException
 from mytube_common.auth import AuthClient, AuthUnavailable
 from mytube_common.kafka import KafkaEventConsumer, RetryPolicy
-from mytube_common.process import keep_running, run_process
+from mytube_common.process import keep_running, run_every, run_process
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from notification.adapters.inbound.messaging.events import (
@@ -18,6 +19,7 @@ from notification.adapters.inbound.messaging.events import (
 )
 from notification.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
 from notification.adapters.outbound.smtp.mailer import SmtpMailer
+from notification.application.clean_old_notifications import CleanOldNotifications
 from notification.application.notifications import Notifications
 from notification.settings import ConsumerSettings
 
@@ -49,9 +51,12 @@ async def run_consumer(
         reader_schemas=READER_SCHEMAS,
         retry=RETRY,
     )
+    clean = CleanOldNotifications(lambda: PostgresUnitOfWork(sessions), lambda: datetime.now(UTC), settings.retention)
+    cleaning = asyncio.create_task(run_every(settings.cleanup_interval.total_seconds(), clean))
     try:
         await keep_running(lambda: consumer.run(stop), stop, "the consumer")
     finally:
+        cleaning.cancel()
         await http.aclose()
         await engine.dispose()
 

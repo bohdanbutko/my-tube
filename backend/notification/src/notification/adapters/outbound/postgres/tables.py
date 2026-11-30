@@ -2,6 +2,8 @@ from sqlalchemy import BigInteger, Column, DateTime, Identity, Index, MetaData, 
 
 metadata = MetaData()
 
+INBOX_CHANNEL = "notifications"  # the channel of LISTEN/NOTIFY that tells the HTTP side an entry was added
+
 # What is known of each video to tell its author. The events come from three topics in any order, so every column but
 # the id may be empty until the event that fills it is read.
 videos = Table(

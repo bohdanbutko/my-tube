@@ -30,7 +30,8 @@ async def base_url(database_url: str, engine: AsyncEngine, key: SigningKey) -> A
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    settings = Settings(database_url=database_url, jwks_url="http://auth.test/jwks.json", stream_poll_seconds=0.05)
+    # The wait is long: only the wake-up of a new entry can make these tests pass in time.
+    settings = Settings(database_url=database_url, jwks_url="http://auth.test/jwks.json", stream_wait_seconds=30)
     server = uvicorn.Server(uvicorn.Config(create_app(settings, jwks_http(key)), port=port, log_level="warning"))
     task = asyncio.create_task(server.serve())
     while not server.started:

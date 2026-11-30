@@ -31,6 +31,7 @@ Names in code, events, and documentation must match this glossary. A new term is
 | Optimistic concurrency  | Two writers of one video do not lock: the second append of the same version is refused (`ConcurrentChange`) and the change is decided again                  |
 | Projection              | In `video_catalog` (P3): a table updated from the events of the event store, from which the read models are read; it can be rebuilt                          |
 | My videos               | The videos of the signed-in author in any status, newest upload first (`GET /me/videos`); `uploaded_at` is the time of their upload event                    |
+| Wake                    | In `notification`: what tells the open streams of a process that an entry was added to the inbox (`Wake`), so they look at once; rung by the `LISTEN` of Postgres                  |
 | Player data             | What the player needs to play a ready video: the bucket, the manifest, the preview, the duration, the renditions                                             |
 | Feed                    | The list of ready videos                                                                                                                                     |
 | Profile                 | A user's public data in the `user` context                                                                                                                   |

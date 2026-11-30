@@ -9,6 +9,7 @@ from mytube_common.auth import Principal
 
 from notification.application.follow import follow
 from notification.application.ports import InboxEntry, InboxReader
+from notification.application.wake import Wake
 
 BEAT_SECONDS = 15  # a quiet stream sends a beat this often, well under the idle timeouts of proxies
 
@@ -24,7 +25,7 @@ def _frame(entry: InboxEntry | None) -> str:
 
 
 def create_stream_router(
-    current_account: Callable[..., Awaitable[Principal]], inbox: InboxReader, poll_seconds: float
+    current_account: Callable[..., Awaitable[Principal]], inbox: InboxReader, wake: Wake, wait_seconds: float
 ) -> APIRouter:
     router = APIRouter()
 
@@ -46,7 +47,7 @@ def create_stream_router(
         async def frames() -> AsyncIterator[str]:
             yield _frame(None)  # the first bytes: the browser sees the connection is open at once
             last_sent = time.monotonic()
-            async for entry in follow(inbox, principal.account_id, after, poll_seconds):
+            async for entry in follow(inbox, principal.account_id, after, wake, wait_seconds):
                 if entry is None and time.monotonic() - last_sent < BEAT_SECONDS:
                     continue
                 last_sent = time.monotonic()
