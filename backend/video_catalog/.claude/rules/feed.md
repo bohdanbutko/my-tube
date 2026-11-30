@@ -11,7 +11,7 @@ paths:
 
 # The feed and the page of a video (E6-S2, E6-S3)
 
-`GET /videos?cursor=&limit=` is public (every video is public, `architecture/security.md`), no token. It answers `{items, next_cursor}`: the ready videos that are described, newest first.
+`GET /videos?cursor=&limit=` is public (every video is public, `architecture/security.md`), no token. It answers `{items, next_cursor}`: the ready videos that are described, newest first. An item has `preview` (`bucket`, `key`) and `master_playlist_key` (in the same bucket): the card of the client plays the start of the lowest rendition when the pointer rests on it (I-33).
 
 - **A query, not a command** (decision 0038): `GetFeedHandler` (`application/queries/get_feed.py`) reads through the interface `FeedReadModel`; `PostgresFeedReadModel` (`infrastructure/postgres/feed.py`) is one SELECT of the columns of the screen from `videos`, with no aggregate. In P3 the same interface is read from the projection and nothing above it changes.
 - **What it shows:** `status = 'ready'` and an author (the upload event was read), see `rules/event-handling.md`. The partial index `videos_feed (ready_at DESC, video_id DESC)` has the same condition.

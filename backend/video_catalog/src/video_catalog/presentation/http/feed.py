@@ -22,6 +22,7 @@ class FeedItemResponse(BaseModel):
     title: str
     author_id: UUID
     preview: Preview
+    master_playlist_key: str  # in the bucket of `preview`
     duration_seconds: float
     ready_at: datetime
 
@@ -47,6 +48,7 @@ def create_feed_router(get_feed: GetFeedHandler) -> APIRouter:
                     title=item.title,
                     author_id=item.author_id,
                     preview=Preview(bucket=item.bucket, key=item.preview_key),
+                    master_playlist_key=item.master_playlist_key,
                     duration_seconds=item.duration_seconds,
                     ready_at=item.ready_at,
                 )

@@ -24,6 +24,7 @@ export function feedItem(n: number): FeedItem {
     title: `Video ${n}`,
     author_id: AUTHOR,
     preview: { bucket: "processed-videos", key: `${n}/preview.jpg` },
+    master_playlist_key: `${n}/hls/master.m3u8`,
     duration_seconds: 60 * n + 5,
     ready_at: new Date(Date.UTC(2026, 9, 29, 12, n)).toISOString(),
   };

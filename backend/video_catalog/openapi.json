@@ -12,6 +12,10 @@
             "title": "Duration Seconds",
             "type": "number"
           },
+          "master_playlist_key": {
+            "title": "Master Playlist Key",
+            "type": "string"
+          },
           "preview": {
             "$ref": "#/components/schemas/Preview"
           },
@@ -35,6 +39,7 @@
           "title",
           "author_id",
           "preview",
+          "master_playlist_key",
           "duration_seconds",
           "ready_at"
         ],

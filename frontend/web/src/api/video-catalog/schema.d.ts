@@ -122,6 +122,8 @@ export interface components {
             author_id: string;
             /** Duration Seconds */
             duration_seconds: number;
+            /** Master Playlist Key */
+            master_playlist_key: string;
             preview: components["schemas"]["Preview"];
             /**
              * Ready At

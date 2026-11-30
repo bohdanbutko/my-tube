@@ -70,6 +70,7 @@ async def test_the_feed_shows_the_ready_videos_newest_first_with_what_a_screen_n
         f"{newer.video_id}/preview.jpg",
         12.5,
     )
+    assert first.master_playlist_key == f"{newer.video_id}/hls/master.m3u8"
     assert first.ready_at == NOW + timedelta(minutes=2)
     assert older.video_id in [i.video_id for i in items]
 

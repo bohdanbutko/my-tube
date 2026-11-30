@@ -22,6 +22,7 @@ def item(number: int) -> FeedItem:
         author_id=AUTHOR,
         bucket="processed-videos",
         preview_key=f"{number}/preview.jpg",
+        master_playlist_key=f"{number}/hls/master.m3u8",
         duration_seconds=12.5,
         ready_at=NOW + timedelta(minutes=number),
     )
@@ -44,6 +45,7 @@ def test_the_feed_is_public_and_shows_what_a_screen_needs_of_each_video():
                 "title": "Video 1",
                 "author_id": str(AUTHOR),
                 "preview": {"bucket": "processed-videos", "key": "1/preview.jpg"},
+                "master_playlist_key": "1/hls/master.m3u8",
                 "duration_seconds": 12.5,
                 "ready_at": "2026-10-29T12:01:00Z",
             }

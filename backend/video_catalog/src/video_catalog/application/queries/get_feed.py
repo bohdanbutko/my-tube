@@ -21,6 +21,7 @@ class FeedItem:
     author_id: UUID
     bucket: str
     preview_key: str
+    master_playlist_key: str  # in the same bucket; the card of the feed plays the start of it when the pointer rests
     duration_seconds: float
     ready_at: datetime
 
