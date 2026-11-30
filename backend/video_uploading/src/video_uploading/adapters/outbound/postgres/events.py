@@ -1,6 +1,6 @@
 from mytube_common.events import EventEnvelope
 
-from video_uploading.domain.events import DomainEvent, VideoUploaded
+from video_uploading.domain.events import DomainEvent, ProcessingRetryRequested, VideoUploaded
 
 SOURCE = "video_uploading"
 VIDEO_UPLOADS = "video-uploads"
@@ -27,5 +27,13 @@ def to_message(event: DomainEvent, bucket: str) -> tuple[str, EventEnvelope]:
                     "bucket": bucket,
                     "object_key": event.object_key,
                 },
+            )
+            return VIDEO_UPLOADS, envelope
+        case ProcessingRetryRequested():
+            envelope = EventEnvelope.create(
+                type="mytube.video_uploading.ProcessingRetryRequested",
+                source=SOURCE,
+                key=str(event.video_id),
+                payload={"video_id": str(event.video_id)},
             )
             return VIDEO_UPLOADS, envelope

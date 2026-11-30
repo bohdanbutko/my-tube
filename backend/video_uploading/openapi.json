@@ -507,6 +507,53 @@
         ],
         "summary": "Sign"
       }
+    },
+    "/uploads/{video_id}/retry": {
+      "post": {
+        "description": "Asks for the processing of a sent video again. Whether that is possible is decided where the video was\nprocessed: a video that did not fail, or cannot be helped, is left as it is.",
+        "operationId": "retry_uploads__video_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such upload, or it is somebody else's"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Retry"
+      }
     }
   }
 }

@@ -13,6 +13,7 @@ from video_uploading.adapters.inbound.http.uploads import create_uploads_router
 from video_uploading.application.complete_upload import CompleteUpload
 from video_uploading.application.get_upload import GetUpload
 from video_uploading.application.ports import UploadedPart
+from video_uploading.application.retry_processing import RetryProcessing
 from video_uploading.application.sign_parts import SignParts
 from video_uploading.application.start_upload import StartUpload
 
@@ -48,6 +49,7 @@ def client(database: InMemoryDatabase, storage: FakeStorage) -> TestClient:
             SignParts(unit_of_work, storage, lambda: NOW, LIMITS),
             GetUpload(unit_of_work, storage),
             CompleteUpload(unit_of_work, storage),
+            RetryProcessing(unit_of_work),
         )
     )
     return TestClient(app)
@@ -68,6 +70,7 @@ def start(client: TestClient, account_id: UUID = AUTHOR) -> str:
         ("POST", f"/uploads/{SOME_VIDEO}/parts"),
         ("GET", f"/uploads/{SOME_VIDEO}"),
         ("POST", f"/uploads/{SOME_VIDEO}/complete"),
+        ("POST", f"/uploads/{SOME_VIDEO}/retry"),
     ],
 )
 def test_every_endpoint_needs_an_access_token(client: TestClient, method: str, path: str):
@@ -247,3 +250,20 @@ def test_the_progress_of_a_confirmed_upload_says_so(client: TestClient, storage:
 
     assert body["status"] == "confirmed"
     assert [part["number"] for part in body["uploaded"]] == [1, 2, 3]
+
+
+def test_the_author_of_a_sent_video_asks_for_the_processing_again(client: TestClient, database: InMemoryDatabase):
+    video_id = start(client)
+    database.uploads[UUID(video_id)] = database.uploads[UUID(video_id)].confirm()
+
+    response = client.post(f"/uploads/{video_id}/retry", headers=as_author())
+
+    assert response.status_code == 202
+    assert [event.video_id for event in database.events] == [UUID(video_id)]
+
+
+def test_asking_again_for_somebody_elses_video_or_one_that_was_not_sent_is_a_404(client: TestClient):
+    video_id = start(client)
+
+    assert client.post(f"/uploads/{video_id}/retry", headers=as_author()).status_code == 404  # not sent yet
+    assert client.post(f"/uploads/{video_id}/retry", headers=as_author(uuid4())).status_code == 404
