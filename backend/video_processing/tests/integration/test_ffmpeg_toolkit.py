@@ -142,6 +142,57 @@ async def test_transcode_of_a_small_video_keeps_its_own_size(tmp_path: Path, too
     assert [(r.name, r.width, r.height) for r in result.renditions] == [("240p", 320, 240)]
 
 
+def sizes_of(output: Path, result) -> list[int]:
+    """The bytes of the segments of each rendition, the highest first."""
+    return [sum(f.stat().st_size for f in (output / r.playlist).parent.glob("*.ts")) for r in result.renditions]
+
+
+async def test_the_size_of_a_rendition_follows_the_picture_not_the_target_bitrate(
+    tmp_path: Path, toolkit: FfmpegToolkit
+):
+    """With a fixed bitrate a simple picture was made as big as the target, and a small rendition of it bigger than a
+    large one."""
+    source = make_video(tmp_path / "simple.mp4")
+    output = tmp_path / "out"
+    output.mkdir()
+
+    result = await toolkit.transcode(source, await toolkit.probe(source), output)
+
+    sizes = sizes_of(output, result)
+    assert sizes == sorted(sizes, reverse=True)
+    assert len(set(sizes)) == len(sizes)
+
+
+async def test_a_picture_that_is_hard_to_encode_stays_under_the_target_bitrate(tmp_path: Path, toolkit: FfmpegToolkit):
+    source = tmp_path / "noisy.mp4"
+    picture = f"testsrc2=size=1280x720:rate=25:duration={SECONDS},noise=alls=20:allf=t"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", picture, "-c:v", "libx264", "-pix_fmt", "yuv420p"]
+        + [str(source)],
+        check=True,
+    )
+    output = tmp_path / "out"
+    output.mkdir()
+
+    result = await toolkit.transcode(source, await toolkit.probe(source), output)
+
+    for rendition, size in zip(result.renditions, sizes_of(output, result), strict=True):
+        assert size * 8 / SECONDS <= rendition.bitrate * 1.15, rendition.name  # the ceiling holds, give or take
+
+
+async def test_every_rendition_is_made_by_one_run_of_ffmpeg_that_reads_the_source_once(tmp_path: Path):
+    calls = tmp_path / "calls"
+    toolkit = FfmpegToolkit(ffmpeg=script(tmp_path / "ffmpeg", f'echo "$@" >> {calls}'))
+    output = tmp_path / "out"
+    output.mkdir()
+
+    await toolkit.transcode(tmp_path / "source", MediaInfo(8, 1280, 720), output)
+
+    runs = calls.read_text().splitlines()
+    assert len(runs) == 2  # the renditions together, and the preview
+    assert all(f"{name}/index.m3u8" in runs[0] for name in ("720p", "480p", "360p"))
+
+
 async def test_a_failed_ffmpeg_is_a_video_that_cannot_be_done(tmp_path: Path):
     toolkit = FfmpegToolkit(ffmpeg=script(tmp_path / "ffmpeg", "echo boom >&2; exit 1"))
 
