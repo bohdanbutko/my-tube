@@ -9,7 +9,8 @@ const SHOWN_FOR_MS = 15000;
 
 /**
  * Follows the notifications while a user is signed in and shows each one for a while. A result also makes the lists
- * stale (the feed, my videos), so what they show is up to date at once and not at the next look.
+ * stale (the feed, my videos), so what they show is up to date at once and not at the next look. So does each
+ * connection: a result that came before it is not sent.
  */
 export function NotificationToasts() {
   const queryClient = useQueryClient();
@@ -19,6 +20,7 @@ export function NotificationToasts() {
     const controller = new AbortController();
     void follow({
       signal: controller.signal,
+      onOpen: () => void queryClient.invalidateQueries({ queryKey: ["my-videos"] }),
       onEvent: (event) => {
         add(event);
         void queryClient.invalidateQueries({ queryKey: ["my-videos"] });

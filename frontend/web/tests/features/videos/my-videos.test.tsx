@@ -2,11 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useSession } from "@/features/auth/session-store";
-import {
-  EMPTY_LIST_POLLS,
-  PROCESSING_POLL_MS,
-  pollInterval,
-} from "@/features/videos/use-my-videos";
+import { EMPTY_LIST_POLLS, CATALOG_POLL_MS, pollInterval } from "@/features/videos/use-my-videos";
 
 import { renderApp } from "../../helpers/render";
 import { fakeCatalog, fakeMyVideos, fakeStreaming, myVideo } from "../../mocks/catalog";
@@ -37,7 +33,7 @@ describe("my videos", () => {
     expect(catalog.state.authorizations).toEqual(["Bearer the-token"]);
   });
 
-  it("asks again while a video is processing, so it turns ready without a reload, and stops then", async () => {
+  it("does not ask again while a video is processing: the notifications tell when it is done", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     useSession.getState().setSignedIn("the-token");
     const catalog = fakeMyVideos([myVideo(1, "uploaded")], [myVideo(1, "ready")]);
@@ -45,12 +41,9 @@ describe("my videos", () => {
     renderApp("/my-videos");
     expect(await screen.findByText("Processing")).toBeInTheDocument();
 
-    await vi.advanceTimersByTimeAsync(PROCESSING_POLL_MS);
+    await vi.advanceTimersByTimeAsync(CATALOG_POLL_MS * 3);
 
-    expect(await screen.findByRole("link", { name: /Video 1/ })).toBeInTheDocument();
-    expect(screen.queryByText("Processing")).not.toBeInTheDocument();
-    await vi.advanceTimersByTimeAsync(PROCESSING_POLL_MS * 3);
-    expect(catalog.state.authorizations).toHaveLength(2);
+    expect(catalog.state.authorizations).toHaveLength(1);
   });
 
   it("finds a video that the catalog learns of a moment after the list was first asked for", async () => {
@@ -60,7 +53,7 @@ describe("my videos", () => {
     renderApp("/my-videos");
     expect(await screen.findByRole("button", { name: "Upload a video" })).toBeInTheDocument();
 
-    await vi.advanceTimersByTimeAsync(PROCESSING_POLL_MS);
+    await vi.advanceTimersByTimeAsync(CATALOG_POLL_MS);
 
     expect(await screen.findByText("Processing")).toBeInTheDocument();
   });
@@ -97,23 +90,13 @@ describe("my videos", () => {
 
 describe("when to ask again", () => {
   it.each([
-    [
-      "a video is processing",
-      [myVideo(1, "ready"), myVideo(2, "uploaded")],
-      50,
-      PROCESSING_POLL_MS,
-    ],
+    // The notifications tell when a video that is processing is done.
+    ["a video is processing", [myVideo(1, "ready"), myVideo(2, "uploaded")], 50, false],
     ["every video is ready or failed", [myVideo(1, "ready"), myVideo(2, "failed")], 0, false],
     // An upload reaches the catalog by an event, a moment after the upload is done: the list may be empty at first.
-    ["the list is empty and was only just asked", [], 1, PROCESSING_POLL_MS],
+    ["the list is empty and was only just asked", [], 1, CATALOG_POLL_MS],
     ["the list stays empty for long", [], EMPTY_LIST_POLLS, false],
-    [
-      "an uploaded video is not in the list yet",
-      [myVideo(1, "ready")],
-      50,
-      PROCESSING_POLL_MS,
-      true,
-    ],
+    ["an uploaded video is not in the list yet", [myVideo(1, "ready")], 50, CATALOG_POLL_MS, true],
   ])("when %s", (_name, items, asked, expected, waiting = false) => {
     expect(pollInterval(items, asked, waiting)).toBe(expected);
   });

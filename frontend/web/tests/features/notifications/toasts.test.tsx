@@ -1,11 +1,19 @@
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it, vi } from "vitest";
 
+import { config } from "@/config";
 import { useSession } from "@/features/auth/session-store";
 
 import { renderApp } from "../../helpers/render";
 import { fakeCatalog, fakeMyVideos, fakeStreaming, myVideo } from "../../mocks/catalog";
-import { fakeNotifications, liveNotifications, readyEvent, sse } from "../../mocks/notification";
+import {
+  fakeNotifications,
+  liveNotifications,
+  readyEvent,
+  sse,
+  streamOf,
+} from "../../mocks/notification";
 import { server } from "../../mocks/server";
 
 describe("the notifications of the application", () => {
@@ -72,5 +80,29 @@ describe("the notifications of the application", () => {
 
     expect(await screen.findByRole("link", { name: /Video 1/ })).toBeInTheDocument();
     expect(screen.queryByText("Processing")).not.toBeInTheDocument();
+  });
+
+  it("asks for the lists when the stream connects: a result that came before it is not missed", async () => {
+    useSession.getState().setSignedIn("the-token");
+    let listAsked = false;
+    let connected = false;
+    // The video turns ready before the stream connects, and no event is sent for it.
+    const catalog = http.get(`${config.videoCatalogUrl}/me/videos`, () => {
+      listAsked = true;
+      return HttpResponse.json({
+        items: [myVideo(1, connected ? "ready" : "uploaded")],
+        next_cursor: null,
+      });
+    });
+    const stream = http.get(`${config.notificationUrl}/notifications/stream`, async () => {
+      await vi.waitUntil(() => listAsked);
+      connected = true;
+      return streamOf("");
+    });
+    server.use(catalog, stream, ...fakeStreaming().handlers);
+
+    renderApp("/my-videos");
+
+    expect(await screen.findByRole("link", { name: /Video 1/ })).toBeInTheDocument();
   });
 });
