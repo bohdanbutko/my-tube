@@ -8,6 +8,7 @@ x-logging: &logging
 
 services:
   video-uploading:
+    restart: unless-stopped
     logging: *logging
     build:
       context: .
@@ -67,6 +68,7 @@ services:
   # Publishes the events of the outbox to Kafka (0030). The image of the service, another command. Kafka and Schema
   # Registry come from the root Compose file; until they are up, it logs the failure and tries again.
   video-uploading-outbox-publisher:
+    restart: unless-stopped
     logging: *logging
     build:
       context: .
@@ -84,6 +86,7 @@ services:
         condition: service_completed_successfully
 
   video-uploading-db:
+    restart: unless-stopped
     logging: *logging
     image: postgres:18-alpine
     environment:

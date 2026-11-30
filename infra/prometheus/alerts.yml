@@ -15,3 +15,14 @@ groups:
         for: 1m
         annotations:
           summary: "{{ $labels.service_name }}: the outbox publisher has not gone round for more than a minute"
+
+  - name: targets
+    rules:
+      # A part of the stack that Prometheus scrapes (storage of logs and traces, the collector, the exporters, the
+      # broker's queues) does not answer: the container is down or hangs. With `restart: unless-stopped` it comes back
+      # after a crash, and this is the signal that it went down.
+      - alert: TargetDown
+        expr: up == 0
+        for: 1m
+        annotations:
+          summary: "{{ $labels.job }} cannot be scraped"

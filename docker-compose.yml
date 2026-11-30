@@ -19,6 +19,7 @@ x-logging: &logging
 
 services:
   storage:
+    restart: unless-stopped
     logging: *logging
     image: rustfs/rustfs:1.0.1
     ports:
@@ -44,6 +45,7 @@ services:
 
   # The queue of the jobs of video-processing (0003): transcoding. Not a contract between services.
   rabbitmq:
+    restart: unless-stopped
     logging: *logging
     image: rabbitmq:4.3.7-management-alpine
     # The data directory is named after the host name: a fixed one keeps the queues when the container is recreated.
@@ -67,6 +69,7 @@ services:
       start_interval: 2s
 
   kafka:
+    restart: unless-stopped
     logging: *logging
     image: apache/kafka:4.3.1
     ports:
@@ -105,6 +108,7 @@ services:
 
   # The mail server of development (E8): it keeps every email it gets and sends none. The web page and the API are on 8025.
   mailpit:
+    restart: unless-stopped
     logging: *logging
     image: axllent/mailpit:v1.33.1
     ports:
@@ -119,6 +123,7 @@ services:
       start_interval: 2s
 
   kafka-rest:
+    restart: unless-stopped
     logging: *logging
     image: confluentinc/cp-kafka-rest:8.3.2
     ports:
@@ -145,6 +150,7 @@ services:
       start_interval: 2s
 
   schema-registry:
+    restart: unless-stopped
     logging: *logging
     image: confluentinc/cp-schema-registry:8.3.2
     ports:
@@ -172,6 +178,7 @@ services:
       start_interval: 2s
 
   loki:
+    restart: unless-stopped
     logging: *logging
     build:
       dockerfile_inline: |
@@ -207,6 +214,7 @@ services:
       start_interval: 2s
 
   tempo:
+    restart: unless-stopped
     logging: *logging
     build:
       dockerfile_inline: |
@@ -243,6 +251,7 @@ services:
 
   # Consumer lag and the offsets of every topic for Prometheus (the Kafka broker has no metrics endpoint of its own).
   kafka-exporter:
+    restart: unless-stopped
     logging: *logging
     image: danielqsj/kafka-exporter:v1.11.0
     command: ["--kafka.server=kafka:19092"]
@@ -251,6 +260,7 @@ services:
         condition: service_healthy
 
   prometheus:
+    restart: unless-stopped
     logging: *logging
     image: prom/prometheus:v3.15.0
     ports:
@@ -280,6 +290,7 @@ services:
       start_interval: 2s
 
   grafana:
+    restart: unless-stopped
     logging: *logging
     image: grafana/grafana:13.2.4
     ports:
@@ -303,6 +314,7 @@ services:
       start_interval: 2s
 
   otel-collector:
+    restart: unless-stopped
     # Not the driver the collector reads: its own errors must not be collected back into itself.
     logging:
       driver: local

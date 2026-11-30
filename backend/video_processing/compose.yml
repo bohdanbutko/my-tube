@@ -8,6 +8,7 @@ x-logging: &logging
 
 services:
   video-processing:
+    restart: unless-stopped
     logging: *logging
     build:
       context: .
@@ -63,6 +64,7 @@ services:
   # service, another command. Kafka, Schema Registry, and RabbitMQ come from the root Compose file; until they are up it
   # logs the failure and tries again.
   video-processing-consumer:
+    restart: unless-stopped
     logging: *logging
     build:
       context: .
@@ -85,6 +87,7 @@ services:
   # Takes the jobs from the queue and has ffmpeg make the renditions and the preview (E5-S2…S4). The image of the service,
   # another command. Several can run: `docker compose up --scale video-processing-worker=3`.
   video-processing-worker:
+    restart: unless-stopped
     logging: *logging
     build:
       context: .
@@ -110,6 +113,7 @@ services:
   # command. Kafka and Schema Registry come from the root Compose file; until they are up, it logs the failure and
   # tries again.
   video-processing-outbox-publisher:
+    restart: unless-stopped
     logging: *logging
     build:
       context: .
@@ -127,6 +131,7 @@ services:
         condition: service_completed_successfully
 
   video-processing-db:
+    restart: unless-stopped
     logging: *logging
     image: postgres:18-alpine
     environment:
