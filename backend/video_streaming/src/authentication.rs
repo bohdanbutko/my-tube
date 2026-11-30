@@ -31,12 +31,13 @@ impl FromRequestParts<AppState> for Principal {
 impl IntoResponse for TokenError {
     fn into_response(self) -> Response {
         match self {
+            // The reason names how the check is made, so it goes to the log and not to the caller.
             TokenError::Invalid(reason) => {
                 tracing::warn!(%reason, "the token was refused");
                 (
                     StatusCode::UNAUTHORIZED,
                     [(header::WWW_AUTHENTICATE, "Bearer")],
-                    Json(json!({"detail": reason})),
+                    Json(json!({"detail": "the token is not valid"})),
                 )
                     .into_response()
             }

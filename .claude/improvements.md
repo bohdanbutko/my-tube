@@ -33,7 +33,6 @@ The point of it is practice as much as the result: building new things is only h
 
 | ID   | Idea                                                                                                                                                    | Size | Where it came from, and what it teaches                                                                       |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------- |
-| I-20 | **Fixed short texts for a 401** in `video_streaming`: some come from the library (`InvalidSignature`, `JSON error: ...`) and say how the check is made. | S    | Seen in the live check of E7-S2. Teaches what an error message may tell a caller.                             |
 
 ## Product
 
@@ -51,6 +50,7 @@ The point of it is practice as much as the result: building new things is only h
 
 ## Done
 
+- **I-20** A refused token gets one fixed text (`the token is not valid`) from `video_streaming`; the reason, which says how the check is made (`InvalidSignature`, ...), goes only to the log.
 - **I-07, I-21, I-30, I-31** were done as stories (E14-S4, E14-S1, E10-S8 with decision 0042, E6-S4 with E10-S6); the rows were left behind.
 - **I-43** was done with `common` 0.8.0: `create_current_account` (`mytube_common.http`) and the fake `auth` of the tests (`mytube_common.testing.auth`: `SigningKey`, `jwks_http`) are in the library, and no service has its own copy. The row was left behind.
 - **I-45** An open stream no longer looks at the table every second: the consumer sends `pg_notify` in the transaction that adds an entry, the HTTP process `LISTEN`s on one connection and wakes the streams (`Wake`), and a stream waits up to 10 s as a safety net and a beat (decision 0047). The consumer deletes the entries older than 30 days every hour.

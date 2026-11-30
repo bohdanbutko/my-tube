@@ -148,6 +148,28 @@ async fn a_request_for_a_file_with_a_bad_token_is_a_401() {
 }
 
 #[tokio::test]
+async fn every_refused_token_gets_the_same_short_text_that_tells_nothing_of_the_check() {
+    let auth = FakeAuth::start(vec![key_a()]).await;
+    let valid = token(&good_claims());
+    let tampered = format!("{}x", valid); // the signature no longer matches: the library says `InvalidSignature`
+    let refused = [
+        None,
+        Some("Bearer not-a-token".to_string()),
+        Some(format!("Bearer {tampered}")),
+    ];
+
+    for authorization in refused {
+        let response = files_request(authorization.clone(), &auth.url).await;
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(
+            body.as_ref(),
+            br#"{"detail":"the token is not valid"}"#,
+            "{authorization:?}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn when_the_keys_of_auth_cannot_be_had_it_is_a_503_not_a_401() {
     let auth = FakeAuth::start(vec![key_a()]).await;
     auth.go_down();
