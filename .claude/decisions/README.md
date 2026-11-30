@@ -69,3 +69,4 @@ The rules for keeping decisions (one per file, never rewritten, superseded by a 
 | [0044](0044-attempt-limits-in-postgres.md)             | Limits on login, sign-up, and refresh: counters in the Postgres of `auth`, `429` with `Retry-After`   | accepted                               |
 | [0045](0045-service-tokens.md)                         | Service tokens: a service asks `auth` for an email with a JWT that has a scope                        | accepted                               |
 | [0046](0046-checks-run-locally.md)                     | Checks run locally while GitHub Actions is off (the free minutes are used up)                         | accepted                               |
+| [0047](0047-notification-wake-by-listen-notify.md)     | The stream of notifications is woken by Postgres `LISTEN/NOTIFY`, and old entries are deleted         | accepted                               |

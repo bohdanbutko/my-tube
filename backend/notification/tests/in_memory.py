@@ -1,6 +1,7 @@
 """In-memory implementations of the ports of the application (unit tests use no database and no mail server)."""
 
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Self
 from uuid import UUID
 
@@ -15,6 +16,8 @@ class InMemoryDatabase:
     videos: dict[UUID, VideoRecord] = field(default_factory=dict)
     inbox: list[InboxEntry] = field(default_factory=list)
     reset_emails: set[UUID] = field(default_factory=set)
+    now: datetime = datetime(2026, 1, 1, tzinfo=UTC)  # what the clock of the database says when an entry is added
+    added_at: dict[int, datetime] = field(default_factory=dict)  # when each entry was added
 
 
 class InMemoryVideos:
@@ -39,6 +42,7 @@ class InMemoryInbox:
     async def add(self, user_id: UUID, video_id: UUID, kind: str, title: str, message: str | None) -> None:
         number = len(self._database.inbox) + len(self.staged) + 1
         self.staged.append(InboxEntry(number, user_id, video_id, kind, title, message))
+        self._database.added_at[number] = self._database.now
 
     async def after(self, user_id: UUID, after_id: int, limit: int) -> list[InboxEntry]:
         every = [*self._database.inbox, *self.staged]
@@ -46,6 +50,11 @@ class InMemoryInbox:
 
     async def latest_id(self, user_id: UUID) -> int:
         return max((e.id for e in self._database.inbox if e.user_id == user_id), default=0)
+
+    async def delete_before(self, moment: datetime) -> int:
+        old = [e for e in self._database.inbox if self._database.added_at[e.id] < moment]
+        self._database.inbox[:] = [e for e in self._database.inbox if e not in old]
+        return len(old)
 
 
 class InMemoryResetEmails:

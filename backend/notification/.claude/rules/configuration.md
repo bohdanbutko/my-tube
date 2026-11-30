@@ -21,7 +21,7 @@ Environment variables with the `NOTIFICATION_` prefix, read once into `Settings`
 | `NOTIFICATION_JWKS_URL`            | The keys of `auth` (`<auth>/.well-known/jwks.json`)   | required      |
 | `NOTIFICATION_JWT_ISSUER`          | The `iss` the tokens must have                        | `mytube-auth` |
 | `NOTIFICATION_JWT_AUDIENCE` | The `aud` the tokens must have (the `AUTH_JWT_AUDIENCE` of `auth`) | `mytube` |
-| `NOTIFICATION_STREAM_POLL_SECONDS` | How often an open stream looks for new entries        | `1.0`         |
+| `NOTIFICATION_STREAM_WAIT_SECONDS` | The longest an open stream waits for the wake-up of a new entry before it looks anyway | `10.0`        |
 
 The consumer has its own settings, `ConsumerSettings`:
 
@@ -37,5 +37,7 @@ The consumer has its own settings, `ConsumerSettings`:
 | `NOTIFICATION_AUTH_URL`                | `auth`, asked for the address of an author (0045)        | required                          |
 | `NOTIFICATION_AUTH_CLIENT_ID`          | The client id of the service in `auth`                   | `notification`                    |
 | `NOTIFICATION_AUTH_CLIENT_SECRET`      | Its secret (`auth` keeps the hash, `AUTH_SERVICE_CLIENTS`) | required                        |
+| `NOTIFICATION_RETENTION`  | How long the entries of the inbox are kept (ISO 8601 or seconds) | 30 days                  |
+| `NOTIFICATION_CLEANUP_INTERVAL`        | How often the old entries are deleted                    | 1 hour                            |
 
 The password of the database is `NOTIFICATION_DB_PASSWORD` in the `.env` at the root of the repository (Compose reads it). The Postgres is published on `localhost:5436`, Mailpit on `localhost:1025` (SMTP) and `localhost:8025` (the mailbox in the browser and its API).

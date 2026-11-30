@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -13,6 +14,8 @@ from notification.adapters.inbound.http.health import router as health_router
 from notification.adapters.inbound.http.ready import create_ready_router
 from notification.adapters.inbound.http.stream import create_stream_router
 from notification.adapters.outbound.postgres.inbox_reader import PostgresInboxReader
+from notification.adapters.outbound.postgres.listener import ring_on_new_entries
+from notification.application.wake import Wake
 from notification.settings import Settings
 
 JWKS_TIMEOUT = 3  # seconds; a request must not wait long for the keys of auth
@@ -27,9 +30,13 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
     http = jwks_http or httpx.AsyncClient(timeout=JWKS_TIMEOUT)
     verifier = JwtVerifier(JwksClient(settings.jwks_url, http), settings.jwt_issuer, settings.jwt_audience)
 
+    wake = Wake()
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+        listening = asyncio.create_task(ring_on_new_entries(settings.database_url, wake))
         yield
+        listening.cancel()
         await http.aclose()
         await engine.dispose()
 
@@ -41,7 +48,7 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
     app.include_router(create_ready_router(lambda: database_is_up(engine)))
     app.include_router(
         create_stream_router(
-            create_current_account(verifier), PostgresInboxReader(sessions), settings.stream_poll_seconds
+            create_current_account(verifier), PostgresInboxReader(sessions), wake, settings.stream_wait_seconds
         )
     )
 

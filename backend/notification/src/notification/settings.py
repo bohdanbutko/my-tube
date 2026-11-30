@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -11,7 +13,8 @@ class Settings(BaseSettings):
     jwt_issuer: str = "mytube-auth"
     jwt_audience: str = "mytube"
 
-    stream_poll_seconds: float = 1.0  # how often an open stream looks for new entries
+    # The longest an open stream waits for the wake-up of a new entry before it looks anyway (a safety net and a beat).
+    stream_wait_seconds: float = 10.0
 
     model_config = SettingsConfigDict(env_prefix="NOTIFICATION_")
 
@@ -30,5 +33,9 @@ class ConsumerSettings(BaseSettings):
     auth_url: str
     auth_client_id: str = "notification"
     auth_client_secret: SecretStr
+
+    # What the authors were told in the application is kept this long, and the old entries are deleted this often.
+    retention: timedelta = timedelta(days=30)
+    cleanup_interval: timedelta = timedelta(hours=1)
 
     model_config = SettingsConfigDict(env_prefix="NOTIFICATION_")

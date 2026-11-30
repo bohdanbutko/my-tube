@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol, Self
 from uuid import UUID
 
@@ -45,7 +46,13 @@ class InboxReader(Protocol):
 
 
 class Inbox(InboxReader, Protocol):
-    async def add(self, user_id: UUID, video_id: UUID, kind: str, title: str, message: str | None) -> None: ...
+    async def add(self, user_id: UUID, video_id: UUID, kind: str, title: str, message: str | None) -> None:
+        """Adds an entry and, when the transaction is committed, wakes the streams of every process."""
+        ...
+
+    async def delete_before(self, moment: datetime) -> int:
+        """Deletes the entries added before `moment`, of every user; how many."""
+        ...
 
 
 class PasswordResetEmails(Protocol):
