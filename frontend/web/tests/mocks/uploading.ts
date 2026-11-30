@@ -142,3 +142,18 @@ export function fakeUploading(options: Options) {
   };
   return { handlers, state, idle };
 }
+
+/** The request of the author to process a failed video again (I-34): which videos were asked for, and who asked. */
+export function fakeRetry(status = 202) {
+  const state = { asked: [] as string[], authorizations: [] as (string | null)[] };
+  const handlers: RequestHandler[] = [
+    http.post(`${config.videoUploadingUrl}/uploads/:id/retry`, ({ params, request }) => {
+      state.asked.push(String(params["id"]));
+      state.authorizations.push(request.headers.get("Authorization"));
+      return status === 202
+        ? new HttpResponse(null, { status })
+        : HttpResponse.json({ detail: "no" }, { status });
+    }),
+  ];
+  return { state, handlers };
+}
