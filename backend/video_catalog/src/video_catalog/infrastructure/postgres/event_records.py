@@ -14,6 +14,7 @@ from uuid import UUID
 from video_catalog.domain.events import (
     DetailsChanged,
     ProcessingFailed,
+    ProcessingRestarted,
     UploadRegistered,
     VideoBecameReady,
     VideoEvent,
@@ -53,6 +54,8 @@ def to_record(event: VideoEvent) -> tuple[str, int, Data]:
             data = {"title": event.title, "description": event.description}
         case ProcessingFailed():
             data = {"reason": event.reason, "message": event.message, "retryable": event.retryable}
+        case ProcessingRestarted():
+            data = {}
     event_type = type(event).__name__
     return event_type, LATEST_VERSIONS.get(event_type, 1), data
 
@@ -90,5 +93,7 @@ def from_record(event_type: str, version: int, stored: Data) -> VideoEvent:
             return DetailsChanged(data["title"], data["description"])
         case "ProcessingFailed":
             return ProcessingFailed(data["reason"], data["message"], data["retryable"])
+        case "ProcessingRestarted":
+            return ProcessingRestarted()
         case _:
             raise ValueError(f"unknown event type in the event store: {event_type}")

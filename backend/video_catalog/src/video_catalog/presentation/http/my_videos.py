@@ -21,6 +21,7 @@ class MyVideoResponse(BaseModel):
     preview: Preview | None  # only a video that is ready has one
     duration_seconds: float | None
     failure_reason: str | None  # only a video that failed has one
+    retryable: bool | None  # only a video that failed has it: whether processing it again could help
 
 
 class MyVideosResponse(BaseModel):
@@ -54,6 +55,7 @@ def create_my_videos_router(
                     else None,
                     duration_seconds=item.duration_seconds,
                     failure_reason=item.failure_reason,
+                    retryable=item.retryable,
                 )
                 for item in page.items
             ],

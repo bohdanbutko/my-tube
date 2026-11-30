@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, Double, Index, Integer, MetaData, Table, Text, Uuid, func, text
+from sqlalchemy import Boolean, Column, DateTime, Double, Index, Integer, MetaData, Table, Text, Uuid, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 
 metadata = MetaData()
@@ -23,6 +23,7 @@ videos = Table(
     Column("ready_at", DateTime(timezone=True)),
     Column("failure_reason", Text),
     Column("failure_message", Text),
+    Column("failure_retryable", Boolean),
 )
 
 # The feed: the ready videos that are described, newest first.

@@ -33,6 +33,12 @@ class ProcessingFailed:
 
 
 @dataclass(frozen=True)
+class ProcessingRestarted:
+    """The author asked for a video that failed to be processed again, and it can be helped (0040, I-34): the video is
+    being processed once more, and the failure is forgotten."""
+
+
+@dataclass(frozen=True)
 class DetailsChanged:
     """The author changed the title and the description (both are kept whole, as they are after the change)."""
 
@@ -40,4 +46,4 @@ class DetailsChanged:
     description: str
 
 
-type VideoEvent = UploadRegistered | VideoBecameReady | ProcessingFailed | DetailsChanged
+type VideoEvent = UploadRegistered | VideoBecameReady | ProcessingFailed | ProcessingRestarted | DetailsChanged

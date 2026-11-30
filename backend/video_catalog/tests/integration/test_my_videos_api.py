@@ -30,6 +30,7 @@ def video(number: int, status: VideoStatus = VideoStatus.UPLOADED) -> MyVideo:
         preview_key=f"{number}/preview.jpg" if ready else None,
         duration_seconds=12.5 if ready else None,
         failure_reason="not_a_video" if status == VideoStatus.FAILED else None,
+        retryable=False if status == VideoStatus.FAILED else None,
     )
 
 
@@ -64,7 +65,8 @@ def test_an_author_gets_their_videos_with_the_status_and_what_exists_of_each():
         ("Video 2", "uploaded"),
         ("Video 1", "ready"),
     ]
-    assert items[0]["failure_reason"] == "not_a_video"
+    assert (items[0]["failure_reason"], items[0]["retryable"]) == ("not_a_video", False)
+    assert items[1]["retryable"] is None
     assert items[1]["preview"] is None
     assert items[2]["preview"] == {"bucket": "processed-videos", "key": "1/preview.jpg"}
     assert items[2]["duration_seconds"] == 12.5

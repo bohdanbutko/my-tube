@@ -25,6 +25,7 @@ class PostgresMyVideosReadModel:
                 videos.c.preview_key,
                 videos.c.duration_seconds,
                 videos.c.failure_reason,
+                videos.c.failure_retryable,
             )
             .where(videos.c.author_id == author_id)
             .order_by(videos.c.uploaded_at.desc(), videos.c.video_id.desc())
@@ -44,6 +45,7 @@ class PostgresMyVideosReadModel:
                 preview_key=row["preview_key"],
                 duration_seconds=row["duration_seconds"],
                 failure_reason=row["failure_reason"],
+                retryable=row["failure_retryable"],
             )
             for row in rows
         ]
