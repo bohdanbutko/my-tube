@@ -157,6 +157,8 @@ export interface components {
             /** Failure Reason */
             failure_reason: string | null;
             preview: components["schemas"]["Preview"] | null;
+            /** Retryable */
+            retryable: boolean | null;
             status: components["schemas"]["VideoStatus"];
             /** Title */
             title: string;

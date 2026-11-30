@@ -4,6 +4,8 @@ import { accountVideoCatalogClient } from "@/api/video-catalog/client";
 import type { components } from "@/api/video-catalog/schema";
 import { usePending } from "@/features/upload/pending-uploads";
 
+import { useRetries } from "./retries";
+
 export const CATALOG_POLL_MS = 3000;
 
 type MyVideo = components["schemas"]["MyVideoResponse"];
@@ -39,7 +41,8 @@ export function useMyVideos() {
       pollInterval(
         query.state.data?.pages.flatMap((page) => page.items) ?? [],
         query.state.dataUpdateCount,
-        usePending.getState().items.some((item) => item.status === "sent"),
+        usePending.getState().items.some((item) => item.status === "sent") ||
+          Object.keys(useRetries.getState().stages).length > 0,
       ),
   });
 }

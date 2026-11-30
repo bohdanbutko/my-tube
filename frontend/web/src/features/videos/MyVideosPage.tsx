@@ -11,6 +11,7 @@ import { formatDuration } from "@/lib/format";
 
 import { PendingTile } from "./PendingTile";
 import { Preview } from "./Preview";
+import { retryProcessing, useRetries } from "./retries";
 import { useMyVideos } from "./use-my-videos";
 
 type MyVideo = components["schemas"]["MyVideoResponse"];
@@ -26,6 +27,10 @@ const FAILURES: Record<string, string> = {
 const STATUS = { uploaded: "Processing", ready: "Ready", failed: "Failed" } as const;
 
 function Card({ video, onUploadAgain }: { video: MyVideo; onUploadAgain: () => void }) {
+  // Asked for again: the list may still say `failed` for a moment, and the card says what is going on.
+  const retrying = useRetries((state) => video.video_id in state.stages);
+  const [refused, setRefused] = useState(false);
+  const failed = video.status === "failed" && !retrying;
   const body = (
     <>
       <div className="relative">
@@ -41,13 +46,29 @@ function Card({ video, onUploadAgain }: { video: MyVideo; onUploadAgain: () => v
         )}
       </div>
       <span className="font-medium">{video.title}</span>
-      <span className="text-sm text-muted-foreground">{STATUS[video.status]}</span>
-      {video.status === "failed" && (
+      <span className="text-sm text-muted-foreground">
+        {retrying ? STATUS.uploaded : STATUS[video.status]}
+      </span>
+      {failed && (
         <span className="text-sm text-muted-foreground">
           {FAILURES[video.failure_reason ?? ""] ?? "Processing failed."}
         </span>
       )}
-      {video.status === "failed" && (
+      {failed && video.retryable && (
+        <button
+          type="button"
+          onClick={() => void retryProcessing(video.video_id).then((taken) => setRefused(!taken))}
+          className="self-start text-sm text-primary hover:underline"
+        >
+          Process again
+        </button>
+      )}
+      {refused && failed && (
+        <span role="alert" className="text-sm text-destructive">
+          The video could not be asked to be processed again now.
+        </span>
+      )}
+      {failed && (
         <button
           type="button"
           onClick={onUploadAgain}
@@ -75,11 +96,13 @@ export function MyVideosPage() {
   const owner = userIdOf(useSession((state) => state.accessToken));
   const pending = usePending((state) => state.items).filter((item) => item.ownerId === owner);
   const reconcile = usePending((state) => state.reconcile);
+  const reconcileRetries = useRetries((state) => state.reconcile);
 
   useEffect(() => {
     const listed = my.data?.pages.flatMap((page) => page.items) ?? [];
     reconcile(new Set(listed.map((video) => video.video_id)));
-  }, [my.data, reconcile]);
+    reconcileRetries(listed);
+  }, [my.data, reconcile, reconcileRetries]);
 
   return (
     <section className="flex flex-col gap-6">

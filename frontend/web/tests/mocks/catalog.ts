@@ -115,7 +115,12 @@ export function fakeStreaming(options: { missing?: boolean } = {}) {
 }
 
 /** A video of the signed-in author. Video `n` was uploaded `n` minutes after the first one. */
-export function myVideo(n: number, status: MyVideo["status"], failureReason?: string): MyVideo {
+export function myVideo(
+  n: number,
+  status: MyVideo["status"],
+  failureReason?: string,
+  retryable = false,
+): MyVideo {
   const ready = status === "ready";
   return {
     video_id: `0191a0de-0000-7000-8000-${String(n).padStart(12, "0")}`,
@@ -125,6 +130,7 @@ export function myVideo(n: number, status: MyVideo["status"], failureReason?: st
     preview: ready ? { bucket: "processed-videos", key: `${n}/preview.jpg` } : null,
     duration_seconds: ready ? 60 * n + 5 : null,
     failure_reason: failureReason ?? null,
+    retryable: status === "failed" ? retryable : null,
   };
 }
 
