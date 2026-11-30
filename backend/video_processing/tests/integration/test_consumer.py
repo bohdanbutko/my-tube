@@ -2,7 +2,7 @@ import asyncio
 import contextlib
 import json
 from collections.abc import Callable
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import pytest
 from confluent_kafka import KafkaException
@@ -11,6 +11,7 @@ from mytube_common.events import EventEnvelope
 from mytube_common.kafka import KafkaEventBroker
 from mytube_common.testing.kafka import KafkaStack
 from rabbit import drain
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from video_processing.adapters.outbound.postgres.tables import processing_jobs
@@ -148,3 +149,74 @@ async def test_an_event_that_cannot_be_handled_goes_to_the_dead_letters_and_the_
         await asyncio.wait_for(consumer, timeout=30)
 
     assert [json.loads(message.body)["video_id"] for message in await drain(rabbitmq_url)] == [fine]
+
+
+RETRY_TYPE = "mytube.video_uploading.ProcessingRetryRequested"
+RETRY_WRITER_SCHEMA = json.dumps(
+    {
+        "type": "record",
+        "name": "ProcessingRetryRequested",
+        "namespace": "mytube.video_uploading",
+        "fields": [{"name": "video_id", "type": "string"}],
+    }
+)
+
+
+async def test_a_retry_request_puts_a_failed_job_that_can_be_helped_back_in_the_queue_and_leaves_the_others(
+    kafka_stack: KafkaStack, database_url: str, engine: AsyncEngine, rabbitmq_url: str
+):
+    ensure_topics(kafka_stack, TOPIC)
+    kafka_stack.register_schema(f"{TOPIC}-{TYPE}", WRITER_SCHEMA)
+    kafka_stack.register_schema(f"{TOPIC}-{RETRY_TYPE}", RETRY_WRITER_SCHEMA)
+    settings = ConsumerSettings(
+        database_url=database_url,
+        rabbitmq_url=rabbitmq_url,
+        kafka_bootstrap_servers=kafka_stack.bootstrap_servers,
+        schema_registry_url=kafka_stack.registry_url,
+    )
+    helped, hopeless = str(uuid7()), str(uuid7())
+    stop = asyncio.Event()
+    consumer = asyncio.create_task(run_consumer(settings, stop))
+    broker = KafkaEventBroker(
+        kafka_stack.bootstrap_servers, kafka_stack.registry_url, {TYPE: WRITER_SCHEMA, RETRY_TYPE: RETRY_WRITER_SCHEMA}
+    )
+
+    def retry_of(video_id: str) -> EventEnvelope:
+        return EventEnvelope.create(RETRY_TYPE, "video_uploading", video_id, {"video_id": video_id})
+
+    try:
+        for video_id in (helped, hopeless):
+            await broker.publish(TOPIC, uploaded(video_id))
+        await until(lambda: _rows_of(engine, helped, hopeless))
+        await drain(rabbitmq_url)  # the messages of the first time
+        async with engine.begin() as connection:  # the jobs failed: one that retrying could help, one that could not
+            for video_id, reason in ((helped, "retries_exhausted"), (hopeless, "not_a_video")):
+                await connection.execute(
+                    update(processing_jobs)
+                    .where(processing_jobs.c.video_id == UUID(video_id))
+                    .values(status="failed", failure_reason=reason, attempts=3)
+                )
+        for video_id in (helped, hopeless):
+            await broker.publish(TOPIC, retry_of(video_id))
+        await until(lambda: _is_queued_again(engine, helped))
+        await asyncio.sleep(1)  # the other request was handled before the one above, or is left alone for good
+    finally:
+        await broker.close()
+        stop.set()
+        await asyncio.wait_for(consumer, timeout=30)
+
+    jobs = {str(row["video_id"]): row for row in await rows(engine, processing_jobs)}
+    assert (jobs[helped]["status"], jobs[helped]["attempts"], jobs[helped]["failure_reason"]) == ("queued", 0, None)
+    assert (jobs[hopeless]["status"], jobs[hopeless]["failure_reason"]) == ("failed", "not_a_video")
+    assert [json.loads(message.body)["video_id"] for message in await drain(rabbitmq_url)] == [helped]
+
+
+async def _rows_of(engine: AsyncEngine, *video_ids: str) -> bool:
+    return all([await _row_of(engine, video_id) for video_id in video_ids])
+
+
+async def _is_queued_again(engine: AsyncEngine, video_id: str) -> bool:
+    return any(
+        str(r["video_id"]) == video_id and r["status"] == "queued" and r["attempts"] == 0 and r["enqueued_at"]
+        for r in await rows(engine, processing_jobs)
+    )

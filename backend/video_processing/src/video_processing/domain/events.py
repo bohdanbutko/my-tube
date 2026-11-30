@@ -12,6 +12,12 @@ class FailureReason(StrEnum):
     SOURCE_MISSING = "source_missing"
     RETRIES_EXHAUSTED = "retries_exhausted"
 
+    @property
+    def can_be_retried(self) -> bool:
+        """Whether doing the job again could help: not when the file itself is the problem (the same rule as
+        `retryable` of `video_catalog`, which tells it to the author)."""
+        return self in {FailureReason.TRANSCODING_FAILED, FailureReason.RETRIES_EXHAUSTED}
+
 
 @dataclass(frozen=True)
 class Rendition:

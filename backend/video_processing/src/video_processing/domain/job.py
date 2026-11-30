@@ -76,6 +76,21 @@ class TranscodingJob:
         self._expect(JobStatus.PROCESSING)
         return replace(self, status=JobStatus.FAILED, finished_at=at, failure_reason=reason)
 
+    def retry(self) -> TranscodingJob:
+        """The author asks for a job that failed to be done again: a clean slate, to be put in the queue anew."""
+        self._expect(JobStatus.FAILED)
+        if self.failure_reason is None or not self.failure_reason.can_be_retried:
+            raise InvalidTransition(f"a job that failed with {self.failure_reason} cannot help being done again")
+        return replace(
+            self,
+            status=JobStatus.QUEUED,
+            enqueued_at=None,
+            started_at=None,
+            finished_at=None,
+            failure_reason=None,
+            attempts=0,
+        )
+
     def release(self) -> TranscodingJob:
         self._expect(JobStatus.PROCESSING)
         return replace(self, status=JobStatus.QUEUED, started_at=None)
