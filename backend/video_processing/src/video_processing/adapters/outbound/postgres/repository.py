@@ -59,6 +59,7 @@ class PostgresJobRepository:
             .where(processing_jobs.c.video_id == job.video_id)
             .values(
                 status=job.status.value,
+                enqueued_at=job.enqueued_at,  # every update follows a find that locked the row, so nothing is lost
                 started_at=job.started_at,
                 finished_at=job.finished_at,
                 failure_reason=job.failure_reason.value if job.failure_reason else None,

@@ -151,3 +151,24 @@ async def test_a_job_that_is_locked_makes_the_next_one_who_asks_for_it_wait(
         assert not waiting.done()  # two workers cannot take the same job
         await first.commit()
         assert (await asyncio.wait_for(waiting, timeout=5)) == job
+
+
+async def test_a_job_that_goes_back_to_the_queue_forgets_when_the_queue_took_it_before(
+    unit_of_work: Callable[[], PostgresUnitOfWork],
+):
+    job = a_job().enqueued(NOW)
+    async with unit_of_work() as uow:
+        await uow.jobs.add_if_absent(job)
+        await uow.jobs.update(job.start(NOW).fail(FailureReason.RETRIES_EXHAUSTED, NOW))
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        failed = await uow.jobs.find(job.video_id, lock=True)
+        assert failed is not None
+        await uow.jobs.update(failed.retry())
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        found = await uow.jobs.find(job.video_id)
+    assert found is not None
+    assert (found.status, found.enqueued_at, found.failure_reason, found.attempts) == (JobStatus.QUEUED, None, None, 0)
