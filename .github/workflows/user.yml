@@ -22,5 +22,5 @@ jobs:
       service: user
       image_env: |
         USER_DB_PASSWORD=ci-user-db-password
-        RUSTFS_ACCESS_KEY=ci-access-key
-        RUSTFS_SECRET_KEY=ci-secret-key
+        USER_STORAGE_ACCESS_KEY=ci-user-access-key
+        USER_STORAGE_SECRET_KEY=ci-user-secret-key

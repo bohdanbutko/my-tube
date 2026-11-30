@@ -20,7 +20,7 @@ Environment variables with the `USER_` prefix, read once into `Settings` (`src/u
 | `USER_JWT_AUDIENCE` | The `aud` the tokens must have (the `AUTH_JWT_AUDIENCE` of `auth`) | `mytube` |
 | `USER_STORAGE_ENDPOINT`                               | The object storage the service calls (`HEAD` of a picture)                        | required      |
 | `USER_STORAGE_PUBLIC_ENDPOINT`                        | The address of the storage the browser reaches; the upload URLs are made for it   | the endpoint  |
-| `USER_STORAGE_ACCESS_KEY` / `USER_STORAGE_SECRET_KEY` | The keys of the storage (in Compose `RUSTFS_*`)                                   | required      |
+| `USER_STORAGE_ACCESS_KEY` / `USER_STORAGE_SECRET_KEY` | The keys of the storage (its own, for `avatars` only; the same names in the root `.env`)                                   | required      |
 | `USER_STORAGE_BUCKET`                                 | The bucket of the avatars                                                         | `avatars`     |
 
 The consumer has its own settings, `ConsumerSettings`: `USER_DATABASE_URL`, `USER_KAFKA_BOOTSTRAP_SERVERS`, `USER_SCHEMA_REGISTRY_URL`, and `USER_CONSUMER_GROUP` (default `user`). The password of the database is `USER_DB_PASSWORD` in the `.env` at the root of the repository (Compose reads it); the Postgres is published on `localhost:5437`.

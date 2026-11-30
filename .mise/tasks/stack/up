@@ -12,6 +12,7 @@ export GITHUB_TOKEN="${GITHUB_TOKEN:-$(gh auth token)}"
 # Loki and Tempo exit at start when their bucket is missing, so the storage and its buckets come first.
 docker compose up -d --wait storage
 mise run storage-buckets
+mise run storage-users # a key of its own for each service (0048), before the services start
 # Eight images that fetch the common library from GitHub at the same moment make the fetches fail now and then: two at a time.
 COMPOSE_PARALLEL_LIMIT="${COMPOSE_PARALLEL_LIMIT:-2}" docker compose up -d --build --wait
 mise run kafka-topics

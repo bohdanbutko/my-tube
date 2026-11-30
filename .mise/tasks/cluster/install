@@ -13,6 +13,7 @@ mise run cluster:secrets
 mise run cluster:infra
 mise run cluster:topics
 mise run storage-buckets
+mise run storage-users
 mise run schemas-register
 mise run cluster:observability # after the buckets: Loki and Tempo stop without theirs
 mise run cluster:images
