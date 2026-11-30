@@ -46,6 +46,25 @@ describe("following the notifications", () => {
     expect(service.state.lastEventIds).toEqual([null, "1"]);
   });
 
+  it("says each time the connection is made", async () => {
+    useSession.getState().setSignedIn("the-token");
+    server.use(...fakeNotifications(readyEvent(1), readyEvent(2)).handlers);
+    const onOpen = vi.fn<() => void>();
+    const controller = new AbortController();
+    let seen = 0;
+
+    await follow({
+      signal: controller.signal,
+      retryMs: 5,
+      onOpen,
+      onEvent: () => {
+        if (++seen === 2) controller.abort();
+      },
+    });
+
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
   it("renews the token when the service says 401, and connects again with the new one", async () => {
     useSession.getState().setSignedIn("expired");
     const service = fakeNotifications(401, readyEvent(1));

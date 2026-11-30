@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { config } from "@/config";
 import { useSession } from "@/features/auth/session-store";
 import { KEEP_FOR_MS, usePending, type Pending } from "@/features/upload/pending-uploads";
-import { PROCESSING_POLL_MS } from "@/features/videos/use-my-videos";
+import { CATALOG_POLL_MS } from "@/features/videos/use-my-videos";
 
 import { renderApp } from "../../helpers/render";
 import { fakeMyVideos, fakeStreaming, myVideo, tokenOf } from "../../mocks/catalog";
@@ -89,7 +89,7 @@ describe("the plus tile of my videos", () => {
 
     expect(await screen.findByText("Processing")).toBeInTheDocument();
     expect(state.completed).toBe(1);
-    await vi.advanceTimersByTimeAsync(PROCESSING_POLL_MS * 3);
+    await vi.advanceTimersByTimeAsync(CATALOG_POLL_MS * 3);
     await waitFor(() => expect(usePending.getState().items).toEqual([]));
     expect(screen.getAllByText("Cats on a roof")).toHaveLength(1); // the video of the service, not the tile too
   });

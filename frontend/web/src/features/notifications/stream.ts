@@ -16,6 +16,8 @@ export interface NotificationEvent {
 
 interface Options {
   onEvent: (event: NotificationEvent) => void;
+  /** Called each time the connection is made: what happened before it is not sent, so the page looks for itself. */
+  onOpen?: () => void;
   signal: AbortSignal;
   /** How long to wait before connecting again after the connection broke. */
   retryMs?: number;
@@ -62,7 +64,12 @@ function toEvent(id: string, data: string): NotificationEvent | null {
  * token has expired: it is renewed and the connection is made again; when it cannot be renewed nobody is signed in and
  * the following ends.
  */
-export async function follow({ onEvent, signal, retryMs = RETRY_MS }: Options): Promise<void> {
+export async function follow({
+  onEvent,
+  onOpen,
+  signal,
+  retryMs = RETRY_MS,
+}: Options): Promise<void> {
   let lastId: string | undefined;
   let renewed = false;
   while (!signal.aborted) {
@@ -82,6 +89,7 @@ export async function follow({ onEvent, signal, retryMs = RETRY_MS }: Options): 
       }
       if (response.ok && response.body) {
         renewed = false;
+        onOpen?.();
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         const parser = createParser();
