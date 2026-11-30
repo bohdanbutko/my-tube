@@ -151,6 +151,8 @@ class ProcessVideo:
                     return Outcome.DONE  # another worker has taken it over and gone on
                 job = job.attempt_failed(self._now(), self._limits.max_attempts)
                 await unit_of_work.jobs.update(job)
+                if job.status == JobStatus.QUEUED:
+                    await unit_of_work.jobs.mark_requeued(video_id, self._now())  # the worker queues the next attempt
                 if job.status == JobStatus.FAILED:
                     unit_of_work.events.add(self._exhausted(job, f"the last attempt failed with {_describe(error)}"))
                 await unit_of_work.commit()

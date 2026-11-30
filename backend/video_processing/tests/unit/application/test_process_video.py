@@ -4,6 +4,7 @@ import shutil
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 from uuid import UUID, uuid7
 
@@ -202,12 +203,14 @@ async def test_when_the_storage_is_down_the_job_goes_back_to_the_queue_and_the_m
     process, database, storage
 ):
     video_id = a_queued_job(database, storage)
+    database.jobs[video_id] = database.jobs[video_id].enqueued(NOW - timedelta(hours=1))  # taken by the queue long ago
     storage.down = True
 
     outcome = await process()(video_id, redelivered=False)
 
     assert outcome == Outcome.RETRY
     assert (database.jobs[video_id].status, database.jobs[video_id].attempts) == (JobStatus.QUEUED, 1)
+    assert database.jobs[video_id].enqueued_at == NOW  # the message of the next attempt is put in the queue now
     assert database.events == []
 
     storage.down = False

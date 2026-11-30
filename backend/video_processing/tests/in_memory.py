@@ -41,6 +41,14 @@ class InMemoryJobs:
         if job.enqueued_at is None:
             self.staged[video_id] = job.enqueued(at)
 
+    async def mark_requeued(self, video_id: UUID, at: datetime) -> None:
+        self.staged[video_id] = {**self._database.jobs, **self.staged}[video_id].enqueued(at)
+
+    async def queued_before(self, moment: datetime, limit: int) -> list[UUID]:
+        every = {**self._database.jobs, **self.staged}.values()
+        stale = [j for j in every if j.status == JobStatus.QUEUED and (j.enqueued_at or j.created_at) < moment]
+        return [j.video_id for j in sorted(stale, key=lambda j: j.enqueued_at or j.created_at)[:limit]]
+
     async def find(self, video_id: UUID, lock: bool = False) -> TranscodingJob | None:
         return {**self._database.jobs, **self.staged}.get(video_id)
 

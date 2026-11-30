@@ -20,6 +20,9 @@ class ConsumerSettings(BaseSettings):
     kafka_bootstrap_servers: str  # host:port
     schema_registry_url: str
     consumer_group: str = "video-processing"
+    # A job that is `queued` and that the queue has not taken for this long is put in the queue again (a lost message).
+    requeue_after_minutes: float = 30
+    requeue_every_seconds: float = 300
 
     model_config = SettingsConfigDict(env_prefix="VIDEO_PROCESSING_")
 

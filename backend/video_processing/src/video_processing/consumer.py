@@ -1,10 +1,10 @@
 """The main of the `video-processing-consumer` container: python -m video_processing.consumer."""
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from mytube_common.kafka import KafkaEventConsumer, RetryPolicy
-from mytube_common.process import keep_running, run_process
+from mytube_common.process import keep_running, run_every, run_process
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from video_processing.adapters.inbound.kafka.video_uploaded import (
@@ -17,6 +17,7 @@ from video_processing.adapters.outbound.postgres.unit_of_work import PostgresUni
 from video_processing.adapters.outbound.rabbitmq.job_queue import RabbitMqJobQueue
 from video_processing.application.enqueue_transcoding import EnqueueTranscoding
 from video_processing.application.errors import QueueUnavailable
+from video_processing.application.requeue_stale_jobs import RequeueStaleJobs
 from video_processing.settings import ConsumerSettings
 
 
@@ -38,9 +39,17 @@ async def run_consumer(settings: ConsumerSettings, stop: asyncio.Event) -> None:
         # is down is not a poison (the consumer stops, starts again, and the event is delivered again).
         retry=RetryPolicy(transient=(QueueUnavailable,)),
     )
+    requeue = RequeueStaleJobs(
+        lambda: PostgresUnitOfWork(sessions),
+        queue,
+        lambda: datetime.now(UTC),
+        timedelta(minutes=settings.requeue_after_minutes),
+    )
+    requeueing = asyncio.create_task(run_every(settings.requeue_every_seconds, requeue))
     try:
         await keep_running(lambda: consumer.run(stop), stop, "the consumer")
     finally:
+        requeueing.cancel()
         await queue.close()
         await engine.dispose()
 
