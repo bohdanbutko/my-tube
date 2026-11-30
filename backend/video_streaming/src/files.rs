@@ -66,8 +66,8 @@ pub async fn serve(
     Ok(response)
 }
 
-/// A manifest may be made again, so it is kept for a minute. The keys of everything else have the id of the video in
-/// them and the file under a key does not change, so it is kept for good. `private`: a file is for whoever has a
+/// A manifest may be made again, so it is kept for a minute. The keys of everything else have the id of the video and of the
+/// run of the worker in them (`video_processing`), and the file under a key does not change, so it is kept for good. `private`: a file is for whoever has a
 /// token, and a cache that serves many people must not hand it to the others.
 fn cache_control(key: &str) -> &'static str {
     if key.ends_with(".m3u8") {

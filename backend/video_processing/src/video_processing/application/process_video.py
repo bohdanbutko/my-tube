@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid7
 
 from video_processing.application.errors import ObjectNotFound, UnplayableMedia
 from video_processing.application.ports import MediaToolkit, ObjectStorage, UnitOfWork
@@ -51,6 +51,7 @@ class ProcessVideo:
         limits: ProcessingLimits,
         processed_bucket: str,
         work_dir: Callable[[], AbstractContextManager[Path]],
+        new_run: Callable[[], str] = lambda: uuid7().hex,
     ):
         self._unit_of_work = unit_of_work
         self._storage = storage
@@ -59,6 +60,7 @@ class ProcessVideo:
         self._limits = limits
         self._processed_bucket = processed_bucket
         self._work_dir = work_dir
+        self._new_run = new_run
 
     async def __call__(self, video_id: UUID, redelivered: bool) -> Outcome:
         claimed = await self._claim(video_id, redelivered)
@@ -112,7 +114,9 @@ class ProcessVideo:
                 limit = self._limits.max_duration_seconds / 60
                 raise UnplayableMedia(FailureReason.TOO_LONG, f"the video is longer than {limit:g} minutes")
             transcoded = await self._media.transcode(source, info, output)
-            prefix = f"{job.video_id}/"
+            # Every run has keys of its own: a file under a key never changes, which is what lets a browser keep it for
+            # good, and a video that is processed again must not write over the files a browser may already have.
+            prefix = f"{job.video_id}/{self._new_run()}/"
             await self._storage.upload_directory(self._processed_bucket, prefix, output)
         return VideoReady(
             video_id=job.video_id,
