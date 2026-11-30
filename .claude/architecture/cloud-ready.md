@@ -9,6 +9,7 @@ The project does not use a cloud: everything runs locally in Docker Compose. But
 - **Stateless services.** All state lives in Postgres, the object storage, and the brokers, so any instance can be restarted or scaled.
 - **Storage through an S3-compatible outbound adapter.** Moving from RustFS to cloud S3-compatible storage is a configuration change.
 - **Health and readiness endpoints** on every HTTP service; workers have an equivalent liveness check.
+- **Restart by itself.** In Compose every long-running service has `restart: unless-stopped` (only the migrations, which run once and exit, have `no`); `infra.yml` checks it. A part that Prometheus scrapes and that is down raises the alert `TargetDown`. In the cluster the pods restart by themselves.
 - **Logs to stdout**, structured, never to files.
 - **Graceful shutdown:** on SIGTERM a service stops taking new work, finishes the current work, and exits. Especially important for Kafka consumers and transcoding workers.
 

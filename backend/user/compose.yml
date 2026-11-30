@@ -8,6 +8,7 @@ x-logging: &logging
 
 services:
   user:
+    restart: unless-stopped
     logging: *logging
     build:
       context: .
@@ -67,6 +68,7 @@ services:
   # another command. Kafka and Schema Registry come from the root Compose file; until they are up it logs the failure
   # and tries again.
   user-consumer:
+    restart: unless-stopped
     logging: *logging
     build:
       context: .
@@ -86,6 +88,7 @@ services:
     stop_grace_period: 30s
 
   user-db:
+    restart: unless-stopped
     logging: *logging
     image: postgres:18-alpine
     environment:

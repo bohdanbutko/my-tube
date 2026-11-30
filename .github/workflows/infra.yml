@@ -59,6 +59,13 @@ jobs:
       - name: Validate Compose configuration
         run: docker compose config --quiet
 
+      # A container that crashes (Kafka was killed for lack of memory) must come back by itself; only the jobs that run
+      # once and exit (the migrations) may stay down.
+      - name: Check that every long-running service restarts
+        run: |
+          docker compose config --format json \
+            | jq -e '[.services | to_entries[] | select(.value.restart != "unless-stopped" and (.key | endswith("-migrate") | not)) | .key] | . == []'
+
       # Only the bash tasks (including the nested ones) and the library they share: the other tasks are Python scripts.
       - name: Lint the bash mise tasks
         run: |

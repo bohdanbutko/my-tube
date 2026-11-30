@@ -8,6 +8,7 @@ x-logging: &logging
 
 services:
   notification:
+    restart: unless-stopped
     logging: *logging
     build:
       context: .
@@ -61,6 +62,7 @@ services:
   # (E8). The image of the service, another command. Kafka, Schema Registry, and Mailpit come from the root Compose file;
   # until they are up it logs the failure and tries again.
   notification-consumer:
+    restart: unless-stopped
     logging: *logging
     build:
       context: .
@@ -83,6 +85,7 @@ services:
     stop_grace_period: 30s
 
   notification-db:
+    restart: unless-stopped
     logging: *logging
     image: postgres:18-alpine
     environment:

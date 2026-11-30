@@ -8,6 +8,7 @@ x-logging: &logging
 
 services:
   video-streaming:
+    restart: unless-stopped
     logging: *logging
     build:
       context: .
