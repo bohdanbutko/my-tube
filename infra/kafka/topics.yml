@@ -17,16 +17,17 @@ topics:
       retention.ms: 3600000
       segment.ms: 600000
 
-  # Consumed right away; 7 days cover a consumer outage.
+  # Unlimited, so a new consumer group, or a catalog that is rebuilt, reads every video from the first one. They carry
+  # no secrets: the id of the author, the title, the keys of the files, and the result.
   - name: video-uploads
     partitions: 3
     config:
-      retention.ms: 604800000
+      retention.ms: -1
 
   - name: video-processing
     partitions: 3
     config:
-      retention.ms: 604800000
+      retention.ms: -1
 
   # The dead letters (E2-S8): the events a consumer gave up on, as they came, with the error in the headers. Named
   # `<topic>.dlq`; one partition is enough for what should be rare. Kept long enough to look at and send again.
