@@ -16,14 +16,21 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Throwaway values for the stack to start. Loki and Tempo have no users of their own in RustFS yet,
-  # so their keys must equal the storage keys. The hash of the client secret of notification is made in a step.
+  # Throwaway values for the stack to start (every service has a key of its own in the storage, 0048). The hash of the client secret of notification is made in a step.
   RUSTFS_ACCESS_KEY: ci-access-key
   RUSTFS_SECRET_KEY: ci-secret-key
-  LOKI_S3_ACCESS_KEY: ci-access-key
-  LOKI_S3_SECRET_KEY: ci-secret-key
-  TEMPO_S3_ACCESS_KEY: ci-access-key
-  TEMPO_S3_SECRET_KEY: ci-secret-key
+  LOKI_S3_ACCESS_KEY: ci-loki-access-key
+  LOKI_S3_SECRET_KEY: ci-loki-secret-key
+  TEMPO_S3_ACCESS_KEY: ci-tempo-access-key
+  TEMPO_S3_SECRET_KEY: ci-tempo-secret-key
+  VIDEO_UPLOADING_STORAGE_ACCESS_KEY: ci-video-uploading-access-key
+  VIDEO_UPLOADING_STORAGE_SECRET_KEY: ci-video-uploading-secret-key
+  VIDEO_PROCESSING_STORAGE_ACCESS_KEY: ci-video-processing-access-key
+  VIDEO_PROCESSING_STORAGE_SECRET_KEY: ci-video-processing-secret-key
+  VIDEO_STREAMING_STORAGE_ACCESS_KEY: ci-video-streaming-access-key
+  VIDEO_STREAMING_STORAGE_SECRET_KEY: ci-video-streaming-secret-key
+  USER_STORAGE_ACCESS_KEY: ci-user-access-key
+  USER_STORAGE_SECRET_KEY: ci-user-secret-key
   GRAFANA_ADMIN_PASSWORD: ci-grafana-password
   AUTH_DB_PASSWORD: ci-auth-db-password
   VIDEO_UPLOADING_DB_PASSWORD: ci-video-uploading-db-password

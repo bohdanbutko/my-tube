@@ -1,0 +1,64 @@
+#!/usr/bin/env -S uv run --script
+# MISE description="Create the storage users and their policies from infra/storage/access.yml (idempotent; run after storage-buckets)"
+
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["boto3", "httpx", "pyyaml", "python-dotenv"]
+# ///
+import json
+import sys
+from pathlib import Path
+
+import httpx
+from dotenv import load_dotenv
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "lib"))
+load_dotenv()
+
+import rustfs  # noqa: E402
+
+
+BUCKET_LEVEL = {"s3:ListBucket", "s3:ListBucketMultipartUploads"}  # the rest of the actions are on the objects
+
+
+def policy_of(user: dict) -> dict:
+    """For each grant, one statement for the bucket itself and one for its objects."""
+    statements = []
+    for grant in user["grants"]:
+        bucket = f"arn:aws:s3:::{grant['bucket']}"
+        actions = {action for kind in grant["access"] for action in rustfs.ACTIONS[kind]}
+        if "s3:*" in actions:
+            statements.append({"Effect": "Allow", "Action": ["s3:*"], "Resource": [bucket, f"{bucket}/*"]})
+            continue
+        statements.append({"Effect": "Allow", "Action": sorted(actions & BUCKET_LEVEL), "Resource": [bucket]})
+        if objects := actions - BUCKET_LEVEL:
+            statements.append({"Effect": "Allow", "Action": sorted(objects), "Resource": [f"{bucket}/*"]})
+    return {"Version": "2012-10-17", "Statement": statements}
+
+
+root_key, _ = rustfs.root_credentials()
+try:
+    for user in rustfs.load_access():
+        access_key, secret_key = rustfs.keys_of(user)
+        if access_key == root_key:
+            print(f"skipped: {user['name']} (its key is the root key: set a key of its own in .env)")
+            continue
+        policy_name = f"{user['name']}-access"
+        # Each call replaces what is there, so rerunning changes nothing (and a changed secret or grant takes effect).
+        rustfs.admin(
+            "PUT",
+            "/rustfs/admin/v3/add-user",
+            {"accessKey": access_key},
+            json.dumps({"secretKey": secret_key, "status": "enabled"}).encode(),
+        )
+        rustfs.admin(
+            "PUT", "/rustfs/admin/v3/add-canned-policy", {"name": policy_name}, json.dumps(policy_of(user)).encode()
+        )
+        rustfs.admin(
+            "PUT",
+            "/rustfs/admin/v3/set-user-or-group-policy",
+            {"policyName": policy_name, "userOrGroup": access_key, "isGroup": "false"},
+        )
+        print(f"user:    {user['name']} {[g['bucket'] + ':' + '+'.join(g['access']) for g in user['grants']]}")
+except httpx.ConnectError:
+    sys.exit("the storage is not reachable: run `docker compose up -d --wait storage` first")

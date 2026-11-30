@@ -53,8 +53,8 @@ jobs:
     env:
       COMPOSE: backend/video_streaming/compose.yml
       # throwaway values for the variables of the Compose file
-      RUSTFS_ACCESS_KEY: ci-access-key
-      RUSTFS_SECRET_KEY: ci-secret-key
+      VIDEO_STREAMING_STORAGE_ACCESS_KEY: ci-video-streaming-access-key
+      VIDEO_STREAMING_STORAGE_SECRET_KEY: ci-video-streaming-secret-key
     steps:
       - uses: actions/checkout@v7
 

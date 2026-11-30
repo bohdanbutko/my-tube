@@ -25,5 +25,5 @@ jobs:
         VIDEO_PROCESSING_DB_PASSWORD=ci-video-processing-db-password
         RABBITMQ_USER=ci-rabbitmq-user
         RABBITMQ_PASSWORD=ci-rabbitmq-password
-        RUSTFS_ACCESS_KEY=ci-access-key
-        RUSTFS_SECRET_KEY=ci-secret-key
+        VIDEO_PROCESSING_STORAGE_ACCESS_KEY=ci-video-processing-access-key
+        VIDEO_PROCESSING_STORAGE_SECRET_KEY=ci-video-processing-secret-key

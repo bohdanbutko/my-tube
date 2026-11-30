@@ -1,0 +1,44 @@
+# Who may do what in the object storage (decision 0048). The root key of the storage (RUSTFS_*) only makes buckets and
+# users; every service has a key of its own that opens the buckets it needs and nothing else. Applied by
+# `mise run storage-users`, proved by `mise run storage-access-check`.
+#
+# The keys come from the environment (the root .env). `access`:
+#   read   get an object, list a bucket (a missing object is 404, not 403)
+#   write  put an object, and the steps of a multipart upload
+#   all    everything in the bucket (Loki and Tempo manage their own files)
+users:
+  - name: loki
+    access_key_env: LOKI_S3_ACCESS_KEY
+    secret_key_env: LOKI_S3_SECRET_KEY
+    grants: [{bucket: loki, access: [all]}]
+
+  - name: tempo
+    access_key_env: TEMPO_S3_ACCESS_KEY
+    secret_key_env: TEMPO_S3_SECRET_KEY
+    grants: [{bucket: tempo, access: [all]}]
+
+  # Starts multipart uploads, signs the URLs of the parts, looks at the parts, and completes (0036).
+  - name: video-uploading
+    access_key_env: VIDEO_UPLOADING_STORAGE_ACCESS_KEY
+    secret_key_env: VIDEO_UPLOADING_STORAGE_SECRET_KEY
+    grants: [{bucket: raw-videos, access: [read, write]}]
+
+  - name: video-processing
+    access_key_env: VIDEO_PROCESSING_STORAGE_ACCESS_KEY
+    secret_key_env: VIDEO_PROCESSING_STORAGE_SECRET_KEY
+    grants:
+      - {bucket: raw-videos, access: [read]}
+      - {bucket: processed-videos, access: [write]}
+
+  # Only reads: it serves the files and must not be able to change or delete them.
+  - name: video-streaming
+    access_key_env: VIDEO_STREAMING_STORAGE_ACCESS_KEY
+    secret_key_env: VIDEO_STREAMING_STORAGE_SECRET_KEY
+    grants:
+      - {bucket: processed-videos, access: [read]}
+      - {bucket: avatars, access: [read]}
+
+  - name: user
+    access_key_env: USER_STORAGE_ACCESS_KEY
+    secret_key_env: USER_STORAGE_SECRET_KEY
+    grants: [{bucket: avatars, access: [read, write]}]

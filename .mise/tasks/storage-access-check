@@ -1,0 +1,87 @@
+#!/usr/bin/env -S uv run --script
+# MISE description="Prove the access of every storage user (infra/storage/access.yml): what is granted works, everything else is refused"
+
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["boto3", "httpx", "pyyaml", "python-dotenv"]
+# ///
+import sys
+import uuid
+from pathlib import Path
+
+from botocore.exceptions import ClientError
+from dotenv import load_dotenv
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "lib"))
+load_dotenv()
+
+import rustfs  # noqa: E402
+
+
+def refused(call) -> bool:
+    try:
+        call()
+    except ClientError as error:
+        if error.response["Error"]["Code"] in ("AccessDenied", "403"):
+            return True
+        raise
+    return False
+
+
+def multipart_works(client, bucket: str, key: str) -> bool:
+    """The steps of an upload of parts: start, send a part, look at the parts, drop the upload."""
+    try:
+        upload = client.create_multipart_upload(Bucket=bucket, Key=key)["UploadId"]
+        try:
+            client.upload_part(Bucket=bucket, Key=key, UploadId=upload, PartNumber=1, Body=b"x")
+            return len(client.list_parts(Bucket=bucket, Key=key, UploadId=upload)["Parts"]) == 1
+        finally:
+            client.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=upload)
+    except ClientError as error:
+        if error.response["Error"]["Code"] in ("AccessDenied", "403"):
+            return False
+        raise
+
+
+root = rustfs.s3_client(*rustfs.root_credentials())
+buckets = rustfs.load_buckets()
+failures = 0
+left: list[tuple[str, str]] = []
+
+for user in rustfs.load_access():
+    client = rustfs.s3_client(*rustfs.keys_of(user))
+    for bucket in buckets:
+        granted = rustfs.grants_on(user, bucket)
+        everything = "all" in granted
+        key = f"access-check/{uuid.uuid4()}"
+        root.put_object(Bucket=bucket, Key=key, Body=b"x")
+        left.append((bucket, key))
+
+        def get(bucket=bucket, key=key):
+            return client.get_object(Bucket=bucket, Key=key)["Body"].read()
+
+        def put(bucket=bucket, key=key):
+            return client.put_object(Bucket=bucket, Key=f"{key}-by-user", Body=b"x")
+
+        def delete(bucket=bucket, key=key):
+            return client.delete_object(Bucket=bucket, Key=key)
+
+        expected = {
+            "read": everything or "read" in granted,
+            "write": everything or "write" in granted,
+            "delete": everything,
+        }
+        actual = {"read": not refused(get), "write": not refused(put), "delete": not refused(delete)}
+        left.append((bucket, f"{key}-by-user"))
+        if expected["write"]:
+            actual["multipart"] = multipart_works(client, bucket, f"{key}-parts")
+            expected["multipart"] = True
+        for what, should in expected.items():
+            ok = actual[what] == should
+            failures += not ok
+            print(f"{'ok  ' if ok else 'FAIL'} {user['name']:<17} {what:<9} {bucket:<17} {'allowed' if should else 'refused'}")
+
+for bucket, key in left:
+    root.delete_object(Bucket=bucket, Key=key)
+
+sys.exit(1 if failures else 0)
