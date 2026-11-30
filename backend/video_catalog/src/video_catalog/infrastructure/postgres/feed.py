@@ -21,6 +21,7 @@ class PostgresFeedReadModel:
                 videos.c.author_id,
                 videos.c.bucket,
                 videos.c.preview_key,
+                videos.c.master_playlist_key,
                 videos.c.duration_seconds,
                 videos.c.ready_at,
             )

@@ -17,6 +17,7 @@ def item(number: int) -> FeedItem:
         author_id=AUTHOR,
         bucket="processed-videos",
         preview_key=f"{number}/preview.jpg",
+        master_playlist_key=f"{number}/hls/master.m3u8",
         duration_seconds=12.5,
         ready_at=NOW + timedelta(minutes=number),
     )
