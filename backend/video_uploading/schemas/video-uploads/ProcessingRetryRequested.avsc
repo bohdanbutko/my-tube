@@ -1,0 +1,7 @@
+{
+  "type": "record",
+  "name": "ProcessingRetryRequested",
+  "namespace": "mytube.video_uploading",
+  "doc": "The author of a video that failed to be processed asks for the processing again. Published to video-uploads with the video id as the key, after the VideoUploaded of the same video.",
+  "fields": [{ "name": "video_id", "type": "string", "doc": "The id of the video, a UUID" }]
+}

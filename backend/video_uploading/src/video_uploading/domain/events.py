@@ -29,4 +29,12 @@ class VideoUploaded:
         )
 
 
-type DomainEvent = VideoUploaded
+@dataclass(frozen=True)
+class ProcessingRetryRequested:
+    """The author asks for the processing of a video that failed to be done again. The raw file and its details are in
+    the upload that was told before; the services that read the topic know the video by its id."""
+
+    video_id: UUID
+
+
+type DomainEvent = VideoUploaded | ProcessingRetryRequested

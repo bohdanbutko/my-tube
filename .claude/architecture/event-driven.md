@@ -30,7 +30,7 @@ Rule: **a topic holds events that must stay ordered relative to each other, and 
 | ------------------ | ---------------- | ------------------------------------ | ---------- | --------------------------------------------- | --------- |
 | `identity-events`  | auth             | `UserRegistered`, `UserEmailChanged` | `user_id`  | user (`UserRegistered`)  | unlimited |
 | `password-resets`  | auth             | `PasswordResetRequested`             | `user_id`  | notification                                  | 1 hour    |
-| `video-uploads`    | video_uploading  | `VideoUploaded`                      | `video_id` | video_processing, video_catalog, notification | unlimited |
+| `video-uploads`    | video_uploading  | `VideoUploaded`, `ProcessingRetryRequested` | `video_id` | video_processing, video_catalog, notification | unlimited |
 | `video-processing` | video_processing | `VideoReady`, `VideoFailed`          | `video_id` | video_catalog, notification                   | unlimited |
 
 - `VideoReady` and `VideoFailed` share a topic, so the "failed → reprocessed → ready" order for one video is guaranteed.

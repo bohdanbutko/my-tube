@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from video_uploading.application.complete_upload import CompleteUpload
 from video_uploading.application.get_upload import GetUpload
+from video_uploading.application.retry_processing import RetryProcessing
 from video_uploading.application.sign_parts import SignParts
 from video_uploading.application.start_upload import StartUpload
 
@@ -67,6 +68,7 @@ def create_uploads_router(
     sign_parts: SignParts,
     get_upload: GetUpload,
     complete_upload: CompleteUpload,
+    retry_processing: RetryProcessing,
 ) -> APIRouter:
     router = APIRouter(prefix="/uploads")
     Account = Annotated[Principal, Depends(current_account)]  # noqa: N806
@@ -102,5 +104,11 @@ def create_uploads_router(
         """Confirms the upload. Asking again after it was confirmed gives the same answer and tells nobody twice."""
         await complete_upload(account.account_id, video_id)
         return UploadConfirmed(video_id=video_id, status="confirmed")
+
+    @router.post("/{video_id}/retry", status_code=202, responses=not_found)
+    async def retry(video_id: UUID, account: Account) -> None:
+        """Asks for the processing of a sent video again. Whether that is possible is decided where the video was
+        processed: a video that did not fail, or cannot be helped, is left as it is."""
+        await retry_processing(account.account_id, video_id)
 
     return router

@@ -22,6 +22,7 @@ from video_uploading.application.clean_abandoned_uploads import CleanAbandonedUp
 from video_uploading.application.complete_upload import CompleteUpload
 from video_uploading.application.get_upload import GetUpload
 from video_uploading.application.limits import UploadLimits
+from video_uploading.application.retry_processing import RetryProcessing
 from video_uploading.application.sign_parts import SignParts
 from video_uploading.application.start_upload import StartUpload
 from video_uploading.settings import Settings
@@ -82,6 +83,7 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
             SignParts(unit_of_work, storage, _now, limits),
             GetUpload(unit_of_work, storage),
             CompleteUpload(unit_of_work, storage),
+            RetryProcessing(unit_of_work),
         )
     )
 
