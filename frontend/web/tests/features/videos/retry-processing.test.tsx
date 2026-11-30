@@ -1,6 +1,8 @@
 import { act, screen } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { config } from "@/config";
 import { useSession } from "@/features/auth/session-store";
 import { useRetries } from "@/features/videos/retries";
 import { CATALOG_POLL_MS } from "@/features/videos/use-my-videos";
@@ -20,6 +22,20 @@ afterEach(() => vi.useRealTimers());
 const NOT_HELPED = ["not_a_video", "too_long"];
 
 describe("a video that failed, in my videos", () => {
+  it("says so too when the request does not get through at all", async () => {
+    server.use(
+      ...fakeMyVideos([myVideo(1, "failed", "retries_exhausted", true)]).handlers,
+      http.post(`${config.videoUploadingUrl}/uploads/:id/retry`, () => HttpResponse.error()),
+      ...fakeStreaming().handlers,
+    );
+    const { user } = renderApp("/my-videos");
+
+    await user.click(await screen.findByRole("button", { name: "Process again" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be asked");
+    expect(screen.getByText("Processing kept failing.")).toBeInTheDocument();
+  });
+
   it("can be processed again when that could help, and offers only a new upload when it could not", async () => {
     server.use(
       ...fakeMyVideos([
