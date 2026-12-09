@@ -126,3 +126,38 @@ async def test_a_user_whose_profile_is_not_there_yet_gets_it_with_the_avatar(sta
     await confirm(ADA, upload.key)
 
     assert await avatar_of(database, ADA) == upload.key
+
+
+async def test_a_new_avatar_takes_the_place_of_the_old_one_and_the_old_picture_is_deleted(
+    start, confirm, storage, database, profiles
+):
+    old, new = start(ADA, "image/png", 1000), start(ADA, "image/png", 1000)
+    storage.objects.update({old.key: 1000, new.key: 1000})
+    await confirm(ADA, old.key)
+
+    await confirm(ADA, new.key)
+
+    assert await avatar_of(database, ADA) == new.key
+    assert old.key not in storage.objects
+    assert new.key in storage.objects
+
+
+async def test_the_same_picture_confirmed_again_is_not_deleted(start, confirm, storage, database, profiles):
+    upload = start(ADA, "image/png", 1000)
+    storage.objects[upload.key] = 1000
+
+    await confirm(ADA, upload.key)
+    await confirm(ADA, upload.key)
+
+    assert upload.key in storage.objects
+
+
+async def test_a_storage_that_cannot_delete_does_not_undo_the_new_avatar(start, confirm, storage, database, profiles):
+    old, new = start(ADA, "image/png", 1000), start(ADA, "image/png", 1000)
+    storage.objects.update({old.key: 1000, new.key: 1000})
+    await confirm(ADA, old.key)
+    storage.delete_fails = True
+
+    await confirm(ADA, new.key)
+
+    assert await avatar_of(database, ADA) == new.key

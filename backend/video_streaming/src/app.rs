@@ -1,5 +1,6 @@
 use crate::authentication::AppState;
 use crate::files;
+use crate::limits::StreamLimits;
 use crate::settings::Settings;
 use crate::storage::ObjectStore;
 use crate::telemetry;
@@ -28,6 +29,7 @@ pub fn router(
             verifier,
             store,
             buckets: Arc::new(settings.buckets.clone()),
+            limits: StreamLimits::new(settings.max_streams, settings.stream_timeout),
         })
         .layer(cors(&settings.cors_origins))
         .layer(

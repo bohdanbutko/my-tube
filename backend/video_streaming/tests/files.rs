@@ -26,6 +26,8 @@ fn settings(jwks_url: &str, storage_endpoint: &str) -> Settings {
         storage_access_key: storage::ACCESS_KEY.into(),
         storage_secret_key: storage::SECRET_KEY.into(),
         buckets: vec![PROCESSED.into()],
+        max_streams: 8,
+        stream_timeout: std::time::Duration::from_secs(60),
     }
 }
 
@@ -35,8 +37,15 @@ struct Service {
 }
 
 async fn service_at(storage_endpoint: &str) -> Service {
+    service_limited(storage_endpoint, 8).await
+}
+
+async fn service_limited(storage_endpoint: &str, max_streams: usize) -> Service {
     let auth = FakeAuth::start(vec![key_a()]).await;
-    let settings = settings(&auth.url, storage_endpoint);
+    let settings = Settings {
+        max_streams,
+        ..settings(&auth.url, storage_endpoint)
+    };
     let jwks = JwksClient::new(auth.url.clone(), reqwest::Client::new());
     let verifier = Arc::new(TokenVerifier::new(Arc::new(jwks), ISSUER, AUDIENCE));
     let store = Arc::new(ObjectStore::new(
@@ -116,6 +125,24 @@ async fn a_manifest_is_served_whole_with_its_type_and_a_short_private_cache() {
     );
     assert!(response.headers().contains_key(header::ETAG));
     assert_eq!(bytes(response).await, PLAYLIST.as_bytes());
+}
+
+#[tokio::test]
+async fn when_the_service_already_sends_as_many_files_as_it_may_the_answer_is_a_503() {
+    storage::put(
+        PROCESSED,
+        "v1/hls/master.m3u8",
+        "application/vnd.apple.mpegurl",
+        PLAYLIST.into(),
+    )
+    .await;
+
+    let response = service_limited(storage::endpoint(), 0)
+        .await
+        .get("/files/processed-videos/v1/hls/master.m3u8", &[])
+        .await;
+
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
 }
 
 #[tokio::test]
