@@ -20,7 +20,7 @@ const FAILURES: Record<string, string> = {
   not_a_video: "The file is not a video.",
   transcoding_failed: "The video could not be converted.",
   too_long: "The video is too long.",
-  too_large: "The picture of the video is too large.",
+  too_large: "The picture of the video is too large, or it has too many frames a second.",
   source_missing: "The uploaded file was lost.",
   retries_exhausted: "Processing kept failing.",
 };

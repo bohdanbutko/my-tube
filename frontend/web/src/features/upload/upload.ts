@@ -21,6 +21,8 @@ export interface UploadInput {
   /** Called with the bytes that have gone so far and the size of the file. */
   onProgress?: (uploaded: number, total: number) => void;
   signal?: AbortSignal;
+  /** Called with the id of the upload once it is known (started now, or found again), before any part goes. */
+  onStarted?: (videoId: string) => void;
   /** How many parts go at the same moment. */
   concurrency?: number;
   /** The pause before the first repeat of a part, in milliseconds; it doubles with every repeat. */
@@ -86,6 +88,7 @@ async function run(caller: UploadInput): Promise<string> {
     );
 
   const upload = (await resume(file)) ?? (await begin(input));
+  input.onStarted?.(upload.videoId);
   for (const [number, size] of upload.uploaded) progress.set(number, size);
   report();
 
@@ -120,6 +123,22 @@ async function run(caller: UploadInput): Promise<string> {
     }
     await send(lost);
   }
+}
+
+/**
+ * Gives up an upload that was not sent: the service drops its parts and it stops counting against the quota. It never
+ * throws and asks for no answer: an upload the service cannot be told about is dropped by the rule of the bucket and
+ * the cleaning of the service in the end.
+ */
+export async function discardUpload(videoId: string, file?: File): Promise<void> {
+  try {
+    await videoUploadingClient.DELETE("/uploads/{video_id}", {
+      params: { path: { video_id: videoId } },
+    });
+  } catch {
+    // no answer: see above
+  }
+  if (file) forgetUpload(file);
 }
 
 /** The upload the browser remembers for this file, if the service still knows it. */

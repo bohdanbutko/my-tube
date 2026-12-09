@@ -1,5 +1,5 @@
-import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { delay, http, HttpResponse } from "msw";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { config } from "@/config";
 import { logIn, logOut, refreshSession, signUp, startSession } from "@/features/auth/session";
@@ -8,6 +8,7 @@ import { usePending } from "@/features/upload/pending-uploads";
 import { queryClient } from "@/lib/query-client";
 
 import { server } from "../../mocks/server";
+import { fakeCancelUpload } from "../../mocks/uploading";
 
 const url = (path: string) => `${config.authUrl}${path}`;
 const token = (value: string) => ({ access_token: value, token_type: "Bearer", expires_in: 900 });
@@ -237,5 +238,64 @@ describe("logging out", () => {
     await logOut();
 
     expect(useSession.getState().status).toBe("guest");
+  });
+});
+
+describe("logging out with uploads on their way", () => {
+  const tile = (id: string, status: "interrupted" | "sent", videoId: string) => ({
+    id,
+    ownerId: "u1",
+    title: id,
+    description: "",
+    fileName: `${id}.mp4`,
+    status,
+    uploaded: 1,
+    total: 10,
+    startedAt: 0,
+    videoId,
+  });
+
+  beforeEach(() => {
+    useSession.getState().setSignedIn("t");
+    usePending.setState({
+      items: [tile("p1", "interrupted", "video-1"), tile("p2", "sent", "video-2")],
+    });
+    server.use(http.post(url("/logout"), () => new HttpResponse(null, { status: 204 })));
+  });
+
+  it("gives up the uploads that were not sent, so they stop counting against the quota", async () => {
+    const cancel = fakeCancelUpload();
+    server.use(...cancel.handlers);
+
+    await logOut();
+
+    expect(cancel.state.cancelled).toEqual(["video-1"]); // what was sent is the service's now
+    expect(cancel.state.authorizations).toEqual(["Bearer t"]);
+    expect(usePending.getState().items).toEqual([]);
+  });
+
+  it("logs out all the same when the service cannot be asked", async () => {
+    server.use(http.delete(`${config.videoUploadingUrl}/uploads/:id`, () => HttpResponse.error()));
+
+    await logOut();
+
+    expect(useSession.getState().status).toBe("guest");
+  });
+
+  it("does not wait long for a service that does not answer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    server.use(
+      http.delete(`${config.videoUploadingUrl}/uploads/:id`, async () => {
+        await delay("infinite");
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const done = logOut();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await done;
+
+    expect(useSession.getState().status).toBe("guest");
+    vi.useRealTimers();
   });
 });

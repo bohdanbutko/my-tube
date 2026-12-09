@@ -5,7 +5,7 @@ import { useSession } from "@/features/auth/session-store";
 import { userIdOf } from "@/features/auth/user-id";
 import { queryClient } from "@/lib/query-client";
 
-import { uploadVideo, type UploadResult } from "./upload";
+import { discardUpload, uploadVideo, type UploadResult } from "./upload";
 
 export interface Pending {
   id: string;
@@ -86,6 +86,8 @@ export const usePending = create<PendingState>()(() => ({
       ),
     ),
   remove: (id) => {
+    const tile = usePending.getState().items.find((candidate) => candidate.id === id);
+    if (tile?.videoId && isUnsent(tile)) void discardUpload(tile.videoId, runs.get(id)?.file);
     runs.delete(id);
     update((items) => items.filter((item) => item.id !== id));
   },
@@ -95,6 +97,24 @@ export const usePending = create<PendingState>()(() => ({
     update(() => []);
   },
 }));
+
+/** An upload that was started and is not in the service's hands yet: it counts against the quota until it ends. */
+const isUnsent = (item: Pending) => item.status === "uploading" || item.status === "interrupted";
+
+const GIVE_UP_WAIT_MS = 3000;
+
+/** For the log-out: asks the service to drop the unsent uploads (it waits a little, never for long). */
+export async function discardUnsent(): Promise<void> {
+  const unsent = usePending
+    .getState()
+    .items.flatMap((item) =>
+      item.videoId && isUnsent(item) ? [discardUpload(item.videoId, runs.get(item.id)?.file)] : [],
+    );
+  await Promise.race([
+    Promise.allSettled(unsent),
+    new Promise<void>((resolve) => setTimeout(resolve, GIVE_UP_WAIT_MS)),
+  ]);
+}
 
 function update(change: (items: Pending[]) => Pending[]) {
   usePending.setState((state) => {
@@ -121,7 +141,7 @@ function finish(id: string, result: UploadResult) {
   } else if (result.reason === "too-many") {
     patch(id, {
       status: "refused",
-      message: "Too many uploads: wait until some are sent, or until tomorrow.",
+      message: "Too many uploads: cancel or finish some, or wait until tomorrow.",
     });
   } else if (result.reason === "interrupted") {
     patch(id, { status: "interrupted" });
@@ -142,6 +162,7 @@ async function run(id: string) {
     title: item.title,
     description: item.description,
     signal: current.controller.signal,
+    onStarted: (videoId) => patch(id, { videoId }),
     onProgress: (uploaded, total) => patch(id, { uploaded, total }),
   });
   finish(id, result);

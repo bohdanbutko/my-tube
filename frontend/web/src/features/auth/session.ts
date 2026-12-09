@@ -1,6 +1,6 @@
 import { authClient } from "@/api/auth/client";
 import { fieldErrors } from "@/api/validation-errors";
-import { usePending } from "@/features/upload/pending-uploads";
+import { discardUnsent, usePending } from "@/features/upload/pending-uploads";
 import { forgetUploads } from "@/features/upload/upload-record";
 import { forgetPreferences } from "@/features/videos/player-preferences";
 import { queryClient } from "@/lib/query-client";
@@ -84,6 +84,9 @@ export async function signUp(email: string, password: string): Promise<AuthResul
 }
 
 export async function logOut(): Promise<void> {
+  // Before the token goes: an upload that was not sent would count against the quota of the account for two days, and
+  // after the log-out this browser can no longer go on with it.
+  await discardUnsent();
   try {
     await authClient.POST("/logout");
   } catch {
