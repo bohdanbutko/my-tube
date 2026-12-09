@@ -26,6 +26,10 @@ impl ObjectPath {
         if !key.split('/').all(is_a_plain_name) {
             return Err(NotServed);
         }
+        // A picture that a user sent and has not confirmed yet is not an avatar: nobody else is to see it.
+        if key.starts_with("pending/") {
+            return Err(NotServed);
+        }
         Ok(Self {
             bucket: bucket.to_string(),
             key: key.to_string(),
@@ -51,6 +55,17 @@ mod tests {
 
         assert_eq!(path.bucket, "processed-videos");
         assert_eq!(path.key, "01a1/hls/360p/segment_00000.ts");
+    }
+
+    #[test]
+    fn what_is_on_its_way_and_not_confirmed_yet_is_not_served() {
+        let buckets = vec!["avatars".to_string()];
+
+        assert_eq!(
+            ObjectPath::parse("avatars/pending/0191a0de", &buckets),
+            Err(NotServed)
+        );
+        assert!(ObjectPath::parse("avatars/0191a0de/0191a0df", &buckets).is_ok());
     }
 
     #[test]

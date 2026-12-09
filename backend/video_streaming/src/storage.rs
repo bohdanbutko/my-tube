@@ -9,6 +9,9 @@ use std::time::Duration;
 use thiserror::Error;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
+/// How long the storage may take to start answering (the body of a response has its own limit, `StreamLimits`): a
+/// storage that took the connection and went silent must not hold a place of the service for ever.
+const RESPONSE_TIMEOUT: Duration = Duration::from_secs(15);
 const ATTEMPTS: u32 = 2; // a player asks again by itself: a short try is better than a long one
 
 pub struct StoredObject {
@@ -37,6 +40,7 @@ pub enum StorageError {
 /// The object storage over the S3 API (RustFS locally, S3-compatible storage elsewhere). Reads only.
 pub struct ObjectStore {
     client: aws_sdk_s3::Client,
+    timeout: Duration,
 }
 
 impl ObjectStore {
@@ -58,7 +62,12 @@ impl ObjectStore {
             .build();
         Self {
             client: aws_sdk_s3::Client::from_conf(config),
+            timeout: RESPONSE_TIMEOUT,
         }
+    }
+
+    pub fn with_timeout(self, timeout: Duration) -> Self {
+        Self { timeout, ..self }
     }
 
     /// `range` and `if_none_match` are the headers of the request, passed on as they are: the storage decides.
@@ -68,15 +77,17 @@ impl ObjectStore {
         range: Option<&str>,
         if_none_match: Option<&str>,
     ) -> Result<Fetched, StorageError> {
-        let answer = self
+        let request = self
             .client
             .get_object()
             .bucket(&path.bucket)
             .key(&path.key)
             .set_range(range.map(str::to_string))
             .set_if_none_match(if_none_match.map(str::to_string))
-            .send()
-            .await;
+            .send();
+        let answer = tokio::time::timeout(self.timeout, request)
+            .await
+            .map_err(|_| StorageError::Unavailable("the storage did not answer in time".into()))?;
         match answer {
             Ok(object) => Ok(Fetched::Found(Box::new(StoredObject {
                 body: object.body,

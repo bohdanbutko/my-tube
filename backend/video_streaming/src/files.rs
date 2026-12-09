@@ -114,6 +114,12 @@ impl IntoResponse for FileError {
                 "too many files are being sent now",
             ),
         };
-        (status, Json(json!({"detail": detail}))).into_response()
+        let mut response = (status, Json(json!({"detail": detail}))).into_response();
+        if matches!(self, FileError::Busy) {
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from_static("1"));
+        }
+        response
     }
 }
