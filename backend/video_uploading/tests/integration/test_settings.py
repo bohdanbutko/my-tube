@@ -39,3 +39,16 @@ def test_the_database_url_is_required(monkeypatch: pytest.MonkeyPatch):
 
     with pytest.raises(ValidationError, match="database_url"):
         Settings()
+
+
+@pytest.mark.parametrize(
+    "name", ["RETRY_WINDOW", "OPEN_UPLOAD_AGE", "ABANDONED_UPLOAD_AGE", "CLEANUP_INTERVAL", "PART_URL_LIFETIME"]
+)
+def test_a_duration_that_is_not_positive_stops_the_start_and_names_the_variable(
+    monkeypatch: pytest.MonkeyPatch, name: str
+):
+    """A window of zero would silently switch off the limit it is the window of."""
+    monkeypatch.setenv(f"VIDEO_UPLOADING_{name}", "0")
+
+    with pytest.raises(ValidationError, match=name.lower()):
+        Settings()

@@ -28,6 +28,19 @@ async def test_an_upload_never_confirmed_is_forgotten_after_its_time_and_the_con
     assert {confirmed, recent} <= set(database.uploads)
 
 
+async def test_a_cancelled_upload_is_forgotten_too_when_its_day_is_over(
+    start_upload: StartUpload, database: InMemoryDatabase
+):
+    cancelled = (await start_upload(uuid7(), "Cancelled", "", "video/mp4", 10 * MiB)).video_id
+    database.uploads[cancelled] = database.uploads[cancelled].cancel()
+    clean = CleanAbandonedUploads(
+        lambda: InMemoryUnitOfWork(database), lambda: NOW + MAX_AGE + timedelta(seconds=1), MAX_AGE
+    )
+
+    assert await clean() == 1
+    assert cancelled not in database.uploads
+
+
 async def test_nothing_is_forgotten_before_the_time(start_upload: StartUpload, database: InMemoryDatabase):
     await start_upload(uuid7(), "Fresh", "", "video/mp4", 10 * MiB)
     clean = CleanAbandonedUploads(lambda: InMemoryUnitOfWork(database), lambda: NOW + MAX_AGE, MAX_AGE)

@@ -60,6 +60,7 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
         max_uploads_per_day=settings.max_uploads_per_day,
         max_retry_requests=settings.max_retry_requests,
         retry_window=settings.retry_window,
+        open_upload_age=settings.open_upload_age,
     )
     http = jwks_http or httpx.AsyncClient(timeout=JWKS_TIMEOUT)
     verifier = JwtVerifier(JwksClient(settings.jwks_url, http), settings.jwt_issuer, settings.jwt_audience)

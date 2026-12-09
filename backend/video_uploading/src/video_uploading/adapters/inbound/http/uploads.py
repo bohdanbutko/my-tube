@@ -13,6 +13,7 @@ from video_uploading.application.get_upload import GetUpload
 from video_uploading.application.retry_processing import RetryProcessing
 from video_uploading.application.sign_parts import SignParts
 from video_uploading.application.start_upload import StartUpload
+from video_uploading.domain.upload import UploadStatus
 
 
 class StartUploadRequest(BaseModel):
@@ -97,7 +98,7 @@ def create_uploads_router(
     async def progress(video_id: UUID, account: Account) -> UploadProgressResponse:
         progress = await get_upload(account.account_id, video_id)
         return UploadProgressResponse(
-            status=progress.status.value,
+            status="confirmed" if progress.status == UploadStatus.CONFIRMED else "started",  # a cancelled one is a 404
             part_size=progress.part_size,
             parts_count=progress.parts_count,
             uploaded=[UploadedPartResponse(number=part.number, size=part.size) for part in progress.uploaded],

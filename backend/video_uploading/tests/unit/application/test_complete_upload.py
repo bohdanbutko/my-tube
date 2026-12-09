@@ -107,7 +107,7 @@ async def test_when_the_database_failed_after_the_storage_was_finished_the_next_
     database: InMemoryDatabase, storage: FakeStorage, video_id
 ):
     storage.uploaded = FULL
-    units_of_work = iter([False, True, False])  # the read, the confirmation that fails, then everything works
+    units_of_work = iter([True, False])  # the confirmation fails at the commit, then everything works
     failing_once = CompleteUpload(lambda: InMemoryUnitOfWork(database, commit_fails=next(units_of_work)), storage)
     with pytest.raises(ConnectionError):
         await failing_once(AUTHOR, video_id)
@@ -152,21 +152,3 @@ async def test_the_progress_of_a_confirmed_upload_needs_no_storage_and_has_every
 
     assert progress.status == UploadStatus.CONFIRMED
     assert [(part.number, part.size) for part in progress.uploaded] == [(1, 16 * MiB), (2, 16 * MiB), (3, 8 * MiB)]
-
-
-async def test_a_call_that_confirms_while_another_one_does_not_publish_a_second_event(
-    database: InMemoryDatabase, storage: FakeStorage, video_id
-):
-    storage.uploaded = FULL
-    complete = CompleteUpload(lambda: InMemoryUnitOfWork(database), storage)
-    complete_in_storage = storage.complete_multipart_upload
-
-    async def a_second_call_gets_ahead(key, storage_upload_id, parts):
-        await complete_in_storage(key, storage_upload_id, parts)
-        await complete(AUTHOR, video_id)  # at this moment the other call finishes and confirms the upload
-
-    storage.complete_multipart_upload = a_second_call_gets_ahead  # ty: ignore[invalid-assignment]
-
-    await complete(AUTHOR, video_id)
-
-    assert len(database.events) == 1

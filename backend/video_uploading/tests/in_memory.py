@@ -1,5 +1,6 @@
 """In-memory implementations of the outbound ports (the rule for unit tests: no database, no mocks)."""
 
+import asyncio
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Self
@@ -23,6 +24,7 @@ LIMITS = UploadLimits(
     max_uploads_per_day=5,
     max_retry_requests=2,
     retry_window=timedelta(days=1),
+    open_upload_age=timedelta(days=1),
 )
 
 
@@ -62,14 +64,11 @@ class InMemoryUploads:
             ]
         )
 
-    async def delete(self, video_id: UUID) -> None:
-        self.deleted.append(video_id)
-
-    async def delete_started_before(self, moment: datetime) -> int:
+    async def delete_unfinished_before(self, moment: datetime) -> int:
         old = [
             upload.id
             for upload in self._database.uploads.values()
-            if upload.status == UploadStatus.STARTED and upload.created_at < moment
+            if upload.status != UploadStatus.CONFIRMED and upload.created_at < moment
         ]
         self.deleted.extend(old)
         return len(old)
@@ -120,6 +119,8 @@ class FakeStorage:
         self.objects: dict[str, int] = {}  # key -> size
         self.aborted: list[tuple[str, str]] = []  # (key, id of the storage upload)
         self.forgotten = False  # the storage no longer has the upload: it was aborted already, or expired
+        self.entered: asyncio.Event | None = None  # a test may give an event, set when the completion begins
+        self.hold: asyncio.Event | None = None  # a test may give an event the completion waits for
         self.down = False
 
     async def start_multipart_upload(self, key: str, content_type: str) -> str:
@@ -147,6 +148,10 @@ class FakeStorage:
             raise StorageUnavailable
         if key in self.objects:
             raise UploadNotFound
+        if self.entered is not None:
+            self.entered.set()
+        if self.hold is not None:
+            await self.hold.wait()
         self.completed_with.append(parts)
         self.objects[key] = sum(part.size for part in parts)
 

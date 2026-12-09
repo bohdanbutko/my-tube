@@ -103,7 +103,7 @@ async def test_only_the_uploads_that_were_started_before_the_moment_and_not_conf
         await uow.commit()
 
     async with unit_of_work() as uow:
-        assert await uow.uploads.delete_started_before(NOW + timedelta(hours=1)) == 1
+        assert await uow.uploads.delete_unfinished_before(NOW + timedelta(hours=1)) == 1
         await uow.commit()
 
     async with unit_of_work() as uow:
@@ -131,18 +131,19 @@ async def test_the_requests_to_process_again_and_the_time_of_the_last_are_kept(
         assert (found.retry_requests, found.last_retry_requested_at) == (1, NOW)
 
 
-async def test_a_deleted_upload_is_gone(unit_of_work: Callable[[], PostgresUnitOfWork]):
+async def test_a_cancelled_upload_is_saved_with_its_status_and_is_forgotten_like_one_that_was_abandoned(
+    unit_of_work: Callable[[], PostgresUnitOfWork],
+):
     upload = an_upload()
     async with unit_of_work() as uow:
         await uow.uploads.add(upload)
+        await uow.uploads.update(upload.cancel())
         await uow.commit()
 
     async with unit_of_work() as uow:
-        await uow.uploads.delete(upload.id)
-        await uow.commit()
-
-    async with unit_of_work() as uow:
-        assert await uow.uploads.find(upload.id) is None
+        found = await uow.uploads.find(upload.id)
+        assert found is not None and found.status == UploadStatus.CANCELLED
+        assert await uow.uploads.delete_unfinished_before(NOW + timedelta(hours=1)) == 1
 
 
 async def test_the_uploads_of_an_author_are_found_by_an_index(engine: AsyncEngine):
