@@ -43,6 +43,7 @@ class TranscodingWorker:
         process: Process,
         grace_seconds: float,
         retry_delay: float,
+        requeue_pause: float = 5.0,
         tracer_provider: TracerProvider | None = None,  # the one of the process, unless a test gives its own
         meter_provider: MeterProvider | None = None,
     ) -> None:
@@ -60,6 +61,7 @@ class TranscodingWorker:
         self._process = process
         self._grace = grace_seconds
         self._retry_delay = retry_delay
+        self._requeue_pause = requeue_pause
 
     async def run(self, stop: asyncio.Event) -> None:
         connection = await aio_pika.connect_robust(self._url, timeout=CONNECT_TIMEOUT)
@@ -99,7 +101,11 @@ class TranscodingWorker:
                 await self._delay(channel, message)
             case Outcome.DEAD:
                 await message.reject(requeue=False)  # the dead letter exchange of the queue moves it
-            case Outcome.REQUEUE | None:  # None: the stop cut the job short
+            case Outcome.REQUEUE:  # its state is not known; the database may be down, so not at once again
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(stop.wait(), timeout=self._requeue_pause)
+                await message.nack(requeue=True)
+            case None:  # the stop cut the job short
                 await message.nack(requeue=True)
 
     async def _traced_job(
