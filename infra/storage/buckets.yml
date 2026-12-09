@@ -11,5 +11,7 @@ buckets:
   - name: processed-videos
   # The avatars of the users (E9-S3). The browser sends a picture here with a presigned URL, and the service that
   # shows the videos serves it back (`/files/avatars/...`).
+  # A picture goes under `pending/` first and is copied when the user confirms it; what stays there is dropped after a day.
   - name: avatars
     cors_origins: ["http://localhost:5173"]
+    expire_after_days: {prefix: "pending/", days: 1}

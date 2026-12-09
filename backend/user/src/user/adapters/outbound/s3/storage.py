@@ -50,6 +50,17 @@ class S3AvatarStorage:
         )
         return SignedUpload(url, {"Content-Type": content_type}, lifetime)
 
+    async def copy(self, source: str, target: str) -> None:
+        try:
+            await asyncio.to_thread(
+                self._client.copy_object,
+                Bucket=self._bucket,
+                Key=target,
+                CopySource={"Bucket": self._bucket, "Key": source},
+            )
+        except (ClientError, BotoCoreError) as error:
+            raise StorageUnavailable from error
+
     async def delete(self, key: str) -> None:
         try:
             await asyncio.to_thread(self._client.delete_object, Bucket=self._bucket, Key=key)

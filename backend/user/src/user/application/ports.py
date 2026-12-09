@@ -48,6 +48,10 @@ class AvatarStorage(Protocol):
         """The size of the object, None when there is none. Raises `StorageUnavailable`."""
         ...
 
+    async def copy(self, source: str, target: str) -> None:
+        """Copies the object inside the storage. Raises `StorageUnavailable`."""
+        ...
+
     async def delete(self, key: str) -> None:
         """Deletes the object; one that is not there is not an error. Raises `StorageUnavailable`."""
         ...
