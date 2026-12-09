@@ -1,6 +1,7 @@
 from datetime import timedelta
+from typing import Literal, Self
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +29,9 @@ class ConsumerSettings(BaseSettings):
     consumer_group: str = "notification"
     smtp_host: str
     smtp_port: int = 1025  # the port of Mailpit
+    smtp_security: Literal["none", "starttls", "tls"] = "none"  # Mailpit has none; a real server needs one
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
     mail_from: str = "my-tube <noreply@my-tube.local>"
     # How the service asks `auth` for the address of an author (0045): its client id and secret.
     auth_url: str
@@ -37,5 +41,13 @@ class ConsumerSettings(BaseSettings):
     # What the authors were told in the application is kept this long, and the old entries are deleted this often.
     retention: timedelta = timedelta(days=30)
     cleanup_interval: timedelta = timedelta(hours=1)
+
+    @model_validator(mode="after")
+    def _login_is_whole_and_encrypted(self) -> Self:
+        if (self.smtp_username is None) != (self.smtp_password is None):
+            raise ValueError("NOTIFICATION_SMTP_USERNAME and NOTIFICATION_SMTP_PASSWORD are set together")
+        if self.smtp_username is not None and self.smtp_security == "none":
+            raise ValueError("a login to the mail server needs NOTIFICATION_SMTP_SECURITY: it would go in the clear")
+        return self
 
     model_config = SettingsConfigDict(env_prefix="NOTIFICATION_")
