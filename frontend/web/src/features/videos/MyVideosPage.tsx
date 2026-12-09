@@ -20,11 +20,16 @@ const FAILURES: Record<string, string> = {
   not_a_video: "The file is not a video.",
   transcoding_failed: "The video could not be converted.",
   too_long: "The video is too long.",
+  too_large: "The picture of the video is too large.",
   source_missing: "The uploaded file was lost.",
   retries_exhausted: "Processing kept failing.",
 };
 
-const STATUS = { uploaded: "Processing", ready: "Ready", failed: "Failed" } as const;
+const STATUS = {
+  uploaded: "Processing",
+  ready: "Ready",
+  failed: "Failed",
+} as const;
 
 function Card({ video, onUploadAgain }: { video: MyVideo; onUploadAgain: () => void }) {
   // Asked for again: the list may still say `failed` for a moment, and the card says what is going on.

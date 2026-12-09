@@ -65,6 +65,7 @@ class MediaInfo:
     duration_seconds: float
     width: int
     height: int
+    frame_rate: float = 0  # 0 when the file does not say; it is then not held against the limit
 
 
 @dataclass(frozen=True)
@@ -107,4 +108,8 @@ class ObjectStorage(Protocol):
 
     async def upload_directory(self, bucket: str, prefix: str, directory: Path) -> None:
         """Puts every file of the directory (and below) under the prefix. Raises `StorageUnavailable`."""
+        ...
+
+    async def delete_prefix(self, bucket: str, prefix: str, keep: str | None = None) -> None:
+        """Deletes every file under the prefix, except those under `keep`. Raises `StorageUnavailable`."""
         ...

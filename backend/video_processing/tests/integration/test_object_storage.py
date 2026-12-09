@@ -27,6 +27,17 @@ async def test_a_file_that_is_not_there_is_not_found(storage_endpoint: str, tmp_
         await storage_at(storage_endpoint).download(RAW_BUCKET, "nobody/source", tmp_path / "source")
 
 
+async def test_the_files_under_a_prefix_are_deleted_except_those_under_the_one_to_keep(storage_endpoint: str):
+    client = s3_client(storage_endpoint)
+    for key in ["v9/old/a.ts", "v9/old/b.ts", "v9/new/a.ts", "v90/other/a.ts"]:
+        client.put_object(Bucket=PROCESSED_BUCKET, Key=key, Body=b"x")
+
+    await storage_at(storage_endpoint).delete_prefix(PROCESSED_BUCKET, "v9/", keep="v9/new/")
+
+    left = [item["Key"] for item in client.list_objects_v2(Bucket=PROCESSED_BUCKET, Prefix="v9")["Contents"]]
+    assert sorted(left) == ["v9/new/a.ts", "v90/other/a.ts"]  # "v90" is another video, not under "v9/"
+
+
 async def test_a_directory_goes_to_the_storage_under_a_prefix_with_the_content_types_players_need(
     storage_endpoint: str, tmp_path: Path
 ):

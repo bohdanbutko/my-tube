@@ -30,6 +30,9 @@ class ProcessingFailed:
     reason: str
     message: str
     retryable: bool  # whether processing the video again could help (not when the file itself is the problem)
+    at: datetime | None = (
+        None  # the time of the event of `video_processing`; None for what was stored before it was kept
+    )
 
 
 @dataclass(frozen=True)

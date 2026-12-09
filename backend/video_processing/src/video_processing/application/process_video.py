@@ -8,7 +8,7 @@ from enum import StrEnum
 from pathlib import Path
 from uuid import UUID, uuid7
 
-from video_processing.application.errors import ObjectNotFound, UnplayableMedia
+from video_processing.application.errors import ObjectNotFound, StorageUnavailable, UnplayableMedia
 from video_processing.application.ports import MediaToolkit, ObjectStorage, UnitOfWork
 from video_processing.domain.events import FailureReason, Rendition, VideoFailed, VideoReady
 from video_processing.domain.job import JobStatus, TranscodingJob
@@ -26,6 +26,8 @@ class Outcome(StrEnum):
 @dataclass(frozen=True)
 class ProcessingLimits:
     max_duration_seconds: float  # of a video
+    max_pixels: int  # of a frame
+    max_frame_rate: float
     job_timeout_seconds: float  # of one attempt
     max_attempts: int
 
@@ -96,15 +98,32 @@ class ProcessVideo:
             return Outcome.DEAD if job.status == JobStatus.FAILED else job
 
     async def _work(self, job: TranscodingJob) -> None:
+        run_prefix: str | None = None
         try:
-            result: VideoReady | VideoFailed = await self._transcode(job)
+            result: VideoReady | VideoFailed
+            result, run_prefix = await self._transcode(job)
         except UnplayableMedia as failure:
             result = VideoFailed(job.video_id, failure.reason, failure.message)
         except ObjectNotFound:
             result = VideoFailed(job.video_id, FailureReason.SOURCE_MISSING, "the raw file is not in the storage")
-        await self._finish(job.video_id, result)
+        told = await self._finish(job.video_id, result)
+        await self._remove_what_nothing_points_to(job.video_id, run_prefix, told)
 
-    async def _transcode(self, job: TranscodingJob) -> VideoReady:
+    async def _remove_what_nothing_points_to(self, video_id: UUID, run_prefix: str | None, told: bool) -> None:
+        """The files of the runs that died (a worker that was stopped, an attempt that failed half way) stay in the
+        bucket, and nothing points to them. The worker whose result stands removes every other run of the video; the
+        one that came late (another worker told the result) removes only its own, as the files of the other are the
+        ones the catalog now has. The result is told already, so a storage that cannot do it is only logged: the next
+        result of the video removes them."""
+        try:
+            if told:
+                await self._storage.delete_prefix(self._processed_bucket, f"{video_id}/", keep=run_prefix)
+            elif run_prefix is not None:
+                await self._storage.delete_prefix(self._processed_bucket, run_prefix)
+        except StorageUnavailable:
+            log.warning("the old files of the video %s could not be removed", video_id)
+
+    async def _transcode(self, job: TranscodingJob) -> tuple[VideoReady, str]:
         with self._work_dir() as directory:
             source, output = directory / "source", directory / "out"
             output.mkdir()
@@ -113,12 +132,14 @@ class ProcessVideo:
             if info.duration_seconds > self._limits.max_duration_seconds:
                 limit = self._limits.max_duration_seconds / 60
                 raise UnplayableMedia(FailureReason.TOO_LONG, f"the video is longer than {limit:g} minutes")
+            if info.width * info.height > self._limits.max_pixels or info.frame_rate > self._limits.max_frame_rate:
+                raise UnplayableMedia(FailureReason.TOO_LARGE, "the video has too large a picture or too many frames")
             transcoded = await self._media.transcode(source, info, output)
             # Every run has keys of its own: a file under a key never changes, which is what lets a browser keep it for
             # good, and a video that is processed again must not write over the files a browser may already have.
             prefix = f"{job.video_id}/{self._new_run()}/"
             await self._storage.upload_directory(self._processed_bucket, prefix, output)
-        return VideoReady(
+        ready = VideoReady(
             video_id=job.video_id,
             bucket=self._processed_bucket,
             master_playlist_key=prefix + transcoded.master_playlist,
@@ -128,20 +149,23 @@ class ProcessVideo:
                 Rendition(r.name, r.width, r.height, r.bitrate, prefix + r.playlist) for r in transcoded.renditions
             ),
         )
+        return ready, prefix
 
-    async def _finish(self, video_id: UUID, result: VideoReady | VideoFailed) -> None:
+    async def _finish(self, video_id: UUID, result: VideoReady | VideoFailed) -> bool:
+        """Whether this worker told the result."""
         async with self._unit_of_work() as unit_of_work:
             # Locked, and looked at again: another worker may have taken the job over and finished it while this one
             # was slow. Only the one who finds the job in process tells the result.
             job = await unit_of_work.jobs.find(video_id, lock=True)
             if job is None or job.status != JobStatus.PROCESSING:
-                return
+                return False
             if isinstance(result, VideoReady):
                 await unit_of_work.jobs.update(job.finish(self._now()))
             else:
                 await unit_of_work.jobs.update(job.fail(result.reason, self._now()))
             unit_of_work.events.add(result)
             await unit_of_work.commit()
+            return True
 
     async def _attempt_failed(self, video_id: UUID, error: Exception) -> Outcome:
         try:

@@ -54,7 +54,7 @@ async def test_a_stream_of_old_and_new_events_is_loaded_and_changed_like_any_oth
         loaded = await uow.videos.get(video_id)
     assert (loaded.version, loaded.failure_reason, loaded.failure_retryable) == (3, "transcoding_failed", True)
     versions = await engine_versions(engine, video_id)
-    assert versions == [(1, 1), (2, 1), (3, 2)]  # the old records stay as they were written
+    assert versions == [(1, 1), (2, 1), (3, 3)]  # the old records stay as they were written
 
 
 async def test_the_rebuild_reads_old_and_new_events_alike(engine: AsyncEngine):

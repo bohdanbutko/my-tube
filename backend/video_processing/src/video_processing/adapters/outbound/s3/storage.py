@@ -48,6 +48,17 @@ class S3ObjectStorage:
             extra = {"ContentType": content_type} if content_type else {}
             await self._call(self._client.upload_file, str(path), bucket, key, ExtraArgs=extra)
 
+    async def delete_prefix(self, bucket: str, prefix: str, keep: str | None = None) -> None:
+        await self._call(self._delete_prefix, bucket, prefix, keep)
+
+    def _delete_prefix(self, bucket: str, prefix: str, keep: str | None) -> None:
+        pages = self._client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix)
+        keys = [item["Key"] for page in pages for item in page.get("Contents", [])]
+        keys = [key for key in keys if keep is None or not key.startswith(keep)]
+        for start in range(0, len(keys), 1000):  # the most the API takes at once
+            batch = [{"Key": key} for key in keys[start : start + 1000]]
+            self._client.delete_objects(Bucket=bucket, Delete={"Objects": batch, "Quiet": True})
+
     async def _call(self, function: Any, *arguments: Any, **options: Any) -> None:
         try:
             await asyncio.to_thread(function, *arguments, **options)
