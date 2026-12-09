@@ -1,3 +1,4 @@
+use crate::limits::StreamLimits;
 use crate::storage::ObjectStore;
 use crate::token::{Principal, TokenError, TokenVerifier, bearer_token};
 use axum::Json;
@@ -13,6 +14,7 @@ pub struct AppState {
     pub verifier: Arc<TokenVerifier>,
     pub store: Arc<ObjectStore>,
     pub buckets: Arc<Vec<String>>,
+    pub limits: StreamLimits,
 }
 
 /// A handler that takes a `Principal` as an argument is only reached by a request with a valid token.

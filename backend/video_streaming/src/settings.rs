@@ -1,5 +1,6 @@
 use axum::http::HeaderValue;
 use std::net::SocketAddr;
+use std::time::Duration;
 
 /// A value that must not reach a log: its `Debug` says nothing about what it holds.
 #[derive(PartialEq, Clone)]
@@ -34,6 +35,8 @@ pub struct Settings {
     pub storage_access_key: String,
     pub storage_secret_key: Secret,
     pub buckets: Vec<String>,
+    pub max_streams: usize,
+    pub stream_timeout: Duration,
 }
 
 #[derive(Debug, PartialEq)]
@@ -61,6 +64,18 @@ impl Settings {
         let storage_secret_key = required("VIDEO_STREAMING_STORAGE_SECRET_KEY")?;
         let buckets =
             lookup("VIDEO_STREAMING_BUCKETS").unwrap_or_else(|| r#"["processed-videos"]"#.into());
+        let number = |name: &str, default: u64| -> Result<u64, SettingsError> {
+            match lookup(name) {
+                None => Ok(default),
+                Some(value) => value
+                    .parse::<u64>()
+                    .ok()
+                    .filter(|number| *number > 0)
+                    .ok_or_else(|| SettingsError(format!("{name} must be a positive number"))),
+            }
+        };
+        let max_streams = number("VIDEO_STREAMING_MAX_STREAMS", 256)?;
+        let stream_timeout = number("VIDEO_STREAMING_STREAM_TIMEOUT_SECONDS", 300)?;
         let buckets: Vec<String> = serde_json::from_str(&buckets).map_err(|e| {
             SettingsError(format!("VIDEO_STREAMING_BUCKETS must be a JSON list: {e}"))
         })?;
@@ -89,6 +104,8 @@ impl Settings {
             storage_access_key,
             storage_secret_key: Secret(storage_secret_key),
             buckets,
+            max_streams: max_streams as usize,
+            stream_timeout: Duration::from_secs(stream_timeout),
         })
     }
 }
@@ -218,6 +235,38 @@ mod tests {
             from(&with_required(&[])).unwrap().buckets,
             ["processed-videos"]
         );
+    }
+
+    #[test]
+    fn the_limits_of_the_streams_have_defaults_and_come_from_the_variables() {
+        let defaults = from(&with_required(&[])).unwrap();
+        let set = from(&with_required(&[
+            ("VIDEO_STREAMING_MAX_STREAMS", "10"),
+            ("VIDEO_STREAMING_STREAM_TIMEOUT_SECONDS", "30"),
+        ]))
+        .unwrap();
+
+        assert_eq!(
+            (defaults.max_streams, defaults.stream_timeout),
+            (256, Duration::from_secs(300))
+        );
+        assert_eq!(
+            (set.max_streams, set.stream_timeout),
+            (10, Duration::from_secs(30))
+        );
+    }
+
+    #[test]
+    fn a_limit_that_is_not_a_positive_number_stops_the_start_and_names_the_variable() {
+        for (name, value) in [
+            ("VIDEO_STREAMING_MAX_STREAMS", "0"),
+            ("VIDEO_STREAMING_MAX_STREAMS", "many"),
+            ("VIDEO_STREAMING_STREAM_TIMEOUT_SECONDS", "0"),
+        ] {
+            let error = from(&with_required(&[(name, value)])).unwrap_err();
+
+            assert!(error.0.contains(name), "{name}={value}");
+        }
     }
 
     #[test]
