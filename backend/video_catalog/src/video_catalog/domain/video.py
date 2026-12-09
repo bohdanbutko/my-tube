@@ -1,3 +1,4 @@
+import unicodedata
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
@@ -154,6 +155,8 @@ class Video:
         title, description = title.strip(), description.strip()
         if not title or len(title) > MAX_TITLE_LENGTH:
             raise InvalidDetails("title", f"a title has 1 to {MAX_TITLE_LENGTH} characters")
+        if any(unicodedata.category(character) == "Cc" for character in title):  # as at the upload
+            raise InvalidDetails("title", "a title is one line, with no control characters")
         if len(description) > MAX_DESCRIPTION_LENGTH:
             raise InvalidDetails("description", f"a description has at most {MAX_DESCRIPTION_LENGTH} characters")
         if (title, description) == (self.title, self.description):

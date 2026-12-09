@@ -1,3 +1,4 @@
+import unicodedata
 from dataclasses import dataclass
 
 from video_uploading.domain.errors import InvalidUpload
@@ -14,6 +15,9 @@ class Title:
         trimmed = self.value.strip()
         if not trimmed or len(trimmed) > MAX_TITLE_LENGTH:
             raise InvalidUpload("title", f"a title has 1 to {MAX_TITLE_LENGTH} characters")
+        # It goes into the subject of an email, which cannot have a line break; a title is one line anyway.
+        if any(unicodedata.category(character) == "Cc" for character in trimmed):
+            raise InvalidUpload("title", "a title is one line, with no control characters")
         object.__setattr__(self, "value", trimmed)  # frozen: set once, in the constructor
 
 
