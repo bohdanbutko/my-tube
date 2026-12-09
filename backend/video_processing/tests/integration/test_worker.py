@@ -49,8 +49,9 @@ def worker_for(
     process: Callable[[UUID, bool], Coroutine[Any, Any, Outcome]],
     grace: float = 5.0,
     retry_delay: float = 0.1,
+    requeue_pause: float = 0.05,
 ) -> TranscodingWorker:
-    return TranscodingWorker(url, process, grace_seconds=grace, retry_delay=retry_delay)
+    return TranscodingWorker(url, process, grace_seconds=grace, retry_delay=retry_delay, requeue_pause=requeue_pause)
 
 
 async def put_in_queue(url: str, *ids: UUID) -> None:
@@ -149,19 +150,36 @@ async def test_when_the_retry_queue_does_not_take_the_job_it_goes_back_to_the_wo
     assert process.asked[1] == (video_id, True)
 
 
-async def test_a_job_that_blew_up_in_a_way_nobody_expected_comes_back_at_once_as_redelivered(rabbitmq_url: str):
-    """Its state is not known (it may be in process), so the message must be the one that lets a worker take it over."""
+async def test_a_job_that_blew_up_in_a_way_nobody_expected_comes_back_as_redelivered_after_a_pause(rabbitmq_url: str):
+    """Its state is not known (it may be in process), so the message must be the one that lets a worker take it over.
+    The pause is for a database that is down: without it the same job would be tried again and again at once."""
     video_id = uuid7()
     process = Process(RuntimeError("nobody expected this"), Outcome.DONE)
     await put_in_queue(rabbitmq_url, video_id)
 
-    stop, run = await running(worker_for(rabbitmq_url, process, retry_delay=30))
+    stop, run = await running(worker_for(rabbitmq_url, process, retry_delay=30, requeue_pause=1))
     await until(lambda: len(process.asked) == 2)
     stop.set()
     await asyncio.wait_for(run, timeout=15)
 
     assert process.asked == [(video_id, False), (video_id, True)]
+    assert process.times[1] - process.times[0] >= 0.9
     assert await drain(rabbitmq_url) == []
+
+
+async def test_a_worker_that_is_stopped_does_not_wait_out_the_pause_before_it_gives_the_job_back(rabbitmq_url: str):
+    video_id = uuid7()
+    process = Process(RuntimeError("nobody expected this"), Outcome.DONE)
+    await put_in_queue(rabbitmq_url, video_id)
+
+    stop, run = await running(worker_for(rabbitmq_url, process, requeue_pause=60))
+    await until(lambda: process.asked)
+    await asyncio.sleep(0.2)  # the job blew up and the worker is in its pause
+    stop.set()
+    await asyncio.wait_for(run, timeout=5)  # not after 60 seconds
+
+    assert len(process.asked) == 1
+    assert [message.redelivered for message in await drain(rabbitmq_url)] == [True]  # the job is not lost
 
 
 async def test_a_busy_worker_does_not_hoard_jobs_that_another_worker_could_do(rabbitmq_url: str):

@@ -35,7 +35,13 @@ async def run_worker(settings: WorkerSettings, media: MediaToolkit, stop: asynci
         settings.processed_bucket,
         lambda: temporary_directory(settings.work_dir),
     )
-    worker = TranscodingWorker(settings.rabbitmq_url, process, settings.grace_seconds, settings.retry_delay_seconds)
+    worker = TranscodingWorker(
+        settings.rabbitmq_url,
+        process,
+        settings.grace_seconds,
+        settings.retry_delay_seconds,
+        settings.requeue_pause_seconds,
+    )
     try:
         await keep_running(lambda: worker.run(stop), stop, "the worker")
     finally:

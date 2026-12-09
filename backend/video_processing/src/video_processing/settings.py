@@ -43,6 +43,9 @@ class WorkerSettings(BaseSettings):
     max_attempts: int = 3  # a job that fails so many times fails for good
     job_timeout_minutes: float = 60  # an attempt that takes longer is a failed attempt
     retry_delay_seconds: float = 30  # before a failed attempt is tried again
+    # How long a job whose state is not known waits before it goes back to the queue: a database that is down must not
+    # make a worker try the same job again and again at once.
+    requeue_pause_seconds: float = 5
     work_dir: Path | None = None  # where the files of a video are put while it is done (the temp folder if not set)
 
     model_config = SettingsConfigDict(env_prefix="VIDEO_PROCESSING_")
