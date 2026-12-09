@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 aws-sdk-s3 = "1.161.0"
 axum = "0.8.9"
+futures-util = { version = "0.3", default-features = false }
 jsonwebtoken = { version = "12.0.0", features = ["rust_crypto"] }
 opentelemetry = "0.33.1"
 opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client"] }
@@ -28,4 +29,5 @@ dtor = "1.0.7"
 http-body-util = "0.1.5"
 opentelemetry_sdk = { version = "0.33.1", features = ["testing"] }
 testcontainers = "0.28.0"
+tokio = { version = "1.54.1", features = ["test-util"] }
 tower = "0.5.3"

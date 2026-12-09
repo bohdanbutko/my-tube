@@ -82,6 +82,8 @@ fn app() -> axum::Router {
         storage_access_key: "access".into(),
         storage_secret_key: "secret".into(),
         buckets: vec!["processed-videos".into()],
+        max_streams: 8,
+        stream_timeout: std::time::Duration::from_secs(60),
     };
     let jwks = JwksClient::new(settings.jwks_url.clone(), reqwest::Client::new());
     let verifier = Arc::new(TokenVerifier::new(Arc::new(jwks), ISSUER, AUDIENCE));

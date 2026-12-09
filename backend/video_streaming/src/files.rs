@@ -18,6 +18,7 @@ pub async fn serve(
     headers: HeaderMap,
 ) -> Result<Response, FileError> {
     let path = ObjectPath::parse(&path, &state.buckets).map_err(|_| FileError::NotFound)?;
+    let place = state.limits.try_start().ok_or(FileError::Busy)?;
     let asked = |name| headers.get(name).and_then(|value| value.to_str().ok());
     let (range, if_none_match) = (asked(header::RANGE), asked(header::IF_NONE_MATCH));
 
@@ -37,9 +38,8 @@ pub async fn serve(
     } else {
         StatusCode::OK
     };
-    let mut response = Response::new(Body::from_stream(ReaderStream::new(
-        object.body.into_async_read(),
-    )));
+    let stream = ReaderStream::new(object.body.into_async_read());
+    let mut response = Response::new(Body::from_stream(state.limits.guard(place, stream)));
     *response.status_mut() = status;
     let answer = response.headers_mut();
     let mut set = |name, value: Option<String>| {
@@ -81,6 +81,7 @@ pub enum FileError {
     NotFound,
     RangeNotSatisfiable,
     Unavailable,
+    Busy,
 }
 
 impl From<StorageError> for FileError {
@@ -107,6 +108,10 @@ impl IntoResponse for FileError {
             FileError::Unavailable => (
                 StatusCode::SERVICE_UNAVAILABLE,
                 "the file cannot be had now",
+            ),
+            FileError::Busy => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "too many files are being sent now",
             ),
         };
         (status, Json(json!({"detail": detail}))).into_response()

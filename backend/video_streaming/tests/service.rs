@@ -23,6 +23,8 @@ fn settings(origins: &[&str]) -> Settings {
         storage_access_key: "access".into(),
         storage_secret_key: "secret".into(),
         buckets: vec!["processed-videos".into()],
+        max_streams: 8,
+        stream_timeout: std::time::Duration::from_secs(60),
     }
 }
 

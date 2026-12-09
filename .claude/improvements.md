@@ -13,9 +13,8 @@ The point of it is practice as much as the result: building new things is only h
 
 ## Reliability
 
-| ID   | Idea                                                                                                                                                                                                                                                 | Size | Where it came from, and what it teaches                             |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------- |
-| I-56 | **`video_streaming` has no timeouts for a slow client and no limit of requests at once.** A client that reads slowly holds a connection and a stream from the storage. A timeout of the body and a concurrency limit (`tower`) are the usual answer. | S    | Review of 2026-12-09. Teaches the limits of a service that streams. |
+| ID  | Idea | Size | Where it came from, and what it teaches |
+| --- | ---- | ---- | --------------------------------------- |
 
 ## Performance
 
@@ -41,6 +40,7 @@ The point of it is practice as much as the result: building new things is only h
 
 ## Done
 
+- **I-56** `video_streaming` sends at most `VIDEO_STREAMING_MAX_STREAMS` files at once (256; the next request gets a 503) and cuts off a response that takes longer than `VIDEO_STREAMING_STREAM_TIMEOUT_SECONDS` (300), so a client that reads slowly cannot hold a connection and a stream of the storage for ever (`limits.rs`, PR 204). A place is kept until the body is dropped, not only until the headers go out.
 - **I-54** The worker that tells the result of a video deletes the files of its other runs (`delete_prefix`), and one that came late deletes only its own; `video-processing` has the new access `delete` on `processed-videos` (`infra/storage/access.yml`, checked by `storage-access-check`). Not done: a job that fails for good after its attempts (usually a storage that is down) and the old avatars of a user keep their files (I-62) (PR 209).
 - **I-55** The failure of a second try that the catalog reads before the request that started it no longer leaves the video `uploaded`: `ProcessingFailed` keeps the time of its event (version 3 of the record, an upcaster for the older ones), and `restart_processing` ignores a request that is older than the failure the video has. No change of the contracts between services (PR 209).
 - **I-61** A drop of the network, a 5xx, or a 429 on `/refresh` no longer signs a user out (only a 401 does); the tiles of `pending-uploads` are read through `zod`, tile by tile; and the log-out removes the tiles, the records of the uploads, and the preferences of the player from the browser, and stops the uploads on their way (PR 207).
