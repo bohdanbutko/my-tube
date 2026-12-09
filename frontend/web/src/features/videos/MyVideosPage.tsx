@@ -31,13 +31,7 @@ const STATUS = {
   failed: "Failed",
 } as const;
 
-function Card({
-  video,
-  onUploadAgain,
-}: {
-  video: MyVideo;
-  onUploadAgain: () => void;
-}) {
+function Card({ video, onUploadAgain }: { video: MyVideo; onUploadAgain: () => void }) {
   // Asked for again: the list may still say `failed` for a moment, and the card says what is going on.
   const retrying = useRetries((state) => video.video_id in state.stages);
   const [refused, setRefused] = useState(false);
@@ -46,11 +40,7 @@ function Card({
     <>
       <div className="relative">
         {video.preview ? (
-          <Preview
-            bucket={video.preview.bucket}
-            fileKey={video.preview.key}
-            title={video.title}
-          />
+          <Preview bucket={video.preview.bucket} fileKey={video.preview.key} title={video.title} />
         ) : (
           <div className="aspect-video rounded-xl bg-muted" />
         )}
@@ -72,11 +62,7 @@ function Card({
       {failed && video.retryable && (
         <button
           type="button"
-          onClick={() =>
-            void retryProcessing(video.video_id).then((taken) =>
-              setRefused(!taken),
-            )
-          }
+          onClick={() => void retryProcessing(video.video_id).then((taken) => setRefused(!taken))}
           className="self-start text-sm text-primary hover:underline"
         >
           Process again
@@ -100,10 +86,7 @@ function Card({
   );
   // Only a ready video has a page: the catalog answers 404 for the others.
   return video.status === "ready" ? (
-    <Link
-      to={`/videos/${video.video_id}`}
-      className="flex flex-col gap-2 hover:underline"
-    >
+    <Link to={`/videos/${video.video_id}`} className="flex flex-col gap-2 hover:underline">
       {body}
     </Link>
   ) : (
@@ -116,9 +99,7 @@ export function MyVideosPage() {
   const videos = my.data?.pages.flatMap((page) => page.items) ?? [];
   const [dialog, setDialog] = useState<Details | "new" | null>(null);
   const owner = userIdOf(useSession((state) => state.accessToken));
-  const pending = usePending((state) => state.items).filter(
-    (item) => item.ownerId === owner,
-  );
+  const pending = usePending((state) => state.items).filter((item) => item.ownerId === owner);
   const reconcile = usePending((state) => state.reconcile);
   const reconcileRetries = useRetries((state) => state.reconcile);
 
@@ -169,9 +150,7 @@ export function MyVideosPage() {
               <li key={video.video_id}>
                 <Card
                   video={video}
-                  onUploadAgain={() =>
-                    setDialog({ title: video.title, description: "" })
-                  }
+                  onUploadAgain={() => setDialog({ title: video.title, description: "" })}
                 />
               </li>
             ))}

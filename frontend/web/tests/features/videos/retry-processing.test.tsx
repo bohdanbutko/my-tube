@@ -24,22 +24,15 @@ const NOT_HELPED = ["not_a_video", "too_long", "too_large"];
 describe("a video that failed, in my videos", () => {
   it("says so too when the request does not get through at all", async () => {
     server.use(
-      ...fakeMyVideos([myVideo(1, "failed", "retries_exhausted", true)])
-        .handlers,
-      http.post(`${config.videoUploadingUrl}/uploads/:id/retry`, () =>
-        HttpResponse.error(),
-      ),
+      ...fakeMyVideos([myVideo(1, "failed", "retries_exhausted", true)]).handlers,
+      http.post(`${config.videoUploadingUrl}/uploads/:id/retry`, () => HttpResponse.error()),
       ...fakeStreaming().handlers,
     );
     const { user } = renderApp("/my-videos");
 
-    await user.click(
-      await screen.findByRole("button", { name: "Process again" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Process again" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "could not be asked",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be asked");
     expect(screen.getByText("Processing kept failing.")).toBeInTheDocument();
   });
 
@@ -54,12 +47,8 @@ describe("a video that failed, in my videos", () => {
 
     renderApp("/my-videos");
 
-    expect(
-      await screen.findAllByRole("button", { name: "Upload again" }),
-    ).toHaveLength(2);
-    expect(
-      screen.getAllByRole("button", { name: "Process again" }),
-    ).toHaveLength(1);
+    expect(await screen.findAllByRole("button", { name: "Upload again" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Process again" })).toHaveLength(1);
   });
 
   it("asks for it, shows that it is processing at once, and goes on to show the result", async () => {
@@ -71,32 +60,20 @@ describe("a video that failed, in my videos", () => {
       [myVideo(1, "uploaded")],
       [myVideo(1, "ready")],
     );
-    server.use(
-      ...list.handlers,
-      ...retry.handlers,
-      ...fakeStreaming().handlers,
-    );
+    server.use(...list.handlers, ...retry.handlers, ...fakeStreaming().handlers);
     const { user } = renderApp("/my-videos");
 
-    await user.click(
-      await screen.findByRole("button", { name: "Process again" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Process again" }));
 
     expect(retry.state.asked).toEqual([myVideo(1, "failed").video_id]);
     expect(retry.state.authorizations).toEqual(["Bearer the-token"]);
     expect(await screen.findByText("Processing")).toBeInTheDocument();
-    expect(
-      screen.queryByText("Processing kept failing."),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Process again" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Processing kept failing.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Process again" })).not.toBeInTheDocument();
 
     await act(() => vi.advanceTimersByTimeAsync(CATALOG_POLL_MS * 3));
 
-    expect(
-      await screen.findByRole("link", { name: /Video 1/ }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Video 1/ })).toBeInTheDocument();
   });
 
   it("shows the failure and the button again when the second try fails too", async () => {
@@ -107,37 +84,26 @@ describe("a video that failed, in my videos", () => {
       ...fakeStreaming().handlers,
     );
     const { user } = renderApp("/my-videos");
-    await user.click(
-      await screen.findByRole("button", { name: "Process again" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Process again" }));
     expect(await screen.findByText("Processing")).toBeInTheDocument();
 
     await act(() => vi.advanceTimersByTimeAsync(CATALOG_POLL_MS * 3));
 
-    expect(
-      await screen.findByText("Processing kept failing."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Process again" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Processing kept failing.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Process again" })).toBeInTheDocument();
   });
 
   it("says so when the request is refused, and leaves the video as it was", async () => {
     server.use(
-      ...fakeMyVideos([myVideo(1, "failed", "retries_exhausted", true)])
-        .handlers,
+      ...fakeMyVideos([myVideo(1, "failed", "retries_exhausted", true)]).handlers,
       ...fakeRetry(404).handlers,
       ...fakeStreaming().handlers,
     );
     const { user } = renderApp("/my-videos");
 
-    await user.click(
-      await screen.findByRole("button", { name: "Process again" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Process again" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "could not be asked",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be asked");
     expect(screen.getByText("Processing kept failing.")).toBeInTheDocument();
   });
 });
