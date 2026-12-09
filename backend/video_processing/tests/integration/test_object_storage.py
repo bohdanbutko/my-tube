@@ -38,6 +38,25 @@ async def test_the_files_under_a_prefix_are_deleted_except_those_under_the_one_t
     assert sorted(left) == ["v9/new/a.ts", "v90/other/a.ts"]  # "v90" is another video, not under "v9/"
 
 
+async def test_a_deletion_that_the_storage_refuses_for_some_files_is_not_taken_for_done():
+    class Page:
+        def paginate(self, **_):
+            return [{"Contents": [{"Key": "v8/a/1.ts"}, {"Key": "v8/a/2.ts"}]}]
+
+    class PartlyRefusing:
+        def get_paginator(self, _name):
+            return Page()
+
+        def delete_objects(self, **_):  # an answer of 200 that names the files it did not delete
+            return {"Errors": [{"Key": "v8/a/2.ts", "Code": "AccessDenied"}]}
+
+    storage = storage_at("http://127.0.0.1:1")
+    storage._client = PartlyRefusing()
+
+    with pytest.raises(StorageUnavailable):
+        await storage.delete_prefix(PROCESSED_BUCKET, "v8/")
+
+
 async def test_a_directory_goes_to_the_storage_under_a_prefix_with_the_content_types_players_need(
     storage_endpoint: str, tmp_path: Path
 ):
