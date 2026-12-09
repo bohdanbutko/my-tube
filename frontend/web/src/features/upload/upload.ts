@@ -10,6 +10,7 @@ type Field = (typeof FIELDS)[number];
 export type UploadResult =
   | { ok: true; videoId: string }
   | { ok: false; reason: "invalid-input"; fields: Partial<Record<Field, string>> }
+  | { ok: false; reason: "too-many" } // the account has too many uploads open or started today (429)
   | { ok: false; reason: "interrupted" } // the net, the storage, or the service failed: call again to go on
   | { ok: false; reason: "cancelled" };
 
@@ -33,6 +34,8 @@ const SIGN_BATCH = 50; // URLs asked for at once; the service accepts more (its 
 const CONFIRMATIONS = 3; // how many times the missing parts are sent after the confirmation named them
 
 class Interrupted extends Error {}
+class TooMany extends Error {}
+
 class Refused extends Error {
   readonly fields: Partial<Record<Field, string>>;
 
@@ -60,6 +63,7 @@ export async function uploadVideo(input: UploadInput): Promise<UploadResult> {
   } catch (error) {
     if (error instanceof Refused)
       return { ok: false, reason: "invalid-input", fields: error.fields };
+    if (error instanceof TooMany) return { ok: false, reason: "too-many" };
     if (error instanceof DOMException && error.name === "AbortError")
       return { ok: false, reason: "cancelled" };
     return { ok: false, reason: "interrupted" }; // Interrupted, or a network error of the service
@@ -140,6 +144,7 @@ async function begin({ file, title, description }: UploadInput): Promise<Upload>
     body: { title, description, content_type: file.type, size: file.size },
   });
   if (response.status === 422) throw new Refused(fieldErrors(error, FIELDS));
+  if (response.status === 429) throw new TooMany();
   if (!data) throw new Interrupted();
   rememberUpload(file, data.video_id);
   return {

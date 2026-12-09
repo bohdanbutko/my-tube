@@ -2,6 +2,10 @@ class UploadNotFound(Exception):
     """There is no such upload, or it is somebody else's; which of the two is never told."""
 
 
+class QuotaExceeded(Exception):
+    """The account has used what it may ask of the service (every upload and every try costs storage or work)."""
+
+
 class StorageUnavailable(Exception):
     """The object storage did not answer or refused. Not the fault of the user."""
 

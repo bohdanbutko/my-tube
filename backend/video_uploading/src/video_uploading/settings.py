@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     max_parts_per_request: int = Field(default=100, ge=1)
     part_url_lifetime: timedelta = timedelta(hours=1)
 
+    # What one account may ask for (I-57): every upload costs storage, every request to process again costs work.
+    max_open_uploads: int = Field(default=5, ge=1)  # started and not yet sent
+    max_uploads_per_day: int = Field(default=50, ge=1)
+    max_retry_requests: int = Field(default=5, ge=1)  # for one video
+
     # The records of uploads that were never confirmed: the bucket aborts them after a day
     # (`infra/storage/buckets.yml`), so the record is kept a day longer, then a task of the service deletes it (I-05).
     abandoned_upload_age: timedelta = timedelta(days=2)

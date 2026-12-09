@@ -332,6 +332,9 @@
             },
             "description": "Validation Error"
           },
+          "429": {
+            "description": "The account has used what it may ask of the service"
+          },
           "503": {
             "description": "The object storage is not available"
           }
@@ -545,6 +548,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "The account has used what it may ask of the service"
           }
         },
         "security": [

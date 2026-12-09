@@ -4,7 +4,7 @@ from typing import Protocol, Self
 from uuid import UUID
 
 from video_uploading.domain.events import DomainEvent
-from video_uploading.domain.upload import Upload
+from video_uploading.domain.upload import Upload, UploadStatus
 
 
 @dataclass(frozen=True)
@@ -53,7 +53,13 @@ class UploadRepository(Protocol):
         ...
 
     async def update(self, upload: Upload) -> None:
-        """Saves the status of an upload that exists (the only thing about an upload that changes)."""
+        """Saves the status and the count of the requests to process again of an upload that exists (what changes)."""
+        ...
+
+    async def count_by_author(
+        self, author_id: UUID, since: datetime | None = None, status: UploadStatus | None = None
+    ) -> int:
+        """How many uploads of the author were made since the moment, and have the status (when they are given)."""
         ...
 
     async def delete_started_before(self, moment: datetime) -> int:

@@ -1,9 +1,9 @@
 from uuid import uuid7
 
 import pytest
-from in_memory import InMemoryDatabase, InMemoryUnitOfWork, MiB
+from in_memory import LIMITS, InMemoryDatabase, InMemoryUnitOfWork, MiB
 
-from video_uploading.application.errors import UploadNotFound
+from video_uploading.application.errors import QuotaExceeded, UploadNotFound
 from video_uploading.application.retry_processing import RetryProcessing
 from video_uploading.application.start_upload import StartUpload
 from video_uploading.domain.events import ProcessingRetryRequested
@@ -14,7 +14,7 @@ AUTHOR = uuid7()
 
 @pytest.fixture
 def retry_processing(database: InMemoryDatabase) -> RetryProcessing:
-    return RetryProcessing(lambda: InMemoryUnitOfWork(database))
+    return RetryProcessing(lambda: InMemoryUnitOfWork(database), LIMITS)
 
 
 async def a_confirmed_upload(start_upload: StartUpload, database: InMemoryDatabase):
@@ -50,3 +50,16 @@ async def test_nothing_is_asked_for_an_upload_that_is_not_the_authors_or_not_the
         await retry_processing(asker, video_id)
 
     assert database.events == []
+
+
+async def test_a_video_can_be_asked_for_again_only_so_many_times(
+    retry_processing: RetryProcessing, start_upload: StartUpload, database: InMemoryDatabase
+):
+    video_id = await a_confirmed_upload(start_upload, database)
+    for _ in range(LIMITS.max_retry_requests):
+        await retry_processing(AUTHOR, video_id)
+
+    with pytest.raises(QuotaExceeded):
+        await retry_processing(AUTHOR, video_id)
+
+    assert len(database.events) == LIMITS.max_retry_requests  # the refused one wrote no event

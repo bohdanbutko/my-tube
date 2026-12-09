@@ -34,6 +34,7 @@ class Upload:
     storage_upload_id: str
     status: UploadStatus
     created_at: datetime
+    retry_requests: int = 0  # how many times the author asked for the processing again
 
     @property
     def object_key(self) -> str:
@@ -46,6 +47,9 @@ class Upload:
 
     def confirm(self) -> Upload:
         return replace(self, status=UploadStatus.CONFIRMED)
+
+    def retry_requested(self) -> Upload:
+        return replace(self, retry_requests=self.retry_requests + 1)
 
     def length_of_part(self, number: int) -> int:
         """The exact length of a part: the storage is told to accept no other, and the last part has what is left."""

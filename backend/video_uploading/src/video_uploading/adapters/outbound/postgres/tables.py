@@ -17,6 +17,7 @@ uploads = Table(
     Column("storage_upload_id", Text, nullable=False),
     Column("status", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("retry_requests", Integer, nullable=False, server_default="0"),
 )
 
 # The events of the service wait here until the outbox publisher sends them (0030).

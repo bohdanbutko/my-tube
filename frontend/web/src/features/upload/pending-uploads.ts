@@ -118,6 +118,11 @@ function finish(id: string, result: UploadResult) {
     void queryClient.invalidateQueries({ queryKey: ["my-videos"] });
   } else if (result.reason === "cancelled") {
     usePending.getState().remove(id);
+  } else if (result.reason === "too-many") {
+    patch(id, {
+      status: "refused",
+      message: "Too many uploads: wait until some are sent, or until tomorrow.",
+    });
   } else if (result.reason === "interrupted") {
     patch(id, { status: "interrupted" });
   } else {

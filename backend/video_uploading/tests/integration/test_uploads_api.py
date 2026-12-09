@@ -49,7 +49,7 @@ def client(database: InMemoryDatabase, storage: FakeStorage) -> TestClient:
             SignParts(unit_of_work, storage, lambda: NOW, LIMITS),
             GetUpload(unit_of_work, storage),
             CompleteUpload(unit_of_work, storage),
-            RetryProcessing(unit_of_work),
+            RetryProcessing(unit_of_work, LIMITS),
         )
     )
     return TestClient(app)
@@ -267,3 +267,13 @@ def test_asking_again_for_somebody_elses_video_or_one_that_was_not_sent_is_a_404
 
     assert client.post(f"/uploads/{video_id}/retry", headers=as_author()).status_code == 404  # not sent yet
     assert client.post(f"/uploads/{video_id}/retry", headers=as_author(uuid4())).status_code == 404
+
+
+def test_an_author_who_has_started_too_many_uploads_gets_a_429_and_another_author_does_not(client: TestClient):
+    for _ in range(LIMITS.max_open_uploads):
+        assert client.post("/uploads", json=BODY, headers=as_author()).status_code == 201
+
+    refused = client.post("/uploads", json=BODY, headers=as_author())
+    other = client.post("/uploads", json=BODY, headers=as_author(uuid4()))
+
+    assert (refused.status_code, other.status_code) == (429, 201)

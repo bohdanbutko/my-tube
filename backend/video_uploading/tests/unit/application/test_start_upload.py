@@ -1,11 +1,12 @@
 from dataclasses import replace
+from datetime import timedelta
 from typing import Any
 from uuid import uuid7
 
 import pytest
 from in_memory import LIMITS, NOW, FakeStorage, InMemoryDatabase, InMemoryUnitOfWork, MiB
 
-from video_uploading.application.errors import StorageUnavailable
+from video_uploading.application.errors import QuotaExceeded, StorageUnavailable
 from video_uploading.application.start_upload import StartUpload
 from video_uploading.domain.errors import InvalidUpload
 from video_uploading.domain.upload import MAX_PARTS, UploadStatus
@@ -94,3 +95,41 @@ async def test_when_the_storage_is_down_nothing_is_stored(
         await start(start_upload)
 
     assert database.uploads == {}
+
+
+async def test_an_author_cannot_have_more_uploads_open_than_the_limit_but_can_start_another_once_one_is_sent(
+    start_upload: StartUpload, database: InMemoryDatabase
+):
+    for _ in range(LIMITS.max_open_uploads):
+        await start(start_upload)
+
+    with pytest.raises(QuotaExceeded):
+        await start(start_upload)
+
+    first = next(iter(database.uploads.values()))
+    database.uploads[first.id] = first.confirm()
+    await start(start_upload)  # one was sent: it is not open any more
+
+
+async def test_an_author_cannot_start_more_uploads_in_a_day_than_the_limit_and_the_day_goes_on_as_time_does(
+    database: InMemoryDatabase, storage: FakeStorage
+):
+    clock = [NOW]
+    start_upload = StartUpload(lambda: InMemoryUnitOfWork(database), storage, lambda: clock[0], LIMITS)
+    for _ in range(LIMITS.max_uploads_per_day):
+        started = await start(start_upload)
+        database.uploads[started.video_id] = database.uploads[started.video_id].confirm()  # none is left open
+
+    with pytest.raises(QuotaExceeded):
+        await start(start_upload)
+    assert len(storage.started) == LIMITS.max_uploads_per_day  # nothing was started in the storage for the refused one
+
+    clock[0] = NOW + timedelta(days=1, seconds=1)
+    await start(start_upload)
+
+
+async def test_the_limits_are_those_of_one_author(start_upload: StartUpload):
+    for _ in range(LIMITS.max_open_uploads):
+        await start(start_upload)
+
+    await start_upload(uuid7(), "Dogs", "", "video/mp4", 40 * MiB)
