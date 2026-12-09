@@ -23,7 +23,7 @@ class GetUpload:
     async def __call__(self, author_id: UUID, video_id: UUID) -> UploadProgress:
         async with self._unit_of_work() as unit_of_work:
             upload = await unit_of_work.uploads.find(video_id)
-        if upload is None or upload.author_id != author_id:
+        if upload is None or upload.author_id != author_id or upload.status == UploadStatus.CANCELLED:
             raise UploadNotFound
         if upload.status == UploadStatus.CONFIRMED:
             # the storage forgot the upload when it was finished; every part is in the object

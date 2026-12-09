@@ -50,12 +50,9 @@ class PostgresUploadRepository:
             query = query.where(uploads.c.status == status.value)
         return (await self._session.execute(query)).scalar_one()
 
-    async def delete(self, video_id: UUID) -> None:
-        await self._session.execute(delete(uploads).where(uploads.c.id == video_id))
-
-    async def delete_started_before(self, moment: datetime) -> int:
+    async def delete_unfinished_before(self, moment: datetime) -> int:
         result = await self._session.execute(
-            delete(uploads).where(uploads.c.status == UploadStatus.STARTED.value, uploads.c.created_at < moment)
+            delete(uploads).where(uploads.c.status != UploadStatus.CONFIRMED.value, uploads.c.created_at < moment)
         )
         return result.rowcount  # ty: ignore[unresolved-attribute]
 

@@ -69,7 +69,9 @@ class StartUpload:
         crowd, not about the last one."""
         async with self._unit_of_work() as unit_of_work:
             uploads = unit_of_work.uploads
-            open_now = await uploads.count_by_author(author_id, status=UploadStatus.STARTED)
+            open_now = await uploads.count_by_author(
+                author_id, status=UploadStatus.STARTED, since=self._now() - self._limits.open_upload_age
+            )
             in_a_day = await uploads.count_by_author(author_id, since=self._now() - timedelta(days=1))
         if open_now >= self._limits.max_open_uploads or in_a_day >= self._limits.max_uploads_per_day:
             raise QuotaExceeded

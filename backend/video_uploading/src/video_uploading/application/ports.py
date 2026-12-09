@@ -60,16 +60,15 @@ class UploadRepository(Protocol):
         """Saves the status and the requests to process again of an upload that exists (what changes)."""
         ...
 
-    async def delete(self, video_id: UUID) -> None: ...
-
     async def count_by_author(
         self, author_id: UUID, since: datetime | None = None, status: UploadStatus | None = None
     ) -> int:
         """How many uploads of the author were made since the moment, and have the status (when they are given)."""
         ...
 
-    async def delete_started_before(self, moment: datetime) -> int:
-        """Deletes the uploads that are still `started` and were made before the moment; returns how many."""
+    async def delete_unfinished_before(self, moment: datetime) -> int:
+        """Deletes the uploads that were not confirmed (started, or cancelled) and were made before the moment; returns
+        how many."""
         ...
 
 

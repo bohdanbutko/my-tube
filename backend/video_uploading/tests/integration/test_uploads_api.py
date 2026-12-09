@@ -17,6 +17,7 @@ from video_uploading.application.ports import UploadedPart
 from video_uploading.application.retry_processing import RetryProcessing
 from video_uploading.application.sign_parts import SignParts
 from video_uploading.application.start_upload import StartUpload
+from video_uploading.domain.upload import UploadStatus
 
 KEY = SigningKey()
 AUTHOR = uuid4()
@@ -70,7 +71,8 @@ def test_the_author_cancels_an_upload_and_it_no_longer_counts_against_the_quota(
     cancelled = client.delete(f"/uploads/{ids[0]}", headers=as_author())
 
     assert cancelled.status_code == 204
-    assert UUID(ids[0]) not in database.uploads
+    assert database.uploads[UUID(ids[0])].status == UploadStatus.CANCELLED
+    assert client.get(f"/uploads/{ids[0]}", headers=as_author()).status_code == 404  # it is gone for the author
     assert client.post("/uploads", json=BODY, headers=as_author()).status_code == 201
 
 

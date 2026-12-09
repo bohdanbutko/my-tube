@@ -15,3 +15,4 @@ class UploadLimits:
     max_uploads_per_day: int  # of an author
     max_retry_requests: int  # for one video, within `retry_window`
     retry_window: timedelta
+    open_upload_age: timedelta  # an upload open for longer has lost its parts in the storage: it takes no place

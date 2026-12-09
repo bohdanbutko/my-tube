@@ -16,22 +16,20 @@ class CompleteUpload:
 
     async def __call__(self, author_id: UUID, video_id: UUID) -> None:
         async with self._unit_of_work() as unit_of_work:
-            upload = await unit_of_work.uploads.find(video_id)
-        if upload is None or upload.author_id != author_id:
-            raise UploadNotFound
-        if upload.status == UploadStatus.CONFIRMED:
-            return  # asked again: the answer is the same, and nobody is told twice
+            # Locked for the whole of it, the calls to the storage too. A second confirmation at the same moment waits
+            # and then finds the upload confirmed (nobody is told twice); a cancellation waits and finds it sent. The
+            # price is a connection held while the storage puts the parts together.
+            upload = await unit_of_work.uploads.find(video_id, lock=True)
+            if upload is None or upload.author_id != author_id or upload.status == UploadStatus.CANCELLED:
+                raise UploadNotFound
+            if upload.status == UploadStatus.CONFIRMED:
+                return  # asked again: the answer is the same, and nobody is told twice
 
-        await self._finish_in_storage(upload)
+            await self._finish_in_storage(upload)
 
-        async with self._unit_of_work() as unit_of_work:
-            # Locked: two calls at the same moment both finish the upload in the storage, but only the first one
-            # confirms it and writes the event; the second one finds it confirmed.
-            locked = await unit_of_work.uploads.find(video_id, lock=True)
-            if locked is not None and locked.status != UploadStatus.CONFIRMED:
-                await unit_of_work.uploads.update(locked.confirm())
-                unit_of_work.events.add(VideoUploaded.of(locked))
-                await unit_of_work.commit()
+            await unit_of_work.uploads.update(upload.confirm())
+            unit_of_work.events.add(VideoUploaded.of(upload))
+            await unit_of_work.commit()
 
     async def _finish_in_storage(self, upload: Upload) -> None:
         try:

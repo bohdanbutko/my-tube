@@ -6,6 +6,7 @@ from uuid import uuid7
 import pytest
 from in_memory import LIMITS, NOW, FakeStorage, InMemoryDatabase, InMemoryUnitOfWork, MiB
 
+from video_uploading.application.cancel_upload import CancelUpload
 from video_uploading.application.errors import QuotaExceeded, StorageUnavailable
 from video_uploading.application.start_upload import StartUpload
 from video_uploading.domain.errors import InvalidUpload
@@ -133,3 +134,30 @@ async def test_the_limits_are_those_of_one_author(start_upload: StartUpload):
         await start(start_upload)
 
     await start_upload(uuid7(), "Dogs", "", "video/mp4", 40 * MiB)
+
+
+async def test_an_upload_that_is_cancelled_frees_a_place_but_still_counts_for_the_day(
+    database: InMemoryDatabase, storage: FakeStorage
+):
+    cancel = CancelUpload(lambda: InMemoryUnitOfWork(database), storage)
+    start_upload = StartUpload(lambda: InMemoryUnitOfWork(database), storage, lambda: NOW, LIMITS)
+    for _ in range(LIMITS.max_uploads_per_day):  # start and cancel: nothing is ever open, and the day is used up
+        started = await start(start_upload)
+        await cancel(AUTHOR, started.video_id)
+
+    with pytest.raises(QuotaExceeded):
+        await start(start_upload)
+
+
+async def test_an_open_upload_older_than_the_bucket_keeps_its_parts_no_longer_takes_a_place(
+    database: InMemoryDatabase, storage: FakeStorage
+):
+    clock = [NOW]
+    start_upload = StartUpload(lambda: InMemoryUnitOfWork(database), storage, lambda: clock[0], LIMITS)
+    for _ in range(LIMITS.max_open_uploads):
+        await start(start_upload)
+    with pytest.raises(QuotaExceeded):
+        await start(start_upload)
+
+    clock[0] = NOW + LIMITS.open_upload_age + timedelta(seconds=1)  # the storage dropped their parts: they are dead
+    await start(start_upload)

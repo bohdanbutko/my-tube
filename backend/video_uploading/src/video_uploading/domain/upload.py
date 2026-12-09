@@ -13,6 +13,7 @@ MAX_PARTS = 10_000  # S3: an upload has at most 10,000 parts
 class UploadStatus(StrEnum):
     STARTED = "started"
     CONFIRMED = "confirmed"  # the file is whole in the storage and the next services were told
+    CANCELLED = "cancelled"  # the author gave it up; the record stays for the count of the day, then it is forgotten
 
 
 def part_size_for(size: int, preferred: int) -> int:
@@ -48,6 +49,9 @@ class Upload:
 
     def confirm(self) -> Upload:
         return replace(self, status=UploadStatus.CONFIRMED)
+
+    def cancel(self) -> Upload:
+        return replace(self, status=UploadStatus.CANCELLED)
 
     def retries_within(self, at: datetime, window: timedelta) -> int:
         """The requests to process again that count now: those of the window that the last request began. A video that
