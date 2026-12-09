@@ -36,8 +36,9 @@ class InMemoryProfiles:
 class InMemoryUnitOfWork:
     """Changes become visible in the database only on commit; leaving without a commit drops them."""
 
-    def __init__(self, database: InMemoryDatabase) -> None:
+    def __init__(self, database: InMemoryDatabase, commit_fails: bool = False) -> None:
         self._database = database
+        self._commit_fails = commit_fails
         self.profiles = InMemoryProfiles(database)
 
     async def __aenter__(self) -> Self:
@@ -47,6 +48,8 @@ class InMemoryUnitOfWork:
         return None
 
     async def commit(self) -> None:
+        if self._commit_fails:
+            raise ConnectionError("the database is gone")
         self._database.profiles.update(self.profiles.staged)
 
 

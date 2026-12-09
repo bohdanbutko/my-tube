@@ -34,14 +34,24 @@ class ConfirmAvatar:
             raise AvatarNotUploaded
         avatar_key = f"{user_id}/{uuid7()}"
         await self._storage.copy(key, avatar_key)
-        async with self._unit_of_work() as work:
-            profile = await work.profiles.find(user_id, lock=True) or Profile.first(user_id, self._now())
-            changed = profile.with_avatar(avatar_key)
-            await work.profiles.save(changed)
-            await work.commit()
+        try:
+            async with self._unit_of_work() as work:
+                profile = await work.profiles.find(user_id, lock=True) or Profile.first(user_id, self._now())
+                changed = profile.with_avatar(avatar_key)
+                await work.profiles.save(changed)
+                await work.commit()
+        except Exception:
+            await self._delete_unused(avatar_key)  # nothing points to the copy, and every failed try would leave one
+            raise
         if profile.avatar_key is not None:
             await self._delete_old(profile.avatar_key)
         return changed
+
+    async def _delete_unused(self, key: str) -> None:
+        try:
+            await self._storage.delete(key)
+        except StorageUnavailable:
+            log.warning("the copy %s of a picture that was not made the avatar could not be deleted", key)
 
     async def _delete_old(self, key: str) -> None:
         """Nothing points to the picture the user had before. The new avatar is set already, so a storage that cannot
