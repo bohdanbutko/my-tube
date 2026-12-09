@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { useSession } from "@/features/auth/session-store";
-import { usePending, type Pending } from "@/features/upload/pending-uploads";
+import { KEEP_FOR_MS, usePending, type Pending } from "@/features/upload/pending-uploads";
 
 import { server } from "../../mocks/server";
 import { fakeCancelUpload } from "../../mocks/uploading";
@@ -63,5 +63,24 @@ describe("removing a tile", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(state.cancelled).toEqual([]);
+  });
+});
+
+describe("dropping the tiles that are a day old", () => {
+  it("gives up the uploads that were not sent, and only those", async () => {
+    const { state, handlers } = fakeCancelUpload();
+    server.use(...handlers);
+    usePending.setState({
+      items: [
+        tile("interrupted", "video-1"),
+        { ...tile("sent", "video-2"), id: "p2" },
+        { ...tile("refused"), id: "p3" },
+      ],
+    });
+
+    usePending.getState().reconcile(new Set(), KEEP_FOR_MS + 1);
+
+    await expect.poll(() => state.cancelled).toEqual(["video-1"]); // the others are the service's, or never were
+    expect(usePending.getState().items).toEqual([]);
   });
 });

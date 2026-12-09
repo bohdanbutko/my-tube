@@ -19,11 +19,14 @@ interface Options {
   /** Called each time the connection is made: what happened before it is not sent, so the page looks for itself. */
   onOpen?: () => void;
   signal: AbortSignal;
-  /** How long to wait before connecting again after the connection broke. */
+  /** How long to wait before connecting again after the connection broke; it doubles with every failure in a row. */
   retryMs?: number;
+  /** The longest pause between two tries while the service cannot be reached. */
+  maxRetryMs?: number;
 }
 
 const RETRY_MS = 3000;
+const MAX_RETRY_MS = 60_000; // every open tab asks, so an outage must not be met with a try every few seconds
 
 function wait(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
@@ -69,9 +72,11 @@ export async function follow({
   onOpen,
   signal,
   retryMs = RETRY_MS,
+  maxRetryMs = MAX_RETRY_MS,
 }: Options): Promise<void> {
   let lastId: string | undefined;
   let renewed = false;
+  let failures = 0; // in a row
   while (!signal.aborted) {
     try {
       const token = useSession.getState().accessToken;
@@ -89,6 +94,7 @@ export async function follow({
       }
       if (response.ok && response.body) {
         renewed = false;
+        failures = 0;
         onOpen?.();
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
@@ -103,10 +109,13 @@ export async function follow({
             if (notification) onEvent(notification);
           }
         }
+      } else {
+        failures += 1;
       }
     } catch {
       if (signal.aborted) return;
+      failures += 1;
     }
-    await wait(retryMs, signal);
+    await wait(Math.min(retryMs * 2 ** Math.max(0, failures - 1), maxRetryMs), signal);
   }
 }

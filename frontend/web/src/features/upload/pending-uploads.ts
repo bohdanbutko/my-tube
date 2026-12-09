@@ -78,13 +78,21 @@ interface PendingState {
 
 export const usePending = create<PendingState>()(() => ({
   items: loadPending(),
-  reconcile: (listedIds, now = Date.now()) =>
+  reconcile: (listedIds, now = Date.now()) => {
+    const expired = usePending
+      .getState()
+      .items.filter((tile) => now - tile.startedAt >= KEEP_FOR_MS);
+    // An upload that was not sent has no other way to end: the service would keep it as open for the rest of its day.
+    for (const tile of expired) {
+      if (tile.videoId && isUnsent(tile)) void discardUpload(tile.videoId, runs.get(tile.id)?.file);
+    }
     update((items) =>
       items.filter(
         (item) =>
           now - item.startedAt < KEEP_FOR_MS && !(item.videoId && listedIds.has(item.videoId)),
       ),
-    ),
+    );
+  },
   remove: (id) => {
     const tile = usePending.getState().items.find((candidate) => candidate.id === id);
     if (tile?.videoId && isUnsent(tile)) void discardUpload(tile.videoId, runs.get(id)?.file);
