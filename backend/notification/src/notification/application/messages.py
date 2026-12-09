@@ -6,6 +6,7 @@ EXPLANATIONS = {
     "not_a_video": "The file is not a video that we can read.",
     "transcoding_failed": "We could not convert the video to a format that plays in the browser.",
     "too_long": "The video is too long.",
+    "too_large": "The picture of the video is too large, or it has too many frames a second.",
     "source_missing": "The uploaded file was lost before we could process it.",
     "retries_exhausted": "We tried several times to process the video and it did not work.",
 }

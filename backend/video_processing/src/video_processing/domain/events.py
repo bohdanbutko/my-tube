@@ -9,6 +9,7 @@ class FailureReason(StrEnum):
     NOT_A_VIDEO = "not_a_video"
     TRANSCODING_FAILED = "transcoding_failed"
     TOO_LONG = "too_long"
+    TOO_LARGE = "too_large"
     SOURCE_MISSING = "source_missing"
     RETRIES_EXHAUSTED = "retries_exhausted"
 
