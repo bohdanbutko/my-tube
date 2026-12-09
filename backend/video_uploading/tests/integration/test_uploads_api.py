@@ -10,6 +10,7 @@ from mytube_common.testing.auth import SigningKey, verifier_with
 
 from video_uploading.adapters.inbound.http.errors import register_error_handlers
 from video_uploading.adapters.inbound.http.uploads import create_uploads_router
+from video_uploading.application.cancel_upload import CancelUpload
 from video_uploading.application.complete_upload import CompleteUpload
 from video_uploading.application.get_upload import GetUpload
 from video_uploading.application.ports import UploadedPart
@@ -49,7 +50,8 @@ def client(database: InMemoryDatabase, storage: FakeStorage) -> TestClient:
             SignParts(unit_of_work, storage, lambda: NOW, LIMITS),
             GetUpload(unit_of_work, storage),
             CompleteUpload(unit_of_work, storage),
-            RetryProcessing(unit_of_work, LIMITS),
+            RetryProcessing(unit_of_work, LIMITS, lambda: NOW),
+            CancelUpload(unit_of_work, storage),
         )
     )
     return TestClient(app)
@@ -57,6 +59,29 @@ def client(database: InMemoryDatabase, storage: FakeStorage) -> TestClient:
 
 def as_author(account_id: UUID = AUTHOR) -> dict[str, str]:
     return {"Authorization": f"Bearer {KEY.token(account_id)}"}
+
+
+def test_the_author_cancels_an_upload_and_it_no_longer_counts_against_the_quota(
+    client: TestClient, database: InMemoryDatabase
+):
+    ids = [start(client) for _ in range(LIMITS.max_open_uploads)]
+    assert client.post("/uploads", json=BODY, headers=as_author()).status_code == 429
+
+    cancelled = client.delete(f"/uploads/{ids[0]}", headers=as_author())
+
+    assert cancelled.status_code == 204
+    assert UUID(ids[0]) not in database.uploads
+    assert client.post("/uploads", json=BODY, headers=as_author()).status_code == 201
+
+
+def test_cancelling_somebody_elses_upload_is_a_404_and_one_that_was_sent_is_a_409(
+    client: TestClient, database: InMemoryDatabase
+):
+    video_id = start(client)
+
+    assert client.delete(f"/uploads/{video_id}", headers=as_author(uuid4())).status_code == 404
+    database.uploads[UUID(video_id)] = database.uploads[UUID(video_id)].confirm()
+    assert client.delete(f"/uploads/{video_id}", headers=as_author()).status_code == 409
 
 
 def start(client: TestClient, account_id: UUID = AUTHOR) -> str:
@@ -71,6 +96,7 @@ def start(client: TestClient, account_id: UUID = AUTHOR) -> str:
         ("GET", f"/uploads/{SOME_VIDEO}"),
         ("POST", f"/uploads/{SOME_VIDEO}/complete"),
         ("POST", f"/uploads/{SOME_VIDEO}/retry"),
+        ("DELETE", f"/uploads/{SOME_VIDEO}"),
     ],
 )
 def test_every_endpoint_needs_an_access_token(client: TestClient, method: str, path: str):

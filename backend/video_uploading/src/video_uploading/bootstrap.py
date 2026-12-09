@@ -18,6 +18,7 @@ from video_uploading.adapters.inbound.http.ready import create_ready_router
 from video_uploading.adapters.inbound.http.uploads import create_uploads_router
 from video_uploading.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
 from video_uploading.adapters.outbound.s3.storage import S3ObjectStorage
+from video_uploading.application.cancel_upload import CancelUpload
 from video_uploading.application.clean_abandoned_uploads import CleanAbandonedUploads
 from video_uploading.application.complete_upload import CompleteUpload
 from video_uploading.application.get_upload import GetUpload
@@ -58,6 +59,7 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
         max_open_uploads=settings.max_open_uploads,
         max_uploads_per_day=settings.max_uploads_per_day,
         max_retry_requests=settings.max_retry_requests,
+        retry_window=settings.retry_window,
     )
     http = jwks_http or httpx.AsyncClient(timeout=JWKS_TIMEOUT)
     verifier = JwtVerifier(JwksClient(settings.jwks_url, http), settings.jwt_issuer, settings.jwt_audience)
@@ -86,7 +88,8 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
             SignParts(unit_of_work, storage, _now, limits),
             GetUpload(unit_of_work, storage),
             CompleteUpload(unit_of_work, storage),
-            RetryProcessing(unit_of_work, limits),
+            RetryProcessing(unit_of_work, limits, _now),
+            CancelUpload(unit_of_work, storage),
         )
     )
 

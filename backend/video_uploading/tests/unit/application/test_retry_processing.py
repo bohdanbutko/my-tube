@@ -1,7 +1,8 @@
+from datetime import datetime
 from uuid import uuid7
 
 import pytest
-from in_memory import LIMITS, InMemoryDatabase, InMemoryUnitOfWork, MiB
+from in_memory import LIMITS, NOW, InMemoryDatabase, InMemoryUnitOfWork, MiB
 
 from video_uploading.application.errors import QuotaExceeded, UploadNotFound
 from video_uploading.application.retry_processing import RetryProcessing
@@ -13,8 +14,13 @@ AUTHOR = uuid7()
 
 
 @pytest.fixture
-def retry_processing(database: InMemoryDatabase) -> RetryProcessing:
-    return RetryProcessing(lambda: InMemoryUnitOfWork(database), LIMITS)
+def clock() -> list[datetime]:
+    return [NOW]  # a test moves the time by putting another moment in
+
+
+@pytest.fixture
+def retry_processing(database: InMemoryDatabase, clock: list[datetime]) -> RetryProcessing:
+    return RetryProcessing(lambda: InMemoryUnitOfWork(database), LIMITS, lambda: clock[0])
 
 
 async def a_confirmed_upload(start_upload: StartUpload, database: InMemoryDatabase):
@@ -63,3 +69,18 @@ async def test_a_video_can_be_asked_for_again_only_so_many_times(
         await retry_processing(AUTHOR, video_id)
 
     assert len(database.events) == LIMITS.max_retry_requests  # the refused one wrote no event
+
+
+async def test_the_limit_is_for_a_window_of_time_so_a_video_that_failed_again_later_can_be_asked_for_again(
+    retry_processing: RetryProcessing, start_upload: StartUpload, database: InMemoryDatabase, clock: list[datetime]
+):
+    video_id = await a_confirmed_upload(start_upload, database)
+    for _ in range(LIMITS.max_retry_requests):
+        await retry_processing(AUTHOR, video_id)
+    with pytest.raises(QuotaExceeded):
+        await retry_processing(AUTHOR, video_id)
+
+    clock[0] = NOW + LIMITS.retry_window
+    await retry_processing(AUTHOR, video_id)
+
+    assert len(database.events) == LIMITS.max_retry_requests + 1

@@ -33,7 +33,11 @@ class PostgresUploadRepository:
         await self._session.execute(
             update(uploads)
             .where(uploads.c.id == upload.id)
-            .values(status=upload.status.value, retry_requests=upload.retry_requests)
+            .values(
+                status=upload.status.value,
+                retry_requests=upload.retry_requests,
+                last_retry_requested_at=upload.last_retry_requested_at,
+            )
         )
 
     async def count_by_author(
@@ -45,6 +49,9 @@ class PostgresUploadRepository:
         if status is not None:
             query = query.where(uploads.c.status == status.value)
         return (await self._session.execute(query)).scalar_one()
+
+    async def delete(self, video_id: UUID) -> None:
+        await self._session.execute(delete(uploads).where(uploads.c.id == video_id))
 
     async def delete_started_before(self, moment: datetime) -> int:
         result = await self._session.execute(
@@ -71,4 +78,5 @@ class PostgresUploadRepository:
             status=UploadStatus(row["status"]),
             created_at=row["created_at"],
             retry_requests=row["retry_requests"],
+            last_retry_requested_at=row["last_retry_requested_at"],
         )

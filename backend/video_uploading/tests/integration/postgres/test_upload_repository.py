@@ -6,6 +6,7 @@ from uuid import uuid7
 
 import pytest
 from db_helpers import rows
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from video_uploading.adapters.outbound.postgres.tables import uploads
@@ -109,3 +110,47 @@ async def test_only_the_uploads_that_were_started_before_the_moment_and_not_conf
         assert await uow.uploads.find(old.id) is None
         assert await uow.uploads.find(confirmed.id) is not None
         assert await uow.uploads.find(recent.id) is not None
+
+
+async def test_the_requests_to_process_again_and_the_time_of_the_last_are_kept(
+    unit_of_work: Callable[[], PostgresUnitOfWork],
+):
+    upload = an_upload().confirm()
+    async with unit_of_work() as uow:
+        await uow.uploads.add(upload)
+        await uow.commit()
+
+    asked = upload.retry_requested(NOW, timedelta(days=1))
+    async with unit_of_work() as uow:
+        await uow.uploads.update(asked)
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        found = await uow.uploads.find(upload.id)
+        assert found is not None
+        assert (found.retry_requests, found.last_retry_requested_at) == (1, NOW)
+
+
+async def test_a_deleted_upload_is_gone(unit_of_work: Callable[[], PostgresUnitOfWork]):
+    upload = an_upload()
+    async with unit_of_work() as uow:
+        await uow.uploads.add(upload)
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        await uow.uploads.delete(upload.id)
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        assert await uow.uploads.find(upload.id) is None
+
+
+async def test_the_uploads_of_an_author_are_found_by_an_index(engine: AsyncEngine):
+    """The quota counts the uploads of the author at every start."""
+    async with engine.connect() as connection:
+        found = await connection.execute(
+            text("SELECT indexdef FROM pg_indexes WHERE tablename = 'uploads' AND indexdef LIKE :columns"),
+            {"columns": "%(author_id, created_at)%"},
+        )
+
+    assert found.first() is not None

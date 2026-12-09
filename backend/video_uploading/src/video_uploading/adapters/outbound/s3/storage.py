@@ -90,6 +90,9 @@ class S3ObjectStorage:
             MultipartUpload={"Parts": [{"PartNumber": part.number, "ETag": part.etag} for part in parts]},
         )
 
+    async def abort_multipart_upload(self, key: str, storage_upload_id: str) -> None:
+        await self._call(self._client.abort_multipart_upload, Bucket=self._bucket, Key=key, UploadId=storage_upload_id)
+
     async def object_size(self, key: str) -> int | None:
         try:
             head = await self._call(self._client.head_object, Bucket=self._bucket, Key=key)

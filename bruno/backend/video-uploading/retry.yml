@@ -1,0 +1,23 @@
+info:
+  name: retry
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: "{{video_uploading_url}}/uploads/{{video_id}}/retry"
+  auth: inherit
+
+runtime:
+  assertions:
+    # 429 when the video was asked for again too many times within the window.
+    - expression: res.status
+      operator: eq
+      value: "202"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

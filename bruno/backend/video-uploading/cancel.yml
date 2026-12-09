@@ -1,0 +1,23 @@
+info:
+  name: cancel
+  type: http
+  seq: 9
+
+http:
+  method: DELETE
+  url: "{{video_uploading_url}}/uploads/{{video_id}}"
+  auth: inherit
+
+runtime:
+  assertions:
+    # 409 when the upload was sent already; 404 when it is not yours.
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

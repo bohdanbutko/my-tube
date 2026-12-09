@@ -41,6 +41,10 @@ class ObjectStorage(Protocol):
         """Makes the object of the parts. Raises `UploadNotFound` when the storage no longer has the upload."""
         ...
 
+    async def abort_multipart_upload(self, key: str, storage_upload_id: str) -> None:
+        """Drops the upload and the parts the storage has. Raises `UploadNotFound` when it no longer has the upload."""
+        ...
+
     async def object_size(self, key: str) -> int | None:
         """The size of the object, or None when there is no such object."""
         ...
@@ -53,8 +57,10 @@ class UploadRepository(Protocol):
         ...
 
     async def update(self, upload: Upload) -> None:
-        """Saves the status and the count of the requests to process again of an upload that exists (what changes)."""
+        """Saves the status and the requests to process again of an upload that exists (what changes)."""
         ...
+
+    async def delete(self, video_id: UUID) -> None: ...
 
     async def count_by_author(
         self, author_id: UUID, since: datetime | None = None, status: UploadStatus | None = None

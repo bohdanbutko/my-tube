@@ -70,6 +70,18 @@ async def test_an_upload_the_storage_no_longer_knows_is_not_found(storage_endpoi
         await storage.uploaded_parts("v5/source", "an-upload-that-never-was")
 
 
+async def test_an_upload_that_is_aborted_is_forgotten_by_the_storage(storage_endpoint: str):
+    storage = storage_at(storage_endpoint)
+    upload_id = await storage.start_multipart_upload("v7/source", "video/mp4")
+
+    await storage.abort_multipart_upload("v7/source", upload_id)
+
+    with pytest.raises(UploadNotFound):
+        await storage.uploaded_parts("v7/source", upload_id)
+    with pytest.raises(UploadNotFound):  # aborting it again is the same answer as for any upload the storage lost
+        await storage.abort_multipart_upload("v7/source", upload_id)
+
+
 async def test_a_storage_that_cannot_be_reached_is_unavailable():
     storage = storage_at("http://127.0.0.1:1")
 

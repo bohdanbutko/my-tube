@@ -36,7 +36,8 @@ class Settings(BaseSettings):
     # What one account may ask for (I-57): every upload costs storage, every request to process again costs work.
     max_open_uploads: int = Field(default=5, ge=1)  # started and not yet sent
     max_uploads_per_day: int = Field(default=50, ge=1)
-    max_retry_requests: int = Field(default=5, ge=1)  # for one video
+    max_retry_requests: int = Field(default=5, ge=1)  # for one video, within the window
+    retry_window: timedelta = timedelta(days=1)
 
     # The records of uploads that were never confirmed: the bucket aborts them after a day
     # (`infra/storage/buckets.yml`), so the record is kept a day longer, then a task of the service deletes it (I-05).
