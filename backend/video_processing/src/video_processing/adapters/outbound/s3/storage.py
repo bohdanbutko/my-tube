@@ -57,7 +57,9 @@ class S3ObjectStorage:
         keys = [key for key in keys if keep is None or not key.startswith(keep)]
         for start in range(0, len(keys), 1000):  # the most the API takes at once
             batch = [{"Key": key} for key in keys[start : start + 1000]]
-            self._client.delete_objects(Bucket=bucket, Delete={"Objects": batch, "Quiet": True})
+            answer = self._client.delete_objects(Bucket=bucket, Delete={"Objects": batch, "Quiet": True})
+            if answer.get("Errors"):  # the call itself is a 200 even when some of the files were not deleted
+                raise StorageUnavailable
 
     async def _call(self, function: Any, *arguments: Any, **options: Any) -> None:
         try:

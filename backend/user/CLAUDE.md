@@ -4,7 +4,7 @@ Profile service: profiles, avatars, and later subscriptions (epics E6 and E8 of 
 
 ## Status
 
-E9-S1…S3 are done: the container `user-consumer` makes a profile for every `UserRegistered` (from the first event of the topic), `GET /profiles/{user_id}` is public, `PUT /profile` changes the name and the bio of the profile of the access token. The avatar (E9-S3, 0042) is done: `POST /profile/avatar` gives a URL for one `PUT` straight to the storage, `POST /profile/avatar/confirm` sets it. Own Postgres (port 5437), `common` 0.7.0. Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
+E9-S1…S3 are done: the container `user-consumer` makes a profile for every `UserRegistered` (from the first event of the topic), `GET /profiles/{user_id}` is public, `PUT /profile` changes the name and the bio of the profile of the access token. The avatar (E9-S3, 0042) is done: `POST /profile/avatar` gives a URL for one `PUT` straight to the storage, `POST /profile/avatar/confirm` sets it. Own Postgres (port 5437), `mytube-common` (the tag is in `pyproject.toml`). Created from the skeleton that `auth` was before E3; how to copy a skeleton is in `backend/auth/CLAUDE.md`.
 
 Publishes nothing. Consumes `identity-events` (`UserRegistered` creates the profile).
 
