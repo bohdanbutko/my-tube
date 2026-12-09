@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from uuid import uuid7
 
 import pytest
@@ -35,8 +36,10 @@ def handlers(database: InMemoryDatabase):
     )
 
 
-def an_event(event_type: str, video_id, **payload) -> EventEnvelope:
-    return EventEnvelope.create(event_type, "a_service", str(video_id), {"video_id": str(video_id), **payload})
+def an_event(event_type: str, video_id, time: datetime | None = None, **payload) -> EventEnvelope:
+    return EventEnvelope.create(
+        event_type, "a_service", str(video_id), {"video_id": str(video_id), **payload}, time=time
+    )
 
 
 async def test_the_request_of_the_author_to_process_a_video_again_restarts_a_failed_one(database: InMemoryDatabase):
@@ -50,3 +53,22 @@ async def test_the_request_of_the_author_to_process_a_video_again_restarts_a_fai
 
     assert database.videos[video_id].status == VideoStatus.UPLOADED
     assert RETRY_REQUESTED in READER_SCHEMAS  # the consumer reads the new type
+
+
+async def test_a_failure_of_the_second_try_read_before_the_request_that_started_it_leaves_the_video_failed(
+    database: InMemoryDatabase,
+):
+    video_id = uuid7()
+    on = handlers(database)
+    requested = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
+    await on[UPLOADED](an_event(UPLOADED, video_id, author_id=str(uuid7()), title="A title", description=""))
+    await on[FAILED](
+        an_event(FAILED, video_id, requested - timedelta(minutes=5), reason="retries_exhausted", message="m")
+    )
+    await on[FAILED](
+        an_event(FAILED, video_id, requested + timedelta(seconds=3), reason="retries_exhausted", message="m")
+    )
+
+    await on[RETRY_REQUESTED](an_event(RETRY_REQUESTED, video_id, requested))
+
+    assert database.videos[video_id].status == VideoStatus.FAILED

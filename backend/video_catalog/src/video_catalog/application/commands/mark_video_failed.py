@@ -1,6 +1,7 @@
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from video_catalog.application.commands.change_video import change_video
@@ -15,6 +16,7 @@ class MarkVideoFailed:
     video_id: UUID
     reason: str
     message: str
+    at: datetime | None = None  # the time of the event
 
 
 class MarkVideoFailedHandler:
@@ -24,7 +26,9 @@ class MarkVideoFailedHandler:
     async def __call__(self, command: MarkVideoFailed) -> None:
         try:
             await change_video(
-                self._unit_of_work, command.video_id, lambda video: video.mark_failed(command.reason, command.message)
+                self._unit_of_work,
+                command.video_id,
+                lambda video: video.mark_failed(command.reason, command.message, command.at),
             )
         except InvalidTransition:
             log.warning("the video %s is ready: its failure (%s) is ignored", command.video_id, command.reason)
