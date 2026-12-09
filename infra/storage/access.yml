@@ -5,6 +5,7 @@
 # The keys come from the environment (the root .env). `access`:
 #   read   get an object, list a bucket (a missing object is 404, not 403)
 #   write  put an object, and the steps of a multipart upload
+#   delete delete an object, and list the bucket to find what to delete
 #   all    everything in the bucket (Loki and Tempo manage their own files)
 users:
   - name: loki
@@ -28,7 +29,7 @@ users:
     secret_key_env: VIDEO_PROCESSING_STORAGE_SECRET_KEY
     grants:
       - {bucket: raw-videos, access: [read]}
-      - {bucket: processed-videos, access: [write]}
+      - {bucket: processed-videos, access: [write, delete]}
 
   # Only reads: it serves the files and must not be able to change or delete them.
   - name: video-streaming
