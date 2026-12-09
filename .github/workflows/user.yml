@@ -2,10 +2,10 @@ name: user
 
 on:
   pull_request:
-    paths: ["backend/user/**", "mise.toml", ".github/workflows/user.yml", ".github/workflows/python-service.yml"]
+    paths: ["backend/user/**", ".github/workflows/user.yml", ".github/workflows/python-service.yml"]
   push:
     branches: [main]
-    paths: ["backend/user/**", "mise.toml", ".github/workflows/user.yml", ".github/workflows/python-service.yml"]
+    paths: ["backend/user/**", ".github/workflows/user.yml", ".github/workflows/python-service.yml"]
 
 permissions:
   contents: read

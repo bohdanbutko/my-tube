@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#MISE description="Install the tools of the root and of every project, each from its own mise.toml (the root alone is not enough, 0049)"
+set -euo pipefail
+
+# shellcheck source-path=SCRIPTDIR/..
+# shellcheck source=lib/projects.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/projects.sh"
+
+echo "=== install: the root"
+mise install
+
+while read -r dir; do
+  echo "=== install: $dir"
+  (cd "$dir" && mise install)
+done < <(all_projects)

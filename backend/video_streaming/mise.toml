@@ -1,6 +1,7 @@
-[tools]
-# rustfmt and clippy: mise installs a minimal toolchain, and rust-toolchain.toml is not read while mise chooses the version
-rust = { version = "1.99.0", components = "rustfmt,clippy" }
+# The toolchain (the version, rustfmt, clippy) is described by rust-toolchain.toml, which rustup and mise both read; the
+# project asks mise for it here, so it does not depend on the setting of whoever runs it.
+[settings]
+idiomatic_version_file_enable_tools = ["rust"]
 
 [env]
 '_'.file = ".env"

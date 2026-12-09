@@ -44,14 +44,13 @@ Install these yourself:
 
 ## Setup
 
-All tools (Python, uv, Node, Rust) are installed and pinned by mise.
-
+All tools (Python, uv, Node, Rust) are installed and pinned by mise. Each project lists its own tools in its `mise.toml` (0049), and the root only those of its own tasks.
 1. Install mise (see Requirements).
 2. From the repository root:
 
    ```sh
    mise trust
-   mise install
+   mise run install   # the tools of the root and of every project
    ```
 
 3. Check the versions:

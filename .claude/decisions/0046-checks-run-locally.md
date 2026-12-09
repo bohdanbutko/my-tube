@@ -1,6 +1,6 @@
 # 0046. Checks run locally while GitHub Actions is off
 
-**Status:** accepted · **Date:** 2026-11-30 · **Changes:** 0026 (the gate is now local checks)
+**Status:** superseded on 2026-12-09 (GitHub Actions is on again, the gate of 0026 is back) · **Date:** 2026-11-30 · **Changes:** 0026 (the gate is now local checks)
 
 ## Context
 

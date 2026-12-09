@@ -1,3 +1,8 @@
+[tools]
+# What `tools/check.sh` runs: `helm lint` and `helm template` of the chart, and `yq` over what it renders.
+helm = "4.3.2"
+yq = "4.54.1"
+
 # The root task `check` finds this project by the task defined here and runs it in this folder.
 [tasks.check]
 description = "Static checks CI runs, nothing is changed: helm lint of the chart with every service, and what every rendered workload must have"
