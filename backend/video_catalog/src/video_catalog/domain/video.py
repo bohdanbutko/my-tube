@@ -17,7 +17,9 @@ from video_catalog.domain.events import (
 from video_catalog.domain.player_data import PlayerData
 
 # The reasons (of `video_processing`) for which the file itself is the problem: processing it again gives the same.
-PERMANENT_FAILURES = frozenset({"not_a_video", "too_long", "too_large", "source_missing"})
+# The same list as `can_be_retried` of `video_processing`, and as a list of what helps, not of what does not: a reason
+# that is added to one service and not yet known here must not be offered for a retry that the other would refuse.
+RETRYABLE_FAILURES = frozenset({"transcoding_failed", "retries_exhausted"})
 
 
 MAX_TITLE_LENGTH = 100  # as at the upload (`video_uploading`)
@@ -141,7 +143,7 @@ class Video:
         later = at is not None and self.failed_at is not None and at > self.failed_at
         if self.status == VideoStatus.FAILED and same and not later:
             return self
-        return self._record(ProcessingFailed(reason, message, retryable=reason not in PERMANENT_FAILURES, at=at))
+        return self._record(ProcessingFailed(reason, message, retryable=reason in RETRYABLE_FAILURES, at=at))
 
     def restart_processing(self, requested_at: datetime | None = None) -> Video:
         """The processing is done again, at the request of the author (the service that processes decides whether it
