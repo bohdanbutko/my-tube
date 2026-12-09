@@ -41,6 +41,14 @@ async fn service_at(storage_endpoint: &str) -> Service {
 }
 
 async fn service_limited(storage_endpoint: &str, max_streams: usize) -> Service {
+    service_with(storage_endpoint, max_streams, None).await
+}
+
+async fn service_with(
+    storage_endpoint: &str,
+    max_streams: usize,
+    storage_timeout: Option<std::time::Duration>,
+) -> Service {
     let auth = FakeAuth::start(vec![key_a()]).await;
     let settings = Settings {
         max_streams,
@@ -48,11 +56,15 @@ async fn service_limited(storage_endpoint: &str, max_streams: usize) -> Service 
     };
     let jwks = JwksClient::new(auth.url.clone(), reqwest::Client::new());
     let verifier = Arc::new(TokenVerifier::new(Arc::new(jwks), ISSUER, AUDIENCE));
-    let store = Arc::new(ObjectStore::new(
+    let mut store = ObjectStore::new(
         &settings.storage_endpoint,
         &settings.storage_access_key,
         settings.storage_secret_key.expose(),
-    ));
+    );
+    if let Some(timeout) = storage_timeout {
+        store = store.with_timeout(timeout);
+    }
+    let store = Arc::new(store);
     Service {
         app: router(&settings, verifier, store),
         _auth: auth,
@@ -143,6 +155,33 @@ async fn when_the_service_already_sends_as_many_files_as_it_may_the_answer_is_a_
         .await;
 
     assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(header_of(&response, header::RETRY_AFTER), "1");
+}
+
+#[tokio::test]
+async fn a_storage_that_takes_the_connection_and_never_answers_is_a_503_and_keeps_no_place() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let mut held = vec![];
+        loop {
+            held.push(listener.accept().await.unwrap());
+        }
+    });
+    let service = service_with(&address, 1, Some(std::time::Duration::from_millis(300))).await;
+
+    for _ in 0..2 {
+        let response = service
+            .get("/files/processed-videos/v1/preview.jpg", &[])
+            .await;
+
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        // the second one is not turned away for want of a place: the first gave its place back
+        assert_eq!(
+            String::from_utf8(bytes(response).await).unwrap(),
+            r#"{"detail":"the file cannot be had now"}"#
+        );
+    }
 }
 
 #[tokio::test]
