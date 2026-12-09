@@ -29,6 +29,17 @@ async def test_a_picture_goes_to_the_storage_with_the_url_and_is_then_found_with
     assert await storage.object_size("u1/a") == len(PICTURE)
 
 
+async def test_a_picture_is_deleted_and_deleting_one_that_is_not_there_is_not_an_error(storage_endpoint: str):
+    storage = storage_at(storage_endpoint)
+    signed = storage.sign_upload("u1/to-delete", "image/png", len(PICTURE), HOUR)
+    httpx.put(signed.url, content=PICTURE, headers=signed.headers)
+
+    await storage.delete("u1/to-delete")
+    await storage.delete("u1/to-delete")
+
+    assert await storage.object_size("u1/to-delete") is None
+
+
 @pytest.mark.parametrize(
     ("headers", "body"),
     [({"Content-Type": "image/png"}, PICTURE + b"more"), ({"Content-Type": "text/html"}, PICTURE)],

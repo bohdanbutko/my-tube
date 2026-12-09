@@ -56,6 +56,7 @@ class InMemoryAvatarStorage:
     def __init__(self) -> None:
         self.objects: dict[str, int] = {}
         self.down = False
+        self.delete_fails = False
 
     def sign_upload(self, key: str, content_type: str, size: int, lifetime: timedelta) -> SignedUpload:
         return SignedUpload(f"https://storage.test/avatars/{key}", {"Content-Type": content_type}, lifetime)
@@ -64,3 +65,8 @@ class InMemoryAvatarStorage:
         if self.down:
             raise StorageUnavailable
         return self.objects.get(key)
+
+    async def delete(self, key: str) -> None:
+        if self.down or self.delete_fails:
+            raise StorageUnavailable
+        self.objects.pop(key, None)
