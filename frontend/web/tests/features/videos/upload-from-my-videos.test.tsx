@@ -15,7 +15,7 @@ import { CATALOG_POLL_MS } from "@/features/videos/use-my-videos";
 import { renderApp } from "../../helpers/render";
 import { fakeMyVideos, fakeStreaming, myVideo, tokenOf } from "../../mocks/catalog";
 import { server } from "../../mocks/server";
-import { fakeUploading } from "../../mocks/uploading";
+import { fakeCancelUpload, fakeUploading } from "../../mocks/uploading";
 
 // 10 bytes in parts of 4: 4 + 4 + 2
 const video = () =>
@@ -66,7 +66,8 @@ describe("the plus tile of my videos", () => {
     let release = () => {};
     const until = new Promise<void>((resolve) => (release = resolve));
     const { handlers, state, idle } = fakeUploading({ partSize: 4, hold: { numbers: [2], until } });
-    server.use(...handlers, ...fakeMyVideos([]).handlers);
+    const cancel = fakeCancelUpload();
+    server.use(...handlers, ...cancel.handlers, ...fakeMyVideos([]).handlers);
     const { user } = renderApp("/my-videos");
 
     await upload(user);
@@ -82,6 +83,7 @@ describe("the plus tile of my videos", () => {
     await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
     expect(state.completed).toBe(0);
     expect(screen.queryByText("Cats on a roof")).not.toBeInTheDocument();
+    await expect.poll(() => cancel.state.cancelled).toEqual(["video-1"]); // it no longer counts against the quota
   });
 
   it("keeps the tile as processing until the service lists the video, then shows the video instead", async () => {

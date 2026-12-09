@@ -1,10 +1,12 @@
+import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { config } from "@/config";
 import { useSession } from "@/features/auth/session-store";
-import { uploadVideo } from "@/features/upload/upload";
+import { discardUpload, uploadVideo } from "@/features/upload/upload";
 
 import { server } from "../../mocks/server";
-import { fakeUploading } from "../../mocks/uploading";
+import { fakeCancelUpload, fakeUploading } from "../../mocks/uploading";
 
 // 10 bytes in parts of 4: 4 + 4 + 2
 const file = () =>
@@ -219,5 +221,48 @@ describe("uploading a video", () => {
 
     expect(result).toEqual({ ok: false, reason: "cancelled" });
     expect(localStorage.getItem("upload:cats.mp4:10:0")).toBe("video-1");
+  });
+});
+
+describe("telling which upload it is", () => {
+  it("names the upload as soon as it is started, before the first part goes", async () => {
+    const { handlers, state } = fakeUploading({ partSize: 4 });
+    server.use(...handlers);
+    const told: { id: string; puts: number }[] = [];
+
+    await uploadVideo({
+      file: file(),
+      ...video,
+      ...quickly,
+      onStarted: (id) => told.push({ id, puts: state.puts.length }),
+    });
+
+    expect(told).toEqual([{ id: "video-1", puts: 0 }]);
+  });
+});
+
+describe("giving up an upload", () => {
+  it.each([204, 404, 409, 503])(
+    "asks the service to drop it and forgets the file, whatever the answer (%i)",
+    async (status) => {
+      const { state, handlers } = fakeCancelUpload(status);
+      server.use(...handlers);
+      localStorage.setItem("upload:cats.mp4:10:0", "video-1");
+
+      await discardUpload("video-1", file());
+
+      expect(state.cancelled).toEqual(["video-1"]);
+      expect(state.authorizations).toEqual(["Bearer the-token"]);
+      expect(localStorage.getItem("upload:cats.mp4:10:0")).toBeNull();
+    },
+  );
+
+  it("does not fail when the service cannot be reached", async () => {
+    server.use(http.delete(`${config.videoUploadingUrl}/uploads/:id`, () => HttpResponse.error()));
+    localStorage.setItem("upload:cats.mp4:10:0", "video-1");
+
+    await expect(discardUpload("video-1", file())).resolves.toBeUndefined();
+
+    expect(localStorage.getItem("upload:cats.mp4:10:0")).toBeNull();
   });
 });

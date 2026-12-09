@@ -165,3 +165,18 @@ export function fakeRetry(status = 202) {
   ];
   return { state, handlers };
 }
+
+/** The author gives up an upload (a DELETE): which uploads were given up, and who asked. */
+export function fakeCancelUpload(status = 204) {
+  const state = { cancelled: [] as string[], authorizations: [] as (string | null)[] };
+  const handlers: RequestHandler[] = [
+    http.delete(`${config.videoUploadingUrl}/uploads/:id`, ({ params, request }) => {
+      state.cancelled.push(String(params["id"]));
+      state.authorizations.push(request.headers.get("Authorization"));
+      return status === 204
+        ? new HttpResponse(null, { status })
+        : HttpResponse.json({ detail: "no" }, { status });
+    }),
+  ];
+  return { state, handlers };
+}
