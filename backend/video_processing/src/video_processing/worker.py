@@ -29,6 +29,8 @@ async def run_worker(settings: WorkerSettings, media: MediaToolkit, stop: asynci
         lambda: datetime.now(UTC),
         ProcessingLimits(
             max_duration_seconds=settings.max_duration_minutes * 60,
+            max_pixels=settings.max_pixels,
+            max_frame_rate=settings.max_frame_rate,
             job_timeout_seconds=settings.job_timeout_minutes * 60,
             max_attempts=settings.max_attempts,
         ),
