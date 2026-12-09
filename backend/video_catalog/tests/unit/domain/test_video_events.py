@@ -122,11 +122,12 @@ def test_each_event_counts_in_the_version_and_the_first_time_of_ready_stays():
         ("too_long", False),
         ("too_large", False),
         ("source_missing", False),
-        ("a_reason_nobody_knows_yet", True),
+        ("a_reason_nobody_knows_yet", False),  # the same rule as `video_processing`: only what is known to help
     ],
 )
 def test_a_failure_says_whether_processing_the_video_again_could_help(reason, retryable):
-    """When the file itself is the problem (not a video, too long, gone) another try gives the same."""
+    """Only a failure that is not the fault of the file (the transcoding, the attempts) may be tried again: a reason
+    that nobody has classified yet is not offered, as `video_processing` would not do it."""
     video = Video.new(uuid7()).mark_failed(reason, "a message")
 
     assert video.failure_retryable is retryable
