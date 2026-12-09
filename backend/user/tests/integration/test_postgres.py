@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Callable
 from datetime import UTC, datetime
 from uuid import uuid7
@@ -69,3 +70,23 @@ async def test_leaving_without_a_commit_saves_nothing(unit_of_work):
 
     async with unit_of_work() as work:
         assert await work.profiles.find(profile.user_id) is None
+
+
+async def test_a_profile_that_is_looked_at_to_be_changed_is_held_until_the_change_is_done(unit_of_work):
+    profile = Profile.first(uuid7(), NOW)
+    async with unit_of_work() as work:
+        await work.profiles.add_if_absent(profile)
+        await work.commit()
+
+    async def looks_to_change() -> Profile | None:
+        async with unit_of_work() as second:
+            return await second.profiles.find(profile.user_id, lock=True)
+
+    async with unit_of_work() as first:
+        await first.profiles.find(profile.user_id, lock=True)
+        waiting = asyncio.create_task(looks_to_change())
+        done, _ = await asyncio.wait({waiting}, timeout=0.5)
+        assert not done  # the second one waits for the first: it must see what the first changed
+        await first.commit()
+
+    assert await asyncio.wait_for(waiting, timeout=5) == profile

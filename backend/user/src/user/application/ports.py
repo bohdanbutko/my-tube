@@ -7,7 +7,9 @@ from user.domain.profile import Profile
 
 
 class ProfileRepository(Protocol):
-    async def find(self, user_id: UUID) -> Profile | None: ...
+    async def find(self, user_id: UUID, lock: bool = False) -> Profile | None:
+        """`lock`: the row is held until the end of the transaction, for a change that depends on what is read."""
+        ...
 
     async def add_if_absent(self, profile: Profile) -> None:
         """Saves a new profile; one that is there already (the same event twice) is left as it is."""
