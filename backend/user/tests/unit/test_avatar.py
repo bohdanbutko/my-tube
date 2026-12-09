@@ -171,3 +171,16 @@ async def test_a_storage_that_cannot_delete_does_not_undo_the_new_avatar(start, 
     new = (await confirm(ADA, await sent(start, storage))).avatar_key
 
     assert await avatar_of(database, ADA) == new
+
+
+async def test_when_the_profile_cannot_be_saved_the_copy_of_the_picture_is_not_left_behind(
+    start, storage, database, profiles
+):
+    sent_key = await sent(start, storage)
+    failing = ConfirmAvatar(lambda: InMemoryUnitOfWork(database, commit_fails=True), storage, lambda: NOW)
+
+    with pytest.raises(ConnectionError):
+        await failing(ADA, sent_key)
+
+    assert pictures_of(storage, ADA) == []  # nothing points to it, and every failed try would leave another
+    assert await avatar_of(database, ADA) is None
