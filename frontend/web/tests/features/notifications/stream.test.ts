@@ -97,3 +97,31 @@ describe("following the notifications", () => {
     expect(onEvent).not.toHaveBeenCalled();
   });
 });
+
+describe("when the service cannot be reached", () => {
+  it("waits longer after every failure instead of asking at the same pace for as long as it lasts", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    useSession.getState().setSignedIn("the-token");
+    let attempts = 0;
+    server.use(
+      http.get(`${config.notificationUrl}/notifications/stream`, () => {
+        attempts += 1;
+        return new HttpResponse(null, { status: 503 });
+      }),
+    );
+    const controller = new AbortController();
+
+    const running = follow({
+      signal: controller.signal,
+      retryMs: 1000,
+      maxRetryMs: 8000,
+      onEvent: () => {},
+    });
+    await vi.advanceTimersByTimeAsync(3500); // tries at 0, 1 s, 3 s (pauses of 1 s and 2 s); an even pace would make 4
+    controller.abort();
+    await running;
+
+    expect(attempts).toBe(3);
+    vi.useRealTimers();
+  });
+});
