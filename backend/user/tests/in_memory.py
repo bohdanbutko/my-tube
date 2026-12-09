@@ -22,7 +22,7 @@ class InMemoryProfiles:
         self._database = database
         self.staged: dict[UUID, Profile] = {}
 
-    async def find(self, user_id: UUID) -> Profile | None:
+    async def find(self, user_id: UUID, lock: bool = False) -> Profile | None:
         return {**self._database.profiles, **self.staged}.get(user_id)
 
     async def add_if_absent(self, profile: Profile) -> None:

@@ -12,8 +12,9 @@ class PostgresProfiles:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def find(self, user_id: UUID) -> Profile | None:
-        row = (await self._session.execute(select(profiles).where(profiles.c.user_id == user_id))).mappings().first()
+    async def find(self, user_id: UUID, lock: bool = False) -> Profile | None:
+        query = select(profiles).where(profiles.c.user_id == user_id)
+        row = (await self._session.execute(query.with_for_update() if lock else query)).mappings().first()
         if row is None:
             return None
         return Profile(row["user_id"], row["display_name"], row["bio"], row["avatar_key"], row["created_at"])

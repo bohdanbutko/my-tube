@@ -35,7 +35,7 @@ class ConfirmAvatar:
         avatar_key = f"{user_id}/{uuid7()}"
         await self._storage.copy(key, avatar_key)
         async with self._unit_of_work() as work:
-            profile = await work.profiles.find(user_id) or Profile.first(user_id, self._now())
+            profile = await work.profiles.find(user_id, lock=True) or Profile.first(user_id, self._now())
             changed = profile.with_avatar(avatar_key)
             await work.profiles.save(changed)
             await work.commit()
