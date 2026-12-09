@@ -38,7 +38,14 @@ async def run_consumer(
     `auth_http` is the HTTP client that asks `auth`; the tests give one with a fake `auth` behind it."""
     engine = create_async_engine(settings.database_url)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
-    mailer = SmtpMailer(settings.smtp_host, settings.smtp_port, settings.mail_from)
+    mailer = SmtpMailer(
+        settings.smtp_host,
+        settings.smtp_port,
+        settings.mail_from,
+        security=settings.smtp_security,
+        username=settings.smtp_username,
+        password=settings.smtp_password.get_secret_value() if settings.smtp_password else None,
+    )
     http = auth_http or httpx.AsyncClient(timeout=AUTH_TIMEOUT)
     auth = AuthClient(settings.auth_url, http, settings.auth_client_id, settings.auth_client_secret.get_secret_value())
     notifications = Notifications(lambda: PostgresUnitOfWork(sessions), mailer, auth)
