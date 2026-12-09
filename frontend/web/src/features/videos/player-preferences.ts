@@ -23,6 +23,14 @@ export function loadPreferences(): Preferences {
   }
 }
 
+export function forgetPreferences(): void {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // the storage is off: there is nothing kept
+  }
+}
+
 export function savePreferences(preferences: Preferences): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(preferences));
