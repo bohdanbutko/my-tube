@@ -37,6 +37,10 @@ class WorkerSettings(BaseSettings):
     storage_secret_key: SecretStr
     processed_bucket: str = "processed-videos"
     max_duration_minutes: float = 30  # a longer video fails with the reason too_long
+    # A picture with more pixels (the default is 3840x2160) or more frames a second fails with the reason too_large: a
+    # file from a stranger must not keep the worker busy for the whole attempt.
+    max_pixels: int = 3840 * 2160
+    max_frame_rate: float = 60
     # How long a stop lets the job in hand go on before it is given back. It must be shorter than the grace period of
     # the container (stop_grace_period in Compose), or the container is killed in the middle of the give-back.
     grace_seconds: float = 25

@@ -26,6 +26,8 @@ class Outcome(StrEnum):
 @dataclass(frozen=True)
 class ProcessingLimits:
     max_duration_seconds: float  # of a video
+    max_pixels: int  # of a frame
+    max_frame_rate: float
     job_timeout_seconds: float  # of one attempt
     max_attempts: int
 
@@ -113,6 +115,8 @@ class ProcessVideo:
             if info.duration_seconds > self._limits.max_duration_seconds:
                 limit = self._limits.max_duration_seconds / 60
                 raise UnplayableMedia(FailureReason.TOO_LONG, f"the video is longer than {limit:g} minutes")
+            if info.width * info.height > self._limits.max_pixels or info.frame_rate > self._limits.max_frame_rate:
+                raise UnplayableMedia(FailureReason.TOO_LARGE, "the video has too large a picture or too many frames")
             transcoded = await self._media.transcode(source, info, output)
             # Every run has keys of its own: a file under a key never changes, which is what lets a browser keep it for
             # good, and a video that is processed again must not write over the files a browser may already have.
