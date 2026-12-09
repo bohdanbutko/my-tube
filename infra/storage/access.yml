@@ -42,4 +42,4 @@ users:
   - name: user
     access_key_env: USER_STORAGE_ACCESS_KEY
     secret_key_env: USER_STORAGE_SECRET_KEY
-    grants: [{bucket: avatars, access: [read, write]}]
+    grants: [{bucket: avatars, access: [read, write, delete]}]

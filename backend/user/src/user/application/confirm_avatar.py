@@ -1,11 +1,14 @@
+import logging
 from collections.abc import Callable
 from datetime import datetime
 from uuid import UUID
 
-from user.application.errors import AvatarNotUploaded, InvalidAvatar
+from user.application.errors import AvatarNotUploaded, InvalidAvatar, StorageUnavailable
 from user.application.ports import AvatarStorage, UnitOfWork
 from user.application.start_avatar_upload import MAX_AVATAR_SIZE
 from user.domain.profile import Profile
+
+log = logging.getLogger(__name__)
 
 
 class ConfirmAvatar:
@@ -32,4 +35,14 @@ class ConfirmAvatar:
             changed = profile.with_avatar(key)
             await work.profiles.save(changed)
             await work.commit()
+        if profile.avatar_key not in (None, key):
+            await self._delete_old(profile.avatar_key)
         return changed
+
+    async def _delete_old(self, key: str) -> None:
+        """Nothing points to the picture the user had before. The new avatar is set already, so a storage that cannot
+        delete it is only logged: the user has what they asked for."""
+        try:
+            await self._storage.delete(key)
+        except StorageUnavailable:
+            log.warning("the old avatar %s could not be deleted", key)
