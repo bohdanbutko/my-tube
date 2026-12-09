@@ -1,9 +1,10 @@
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { config } from "@/config";
-import { logIn, logOut, signUp, startSession } from "@/features/auth/session";
+import { logIn, logOut, refreshSession, signUp, startSession } from "@/features/auth/session";
 import { useSession } from "@/features/auth/session-store";
+import { usePending } from "@/features/upload/pending-uploads";
 import { queryClient } from "@/lib/query-client";
 
 import { server } from "../../mocks/server";
@@ -56,6 +57,33 @@ describe("starting the session", () => {
     await Promise.all([startSession(), startSession()]);
 
     expect(asked).toBe(1);
+  });
+});
+
+describe("renewing the token of a user who is signed in", () => {
+  beforeEach(() => useSession.getState().setSignedIn("the-old-token"));
+
+  it.each([
+    ["the network drops", () => HttpResponse.error()],
+    ["auth is down", () => HttpResponse.json({}, { status: 503 })],
+    ["auth says too many attempts", () => HttpResponse.json({}, { status: 429 })],
+  ])("keeps the user signed in when %s: the cookie may still be good", async (_, answer) => {
+    server.use(http.post(url("/refresh"), answer));
+
+    expect(await refreshSession()).toBe(false);
+
+    expect(useSession.getState()).toMatchObject({
+      status: "signed-in",
+      accessToken: "the-old-token",
+    });
+  });
+
+  it("signs the user out when auth says the cookie is no good", async () => {
+    server.use(http.post(url("/refresh"), () => HttpResponse.json({}, { status: 401 })));
+
+    expect(await refreshSession()).toBe(false);
+
+    expect(useSession.getState().status).toBe("guest");
   });
 });
 
@@ -169,6 +197,37 @@ describe("logging out", () => {
     expect(asked).toBe(true);
     expect(useSession.getState()).toMatchObject({ status: "guest", accessToken: null });
     expect(queryClient.getQueryData(["videos"])).toBeUndefined();
+  });
+
+  it("forgets what the browser kept for the user", async () => {
+    useSession.getState().setSignedIn("t");
+    localStorage.setItem("player-preferences", '{"volume":0.5,"muted":false}');
+    localStorage.setItem("upload:cats.mp4:10:0", "video-1");
+    localStorage.setItem("something-else", "stays");
+    usePending.setState({
+      items: [
+        {
+          id: "p1",
+          ownerId: "u1",
+          title: "Cats",
+          description: "",
+          fileName: "cats.mp4",
+          status: "interrupted",
+          uploaded: 1,
+          total: 10,
+          startedAt: 0,
+        },
+      ],
+    });
+    server.use(http.post(url("/logout"), () => new HttpResponse(null, { status: 204 })));
+
+    await logOut();
+
+    expect(usePending.getState().items).toEqual([]);
+    expect(localStorage.getItem("pending-uploads")).toBe("[]");
+    expect(localStorage.getItem("player-preferences")).toBeNull();
+    expect(localStorage.getItem("upload:cats.mp4:10:0")).toBeNull();
+    expect(localStorage.getItem("something-else")).toBe("stays");
   });
 
   it("logs out here even when the service could not be told", async () => {

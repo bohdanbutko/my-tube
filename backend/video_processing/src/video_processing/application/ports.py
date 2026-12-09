@@ -65,6 +65,7 @@ class MediaInfo:
     duration_seconds: float
     width: int
     height: int
+    frame_rate: float = 0  # 0 when the file does not say; it is then not held against the limit
 
 
 @dataclass(frozen=True)

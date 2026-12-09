@@ -17,7 +17,7 @@ from video_catalog.domain.events import (
 from video_catalog.domain.player_data import PlayerData
 
 # The reasons (of `video_processing`) for which the file itself is the problem: processing it again gives the same.
-PERMANENT_FAILURES = frozenset({"not_a_video", "too_long", "source_missing"})
+PERMANENT_FAILURES = frozenset({"not_a_video", "too_long", "too_large", "source_missing"})
 
 
 MAX_TITLE_LENGTH = 100  # as at the upload (`video_uploading`)

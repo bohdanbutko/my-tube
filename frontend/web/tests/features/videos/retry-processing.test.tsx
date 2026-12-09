@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const NOT_HELPED = ["not_a_video", "too_long"];
+const NOT_HELPED = ["not_a_video", "too_long", "too_large"];
 
 describe("a video that failed, in my videos", () => {
   it("says so too when the request does not get through at all", async () => {

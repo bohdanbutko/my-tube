@@ -17,7 +17,13 @@ from video_processing.domain.events import FailureReason, Rendition, VideoFailed
 from video_processing.domain.job import JobStatus, TranscodingJob
 
 PROCESSED = "processed-videos"
-LIMITS = ProcessingLimits(max_duration_seconds=30 * 60, job_timeout_seconds=60 * 60, max_attempts=3)
+LIMITS = ProcessingLimits(
+    max_duration_seconds=30 * 60,
+    max_pixels=3840 * 2160,
+    max_frame_rate=60,
+    job_timeout_seconds=60 * 60,
+    max_attempts=3,
+)
 
 
 @pytest.fixture
@@ -191,12 +197,42 @@ async def test_a_file_that_cannot_be_turned_into_a_video_fails_the_job_with_the_
 
 async def test_a_video_that_is_too_long_fails_before_any_work_is_done(process, database, storage, media):
     video_id = a_queued_job(database, storage)
-    media.info = INFO.__class__(duration_seconds=31 * 60, width=1920, height=1080)
+    media.info = replace(INFO, duration_seconds=31 * 60)
 
     await process()(video_id, redelivered=False)
 
     assert database.jobs[video_id].failure_reason == "too_long"
     assert media.transcoded == 0
+
+
+@pytest.mark.parametrize(
+    "size",
+    [
+        dict(width=7680, height=4320, frame_rate=30),
+        dict(width=2160, height=3840, frame_rate=240),
+    ],
+    ids=["8k", "4k-at-240-frames"],
+)
+async def test_a_video_with_more_pixels_or_frames_than_the_limits_allow_fails_before_any_work_is_done(
+    process, database, storage, media, size
+):
+    video_id = a_queued_job(database, storage)
+    media.info = replace(INFO, **size)
+
+    outcome = await process()(video_id, redelivered=False)
+
+    assert outcome == Outcome.DONE
+    assert database.jobs[video_id].failure_reason == "too_large"
+    assert media.transcoded == 0
+
+
+async def test_a_video_at_the_limits_is_processed(process, database, storage, media):
+    video_id = a_queued_job(database, storage)
+    media.info = replace(INFO, width=3840, height=2160, frame_rate=60)
+
+    await process()(video_id, redelivered=False)
+
+    assert database.jobs[video_id].status == JobStatus.READY
 
 
 async def test_a_raw_file_that_is_not_in_the_storage_fails_the_job(process, database, storage):

@@ -1,5 +1,8 @@
 import { authClient } from "@/api/auth/client";
 import { fieldErrors } from "@/api/validation-errors";
+import { usePending } from "@/features/upload/pending-uploads";
+import { forgetUploads } from "@/features/upload/upload-record";
+import { forgetPreferences } from "@/features/videos/player-preferences";
 import { queryClient } from "@/lib/query-client";
 
 import { useSession } from "./session-store";
@@ -30,15 +33,21 @@ export function refreshSession(): Promise<boolean> {
 
 async function renew(): Promise<boolean> {
   try {
-    const { data } = await authClient.POST("/refresh");
+    const { data, response } = await authClient.POST("/refresh");
     if (data) {
       useSession.getState().setSignedIn(data.access_token);
       return true;
     }
+    if (response.status === 401) {
+      useSession.getState().setGuest(); // the cookie is no good: that is an answer
+      return false;
+    }
   } catch {
-    // auth cannot be reached: nobody can be signed in
+    // no answer: see below
   }
-  useSession.getState().setGuest();
+  // The network dropped, auth is down, or it asked to wait: that says nothing about the cookie, and a user who is signed in
+  // stays so (the next request tries again). Only a start with no answer has no user to keep.
+  if (useSession.getState().status !== "signed-in") useSession.getState().setGuest();
   return false;
 }
 
@@ -82,6 +91,10 @@ export async function logOut(): Promise<void> {
   }
   useSession.getState().setGuest();
   queryClient.clear();
+  // What the browser kept for the user stays on a shared computer after the log-out unless it is removed here.
+  usePending.getState().clear();
+  forgetUploads();
+  forgetPreferences();
 }
 
 function refusal(status: number, error: unknown): AuthResult {
