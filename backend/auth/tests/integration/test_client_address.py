@@ -13,12 +13,13 @@ async def address_seen(*, peer: str, trusted: str, headers: dict[str, str]) -> s
     """What the limits see as the address, with the proxy headers handled as uvicorn does when it is told which proxies
     to trust (`FORWARDED_ALLOW_IPS`)."""
     app = FastAPI()
+    app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=trusted)
 
     @app.get("/")
     async def address(request: Request) -> str:
         return address_of(request)
 
-    transport = httpx.ASGITransport(app=ProxyHeadersMiddleware(app, trusted_hosts=trusted), client=(peer, 1234))
+    transport = httpx.ASGITransport(app=app, client=(peer, 1234))
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         return (await client.get("/", headers=headers)).json()
 
