@@ -86,3 +86,34 @@ async def test_when_auth_is_down_and_no_key_is_known_the_error_says_so():
 
     with pytest.raises(JwksUnavailable):  # not UnknownKey: a service must answer 503, not 401
         await jwks.key_for("any")
+
+
+async def test_when_auth_is_down_and_no_key_is_known_it_is_not_asked_again_before_the_minimum_interval():
+    auth, clock = FakeAuth(SigningKey()), Clock()
+    auth.down = True
+    jwks = client_for(auth, clock)
+
+    for _ in range(20):
+        with pytest.raises(JwksUnavailable):  # every request says "cannot be checked now", none says "unknown key"
+            await jwks.key_for("any")
+
+    assert auth.requests == 1  # not one request of `auth` for each request that came
+
+    clock.advance(MIN_INTERVAL + 1)
+    with pytest.raises(JwksUnavailable):
+        await jwks.key_for("any")
+    assert auth.requests == 2
+
+
+async def test_when_auth_comes_back_the_keys_are_found_after_the_minimum_interval():
+    key = SigningKey()
+    auth, clock = FakeAuth(key), Clock()
+    auth.down = True
+    jwks = client_for(auth, clock)
+    with pytest.raises(JwksUnavailable):
+        await jwks.key_for(key.kid)
+
+    auth.down = False
+    clock.advance(MIN_INTERVAL + 1)
+
+    assert (await jwks.key_for(key.kid))["kid"] == key.kid

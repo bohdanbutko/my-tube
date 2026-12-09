@@ -21,6 +21,7 @@ paths:
 - **Events:** `mytube.events.handled{topic,type,result}` (`handled`, `dead_lettered`) and `mytube.events.retried{topic,type}` of `KafkaEventConsumer`.
 - **The outbox:** `mytube.outbox.unpublished`, a gauge with the number of events saved and not published yet, measured after every run of the publisher (a growing number means the broker is down).
 - **The publisher itself (E14-S4, 0.11.0):** `mytube.outbox.oldest_unpublished_age` (how many seconds the oldest unpublished event has waited) and `mytube.outbox.last_run_age` (seconds since the loop of the publisher last went round). Both are worked out when read, so a publisher that hangs shows them growing instead of freezing. Each run also touches the file `OutboxPublisherConfig.heartbeat_file` (default `/tmp/outbox-publisher.alive`): a liveness probe looks at its age.
+- **The retention of the outbox (0.14.0):** every `purge_interval` (1 hour) the publisher deletes the events that were published more than `retention` ago (`OutboxPublisher(retention=timedelta(days=7))`, `OutboxPublisherConfig.retention`; `None` keeps everything). An event that is not published is never deleted. Without it the table of every service grew for ever.
 - In Prometheus these are `http_server_duration_milliseconds_*`, `mytube_events_handled_total`, `mytube_events_retried_total`, `mytube_outbox_unpublished`, `mytube_outbox_oldest_unpublished_age_seconds`, and `mytube_outbox_last_run_age_seconds`, with the service in the `service_name` label.
 
 # The login to Kafka (E12-S7, 0.10.0)
