@@ -5,7 +5,10 @@
 
 # Every project: a directory (at most two levels below the root) that has a mise.toml of its own.
 all_projects() {
-  ls -d ./*/mise.toml ./*/*/mise.toml 2>/dev/null | xargs -n1 dirname | sed 's#^\./##' | sort
+  local file
+  for file in ./*/mise.toml ./*/*/mise.toml; do
+    [ -e "$file" ] && dirname "$file"
+  done | sed 's#^\./##' | sort
 }
 
 projects_with_task() {
