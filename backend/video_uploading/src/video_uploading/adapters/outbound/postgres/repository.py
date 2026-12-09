@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from video_uploading.adapters.outbound.postgres.tables import uploads
@@ -30,7 +30,21 @@ class PostgresUploadRepository:
         )
 
     async def update(self, upload: Upload) -> None:
-        await self._session.execute(update(uploads).where(uploads.c.id == upload.id).values(status=upload.status.value))
+        await self._session.execute(
+            update(uploads)
+            .where(uploads.c.id == upload.id)
+            .values(status=upload.status.value, retry_requests=upload.retry_requests)
+        )
+
+    async def count_by_author(
+        self, author_id: UUID, since: datetime | None = None, status: UploadStatus | None = None
+    ) -> int:
+        query = select(func.count()).select_from(uploads).where(uploads.c.author_id == author_id)
+        if since is not None:
+            query = query.where(uploads.c.created_at >= since)
+        if status is not None:
+            query = query.where(uploads.c.status == status.value)
+        return (await self._session.execute(query)).scalar_one()
 
     async def delete_started_before(self, moment: datetime) -> int:
         result = await self._session.execute(
@@ -56,4 +70,5 @@ class PostgresUploadRepository:
             storage_upload_id=row["storage_upload_id"],
             status=UploadStatus(row["status"]),
             created_at=row["created_at"],
+            retry_requests=row["retry_requests"],
         )

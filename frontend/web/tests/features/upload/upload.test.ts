@@ -195,6 +195,14 @@ describe("uploading a video", () => {
     });
   });
 
+  it("says so when the account has used what it may ask, and does not go on as if the net had dropped", async () => {
+    server.use(...fakeUploading({ partSize: 4, tooManyUploads: true }).handlers);
+
+    const result = await uploadVideo({ file: file(), ...video, ...quickly });
+
+    expect(result).toEqual({ ok: false, reason: "too-many" });
+  });
+
   it("stops when it is cancelled, and the upload can be continued later", async () => {
     let release = () => {};
     const until = new Promise<void>((resolve) => (release = resolve));

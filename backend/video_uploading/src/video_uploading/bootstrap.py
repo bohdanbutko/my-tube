@@ -55,6 +55,9 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
         content_types=frozenset(settings.content_types),
         max_parts_per_request=settings.max_parts_per_request,
         part_url_lifetime=settings.part_url_lifetime,
+        max_open_uploads=settings.max_open_uploads,
+        max_uploads_per_day=settings.max_uploads_per_day,
+        max_retry_requests=settings.max_retry_requests,
     )
     http = jwks_http or httpx.AsyncClient(timeout=JWKS_TIMEOUT)
     verifier = JwtVerifier(JwksClient(settings.jwks_url, http), settings.jwt_issuer, settings.jwt_audience)
@@ -83,7 +86,7 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
             SignParts(unit_of_work, storage, _now, limits),
             GetUpload(unit_of_work, storage),
             CompleteUpload(unit_of_work, storage),
-            RetryProcessing(unit_of_work),
+            RetryProcessing(unit_of_work, limits),
         )
     )
 

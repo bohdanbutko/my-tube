@@ -1,8 +1,9 @@
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID, uuid7
 
+from video_uploading.application.errors import QuotaExceeded
 from video_uploading.application.limits import UploadLimits
 from video_uploading.application.ports import ObjectStorage, UnitOfWork
 from video_uploading.domain.details import Description, Title
@@ -39,6 +40,7 @@ class StartUpload:
         if not 1 <= size <= self._limits.max_size:
             raise InvalidUpload("size", f"a file has 1 to {self._limits.max_size} bytes")
 
+        await self._check_quota(author_id)
         video_id = uuid7()
         upload = Upload(
             id=video_id,
@@ -60,3 +62,14 @@ class StartUpload:
             await unit_of_work.uploads.add(upload)
             await unit_of_work.commit()
         return StartedUpload(video_id, upload.part_size, upload.parts_count)
+
+    async def _check_quota(self, author_id: UUID) -> None:
+        """Every upload costs storage until it is sent or the bucket drops it. Checked before the storage is asked, so
+        a refused one leaves nothing behind. Two starts at the same moment may both pass: the limit is about a
+        crowd, not about the last one."""
+        async with self._unit_of_work() as unit_of_work:
+            uploads = unit_of_work.uploads
+            open_now = await uploads.count_by_author(author_id, status=UploadStatus.STARTED)
+            in_a_day = await uploads.count_by_author(author_id, since=self._now() - timedelta(days=1))
+        if open_now >= self._limits.max_open_uploads or in_a_day >= self._limits.max_uploads_per_day:
+            raise QuotaExceeded

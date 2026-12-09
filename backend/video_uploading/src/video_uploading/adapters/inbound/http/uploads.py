@@ -74,9 +74,10 @@ def create_uploads_router(
     Account = Annotated[Principal, Depends(current_account)]  # noqa: N806
     not_found: Responses = {404: {"description": "No such upload, or it is somebody else's"}}
     storage_down: Responses = {503: {"description": "The object storage is not available"}}
+    too_many: Responses = {429: {"description": "The account has used what it may ask of the service"}}
     incomplete: Responses = {409: {"description": "Some parts are not uploaded; send them and ask again"}}
 
-    @router.post("", status_code=201, responses=storage_down)
+    @router.post("", status_code=201, responses=storage_down | too_many)
     async def start(request: StartUploadRequest, account: Account) -> UploadStarted:
         started = await start_upload(
             account.account_id, request.title, request.description, request.content_type, request.size
@@ -105,7 +106,7 @@ def create_uploads_router(
         await complete_upload(account.account_id, video_id)
         return UploadConfirmed(video_id=video_id, status="confirmed")
 
-    @router.post("/{video_id}/retry", status_code=202, responses=not_found)
+    @router.post("/{video_id}/retry", status_code=202, responses=not_found | too_many)
     async def retry(video_id: UUID, account: Account) -> None:
         """Asks for the processing of a sent video again. Whether that is possible is decided where the video was
         processed: a video that did not fail, or cannot be helped, is left as it is."""

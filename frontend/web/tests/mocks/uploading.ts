@@ -16,6 +16,8 @@ interface Options {
   forgetOnComplete?: number[];
   /** The service keeps forgetting them every time, however often they are sent again. */
   keepForgetting?: boolean;
+  /** The service refuses to start an upload: the account has used what it may ask (429). */
+  tooManyUploads?: boolean;
   /** The storage waits for this promise before it takes these parts, so a test can look at the middle. */
   hold?: { numbers: number[]; until: Promise<void> };
 }
@@ -56,6 +58,12 @@ export function fakeUploading(options: Options) {
             ],
           },
           { status: 422 },
+        );
+      }
+      if (options.tooManyUploads) {
+        return HttpResponse.json(
+          { detail: "Too many uploads or requests for this account" },
+          { status: 429 },
         );
       }
       state.started += 1;

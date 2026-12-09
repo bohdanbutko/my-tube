@@ -19,6 +19,9 @@ LIMITS = UploadLimits(
     content_types=frozenset({"video/mp4", "video/webm"}),
     max_parts_per_request=5,
     part_url_lifetime=timedelta(hours=1),
+    max_open_uploads=3,
+    max_uploads_per_day=5,
+    max_retry_requests=2,
 )
 
 
@@ -44,6 +47,19 @@ class InMemoryUploads:
 
     async def update(self, upload: Upload) -> None:
         self.staged[upload.id] = upload
+
+    async def count_by_author(
+        self, author_id: UUID, since: datetime | None = None, status: UploadStatus | None = None
+    ) -> int:
+        return len(
+            [
+                upload
+                for upload in self._database.uploads.values()
+                if upload.author_id == author_id
+                and (since is None or upload.created_at >= since)
+                and (status is None or upload.status == status)
+            ]
+        )
 
     async def delete_started_before(self, moment: datetime) -> int:
         old = [
