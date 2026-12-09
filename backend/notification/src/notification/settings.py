@@ -1,7 +1,7 @@
 from datetime import timedelta
 from typing import Literal, Self
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +16,10 @@ class Settings(BaseSettings):
 
     # The longest an open stream waits for the wake-up of a new entry before it looks anyway (a safety net and a beat).
     stream_wait_seconds: float = 10.0
+    # An open stream is checked for its token only when it is opened, so it ends after this long and the client comes
+    # back with a token that is still good (the access token lives 15 minutes). One account may keep a few open.
+    stream_max_seconds: float = Field(default=600.0, gt=0)
+    max_streams_per_account: int = Field(default=5, ge=1)
 
     model_config = SettingsConfigDict(env_prefix="NOTIFICATION_")
 

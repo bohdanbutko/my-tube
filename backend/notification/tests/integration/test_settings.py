@@ -1,4 +1,5 @@
 import pytest
+from pydantic import ValidationError
 from pydantic_settings import SettingsError
 
 from notification.settings import Settings
@@ -30,4 +31,12 @@ def test_cors_origins_must_be_json(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("NOTIFICATION_CORS_ORIGINS", "http://a.test")
 
     with pytest.raises(SettingsError):
+        Settings()
+
+
+@pytest.mark.parametrize("name", ["STREAM_MAX_SECONDS", "MAX_STREAMS_PER_ACCOUNT"])
+def test_a_limit_of_the_streams_that_is_not_positive_stops_the_start(monkeypatch: pytest.MonkeyPatch, name: str):
+    monkeypatch.setenv(f"NOTIFICATION_{name}", "0")
+
+    with pytest.raises(ValidationError, match=name.lower()):
         Settings()

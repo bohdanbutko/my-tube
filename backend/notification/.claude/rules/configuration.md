@@ -15,13 +15,15 @@ Environment variables with the `NOTIFICATION_` prefix, read once into `Settings`
 | --------------------------- | ---------------------------------- | ------- |
 | `NOTIFICATION_CORS_ORIGINS` | Allowed browser origins, JSON list | `[]`    |
 
-| Variable                           | Meaning                                                                                | Default       |
-| ---------------------------------- | -------------------------------------------------------------------------------------- | ------------- |
-| `NOTIFICATION_DATABASE_URL`        | SQLAlchemy URL of the service's Postgres (the stream)                                  | required      |
-| `NOTIFICATION_JWKS_URL`            | The keys of `auth` (`<auth>/.well-known/jwks.json`)                                    | required      |
-| `NOTIFICATION_JWT_ISSUER`          | The `iss` the tokens must have                                                         | `mytube-auth` |
-| `NOTIFICATION_JWT_AUDIENCE`        | The `aud` the tokens must have (the `AUTH_JWT_AUDIENCE` of `auth`)                     | `mytube`      |
-| `NOTIFICATION_STREAM_WAIT_SECONDS` | The longest an open stream waits for the wake-up of a new entry before it looks anyway | `10.0`        |
+| Variable                               | Meaning                                                                                           | Default       |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------- |
+| `NOTIFICATION_DATABASE_URL`            | SQLAlchemy URL of the service's Postgres (the stream)                                             | required      |
+| `NOTIFICATION_JWKS_URL`                | The keys of `auth` (`<auth>/.well-known/jwks.json`)                                               | required      |
+| `NOTIFICATION_JWT_ISSUER`              | The `iss` the tokens must have                                                                    | `mytube-auth` |
+| `NOTIFICATION_JWT_AUDIENCE`            | The `aud` the tokens must have (the `AUTH_JWT_AUDIENCE` of `auth`)                                | `mytube`      |
+| `NOTIFICATION_STREAM_WAIT_SECONDS`     | The longest an open stream waits for the wake-up of a new entry before it looks anyway            | `10.0`        |
+| `NOTIFICATION_STREAM_MAX_SECONDS`      | How long a stream stays open before the server ends it (the client reconnects with a fresh token) | `600.0`       |
+| `NOTIFICATION_MAX_STREAMS_PER_ACCOUNT` | Streams one account may have open at once in a process; the next is a 429                         | `5`           |
 
 The consumer has its own settings, `ConsumerSettings`:
 
