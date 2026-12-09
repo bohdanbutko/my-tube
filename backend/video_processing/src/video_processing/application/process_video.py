@@ -67,6 +67,8 @@ class ProcessVideo:
     async def __call__(self, video_id: UUID, redelivered: bool) -> Outcome:
         claimed = await self._claim(video_id, redelivered)
         if isinstance(claimed, Outcome):
+            if claimed == Outcome.DEAD:
+                await self._remove_every_run(video_id)
             return claimed
         try:
             async with asyncio.timeout(self._limits.job_timeout_seconds):
@@ -76,7 +78,10 @@ class ProcessVideo:
             raise
         except Exception as error:
             log.exception("an attempt at the job of the video %s failed", video_id)
-            return await self._attempt_failed(video_id, error)
+            outcome = await self._attempt_failed(video_id, error)
+            if outcome == Outcome.DEAD:
+                await self._remove_every_run(video_id)
+            return outcome
         return Outcome.DONE
 
     async def _claim(self, video_id: UUID, redelivered: bool) -> TranscodingJob | Outcome:
@@ -122,6 +127,13 @@ class ProcessVideo:
                 await self._storage.delete_prefix(self._processed_bucket, run_prefix)
         except StorageUnavailable:
             log.warning("the old files of the video %s could not be removed", video_id)
+
+    async def _remove_every_run(self, video_id: UUID) -> None:
+        """A job that failed for good has no result, so the catalog points to none of its files."""
+        try:
+            await self._storage.delete_prefix(self._processed_bucket, f"{video_id}/")
+        except StorageUnavailable:
+            log.warning("the files of the failed job of the video %s could not be removed", video_id)
 
     async def _transcode(self, job: TranscodingJob) -> tuple[VideoReady, str]:
         with self._work_dir() as directory:
