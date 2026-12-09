@@ -23,6 +23,7 @@ ACTIONS = {
         "s3:ListMultipartUploadParts",
         "s3:ListBucketMultipartUploads",
     ],
+    "delete": ["s3:DeleteObject", "s3:ListBucket"],  # a worker lists a prefix to find what to delete
     "all": ["s3:*"],
 }
 

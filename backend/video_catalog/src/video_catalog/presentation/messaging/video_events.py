@@ -92,9 +92,9 @@ def video_event_handlers(
 
     async def on_failed(event: EventEnvelope) -> None:
         p = event.payload
-        await failed(MarkVideoFailed(UUID(p["video_id"]), p["reason"], p["message"]))
+        await failed(MarkVideoFailed(UUID(p["video_id"]), p["reason"], p["message"], event.time))
 
     async def on_retry_requested(event: EventEnvelope) -> None:
-        await restart(RestartProcessing(UUID(event.payload["video_id"])))
+        await restart(RestartProcessing(UUID(event.payload["video_id"]), event.time))
 
     return {UPLOADED: on_uploaded, RETRY_REQUESTED: on_retry_requested, READY: on_ready, FAILED: on_failed}

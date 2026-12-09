@@ -24,7 +24,7 @@ from video_catalog.domain.player_data import PlayerData, Rendition
 type Data = dict[str, Any]
 
 # The latest version of the events that changed; any other event is at version 1.
-LATEST_VERSIONS = {"ProcessingFailed": 2}
+LATEST_VERSIONS = {"ProcessingFailed": 3}
 
 
 def _failed_1_to_2(data: Data) -> Data:
@@ -34,8 +34,16 @@ def _failed_1_to_2(data: Data) -> Data:
     return {**data, "retryable": data["reason"] not in permanent}
 
 
+def _failed_2_to_3(data: Data) -> Data:
+    """Version 3 added `at`, the time of the event; what was stored before has none."""
+    return {**data, "at": None}
+
+
 # (type, the version it upgrades from) -> the step to the next version
-UPCASTERS: dict[tuple[str, int], Callable[[Data], Data]] = {("ProcessingFailed", 1): _failed_1_to_2}
+UPCASTERS: dict[tuple[str, int], Callable[[Data], Data]] = {
+    ("ProcessingFailed", 1): _failed_1_to_2,
+    ("ProcessingFailed", 2): _failed_2_to_3,
+}
 
 
 def to_record(event: VideoEvent) -> tuple[str, int, Data]:
@@ -53,7 +61,12 @@ def to_record(event: VideoEvent) -> tuple[str, int, Data]:
         case DetailsChanged():
             data = {"title": event.title, "description": event.description}
         case ProcessingFailed():
-            data = {"reason": event.reason, "message": event.message, "retryable": event.retryable}
+            data = {
+                "reason": event.reason,
+                "message": event.message,
+                "retryable": event.retryable,
+                "at": event.at.isoformat() if event.at else None,
+            }
         case ProcessingRestarted():
             data = {}
     event_type = type(event).__name__
@@ -92,7 +105,8 @@ def from_record(event_type: str, version: int, stored: Data) -> VideoEvent:
         case "DetailsChanged":
             return DetailsChanged(data["title"], data["description"])
         case "ProcessingFailed":
-            return ProcessingFailed(data["reason"], data["message"], data["retryable"])
+            at = datetime.fromisoformat(data["at"]) if data["at"] else None
+            return ProcessingFailed(data["reason"], data["message"], data["retryable"], at)
         case "ProcessingRestarted":
             return ProcessingRestarted()
         case _:

@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from video_catalog.application.commands.change_video import change_video
@@ -9,6 +10,7 @@ from video_catalog.application.ports import UnitOfWork
 @dataclass(frozen=True)
 class RestartProcessing:
     video_id: UUID
+    requested_at: datetime | None = None  # the time of the request
 
 
 class RestartProcessingHandler:
@@ -19,4 +21,6 @@ class RestartProcessingHandler:
         self._unit_of_work = unit_of_work
 
     async def __call__(self, command: RestartProcessing) -> None:
-        await change_video(self._unit_of_work, command.video_id, lambda video: video.restart_processing())
+        await change_video(
+            self._unit_of_work, command.video_id, lambda video: video.restart_processing(command.requested_at)
+        )
