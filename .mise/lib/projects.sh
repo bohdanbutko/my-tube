@@ -1,7 +1,12 @@
 # shellcheck shell=bash
-# Shared by the `test`, `check`, and `format` tasks. A project is a directory (at most two levels below the root) whose
+# Shared by the `install`, `test`, `check`, and `format` tasks. A project is a directory (at most two levels below the root) whose
 # mise.toml defines the task itself: backend services, the frontend, a future mobile client, and so on.
 # The root tasks only discover and call them, so a new project needs no change here.
+
+# Every project: a directory (at most two levels below the root) that has a mise.toml of its own.
+all_projects() {
+  ls -d ./*/mise.toml ./*/*/mise.toml 2>/dev/null | xargs -n1 dirname | sed 's#^\./##' | sort
+}
 
 projects_with_task() {
   grep -l "^\[tasks.$1\]" ./*/mise.toml ./*/*/mise.toml 2>/dev/null | xargs -n1 dirname | sed 's#^\./##' | sort

@@ -17,7 +17,7 @@ The developer writes the code. The agent is a consultant.
 
 ## Git
 
-The point of the project is to work as on a real one, so even alone every change goes through a branch and a pull request, and nothing is pushed to `main` (decisions 0026 and 0046: a pull request is merged only after its checks pass; while GitHub Actions is off they are run locally with mise). A branch whose pull request is merged is never reused.
+The point of the project is to work as on a real one, so even alone every change goes through a branch and a pull request, and nothing is pushed to `main` (decision 0026: a pull request is merged only after all its checks pass; while GitHub Actions is off, as in decision 0046, they are run locally with mise). A branch whose pull request is merged is never reused.
 
 ## Where to find things
 
@@ -45,7 +45,7 @@ Read a file when the question touches its topic. Do not load everything up front
 
 Rules for specific parts of the code live in `rules/` and load automatically when matching files are read.
 
-Every project and sub-project (each service, the client, `libs/common`, `tests/e2e`) has the same shape: a short `CLAUDE.md` (what it is, its status, how to run and test it, a table of its rules, local specifics) and its details in its own `.claude/rules/*.md`. The `paths` of such a rule are relative to the folder of that project, and the rule loads when a file it describes is opened.
+Every project and sub-project (each service, the client, `libs/common`, `tests/e2e`) has the same shape: its own `mise.toml` with the tools it needs (0049), a short `CLAUDE.md` (what it is, its status, how to run and test it, a table of its rules, local specifics) and its details in its own `.claude/rules/*.md`. The `paths` of such a rule are relative to the folder of that project, and the rule loads when a file it describes is opened.
 
 ## General rules
 

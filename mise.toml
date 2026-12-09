@@ -1,10 +1,12 @@
+# Only what the tasks of the root need (the stack, the local cluster, the Kafka topics, the storage, the documents).
+# Every project (a service, the client, `libs/common`, `deploy`) lists the tools it needs in its own mise.toml, so that
+# it can be taken out of this repository and still work. The toolchain of Rust is in rust-toolchain.toml of its service.
 [tools]
-gh = "2.102.0"
-helm = "4.3.2"
+gh = "2.102.0" # the token of `stack:up` and `cluster:images`
+yq = "4.54.1" # the files of the topics and of the schemas
+uv = "0.12.21" # the tasks of the root are Python scripts
+python = "3.14.8"
+node = "24.21.0" # `npx oxfmt` of `docs-format`
+helm = "4.3.2" # the local cluster
 kind = "0.33.0"
 kubectl = "1.37.2"
-node = "24.21.0"
-python = "3.14.8"
-rust = "1.99.0"
-uv = "0.12.21"
-yq = "4.54.1"

@@ -2,10 +2,10 @@ name: video-streaming
 
 on:
   pull_request:
-    paths: ["backend/video_streaming/**", "mise.toml", ".github/workflows/video-streaming.yml"]
+    paths: ["backend/video_streaming/**", ".github/workflows/video-streaming.yml"]
   push:
     branches: [main]
-    paths: ["backend/video_streaming/**", "mise.toml", ".github/workflows/video-streaming.yml"]
+    paths: ["backend/video_streaming/**", ".github/workflows/video-streaming.yml"]
 
 permissions:
   contents: read
@@ -35,11 +35,10 @@ jobs:
 
       - name: Check that the version of Rust matches the Dockerfile
         run: |
-          rust_mise=$(sed -nE 's/^rust *=.*version *= *"([^"]+)".*/\1/p' mise.toml)
           rust_toolchain=$(sed -nE 's/^channel *= *"([^"]+)".*/\1/p' rust-toolchain.toml)
           rust_docker=$(sed -nE 's/^FROM rust:([0-9.]+)-slim.*/\1/p' Dockerfile)
-          echo "mise=$rust_mise toolchain=$rust_toolchain dockerfile=$rust_docker"
-          test -n "$rust_mise" -a "$rust_mise" = "$rust_toolchain" -a "$rust_mise" = "$rust_docker"
+          echo "toolchain=$rust_toolchain dockerfile=$rust_docker"
+          test -n "$rust_toolchain" -a "$rust_toolchain" = "$rust_docker"
 
       - name: Check
         run: mise run check

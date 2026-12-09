@@ -8,7 +8,7 @@ Result: every criterion has a proof. Two gaps were closed with tests (marked **c
 
 | Story | Criterion | Proof |
 | ----- | --------- | ----- |
-| S1 | `mise install` installs every tool | CI: each workflow installs the tools from `mise.toml` (`mise install`) |
+| S1 | `mise run install` installs the tools of the root and of every project | CI: each workflow installs the tools from the `mise.toml` of its project |
 | S2 | one command, every container healthy | CI `infra.yml`: `docker compose up --wait` of the infrastructure; Task: `stack:up` |
 | S3 | a trace and a log are visible in Grafana | CI `infra.yml`: "Send test telemetry through the collector" and "Check that the telemetry arrived"; Task: `otel-probe` |
 | S4 | an incompatible schema is rejected | CI `infra.yml` ("rejects an incompatible one", `FULL_TRANSITIVE`); Test: `libs/common` `test_a_breaking_change_is_refused_and_means_a_new_event_type` |

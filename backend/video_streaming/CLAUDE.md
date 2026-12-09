@@ -36,5 +36,5 @@ They live in `.claude/rules/` and load by themselves when you open the files the
 
 - The crate is a library (`src/lib.rs`: `app`, `authentication`, `files`, `jwks`, `object_path`, `settings`, `storage`, `token`) and a program (`src/main.rs`: logging, the settings, the server, the stop). The router is built by `app::router(&Settings, verifier)`, so the tests call it without a network (a stand-in of `auth` runs on a free port of the machine); the tests of the files start a real RustFS in a container, so Docker must run.
 - Unit tests that need private items stay inline in the modules (`#[cfg(test)]`); the tests of the HTTP behaviour are in `tests/`.
-- The versions of Rust are the same in `mise.toml`, `rust-toolchain.toml`, and the `FROM rust:` of the `Dockerfile` (CI checks it). `Cargo.lock` is committed.
+- The version of Rust is in `rust-toolchain.toml` only (with `rustfmt` and `clippy`); `mise.toml` asks mise to read it, and the `FROM rust:` of the `Dockerfile` must be the same (CI checks it). `Cargo.lock` is committed.
 - `libs/common` is Python and is not available here: whatever the service needs of it (the verification of the token) is written again.

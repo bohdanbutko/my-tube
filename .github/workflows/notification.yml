@@ -2,10 +2,10 @@ name: notification
 
 on:
   pull_request:
-    paths: ["backend/notification/**", "mise.toml", ".github/workflows/notification.yml", ".github/workflows/python-service.yml"]
+    paths: ["backend/notification/**", ".github/workflows/notification.yml", ".github/workflows/python-service.yml"]
   push:
     branches: [main]
-    paths: ["backend/notification/**", "mise.toml", ".github/workflows/notification.yml", ".github/workflows/python-service.yml"]
+    paths: ["backend/notification/**", ".github/workflows/notification.yml", ".github/workflows/python-service.yml"]
 
 permissions:
   contents: read

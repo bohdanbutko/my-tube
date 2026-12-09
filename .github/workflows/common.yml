@@ -2,10 +2,10 @@ name: common
 
 on:
   pull_request:
-    paths: ["libs/common/**", "mise.toml", ".github/workflows/common.yml"]
+    paths: ["libs/common/**", ".github/workflows/common.yml"]
   push:
     branches: [main]
-    paths: ["libs/common/**", "mise.toml", ".github/workflows/common.yml"]
+    paths: ["libs/common/**", ".github/workflows/common.yml"]
 
 permissions:
   contents: read

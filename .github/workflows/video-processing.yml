@@ -2,10 +2,10 @@ name: video-processing
 
 on:
   pull_request:
-    paths: ["backend/video_processing/**", "mise.toml", ".github/workflows/video-processing.yml", ".github/workflows/python-service.yml"]
+    paths: ["backend/video_processing/**", ".github/workflows/video-processing.yml", ".github/workflows/python-service.yml"]
   push:
     branches: [main]
-    paths: ["backend/video_processing/**", "mise.toml", ".github/workflows/video-processing.yml", ".github/workflows/python-service.yml"]
+    paths: ["backend/video_processing/**", ".github/workflows/video-processing.yml", ".github/workflows/python-service.yml"]
 
 permissions:
   contents: read
