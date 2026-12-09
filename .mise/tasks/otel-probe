@@ -1,9 +1,10 @@
 #!/usr/bin/env -S uv run --script
 # MISE description="Send one trace, one log, and one metric to the OTel Collector to check the observability stack"
 
+# The versions are those of libs/common (its uv.lock): a newer opentelemetry-sdk moved `LoggingHandler` and the probe broke.
 # /// script
 # requires-python = ">=3.14"
-# dependencies = ["opentelemetry-sdk", "opentelemetry-exporter-otlp-proto-http"]
+# dependencies = ["opentelemetry-sdk==1.45.1", "opentelemetry-exporter-otlp-proto-http==1.45.1"]
 # ///
 import logging
 import os
