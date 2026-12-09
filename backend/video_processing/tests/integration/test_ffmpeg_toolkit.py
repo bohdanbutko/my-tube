@@ -41,6 +41,24 @@ async def test_probe_tells_the_duration_and_the_size(tmp_path: Path, toolkit: Ff
 
     assert (info.width, info.height) == (640, 360)
     assert info.duration_seconds == pytest.approx(SECONDS, abs=0.5)
+    assert info.frame_rate == 25
+
+
+@pytest.mark.parametrize(
+    ("rate", "expected"),
+    [("30000/1001", pytest.approx(29.97, abs=0.01)), ("0/0", 0), ("25", 25), ("junk", 0)],
+    ids=["ntsc", "unknown", "whole", "junk"],
+)
+async def test_probe_tells_the_frame_rate_as_a_number_and_zero_when_it_is_not_known(
+    tmp_path: Path, rate: str, expected: float
+):
+    answer = (
+        '{"format": {"format_name": "mov,mp4", "duration": "4"}, "streams": [{"codec_type": "video", '
+        f'"width": 64, "height": 64, "avg_frame_rate": "{rate}"}}]}}'
+    )
+    toolkit = FfmpegToolkit(ffprobe=script(tmp_path / "ffprobe", f"echo '{answer}'"))
+
+    assert (await toolkit.probe(tmp_path / "source")).frame_rate == expected
 
 
 @pytest.mark.parametrize(

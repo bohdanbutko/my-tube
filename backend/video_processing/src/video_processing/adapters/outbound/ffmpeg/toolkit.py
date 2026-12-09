@@ -132,9 +132,18 @@ def _media_info(ffprobe_json: str) -> MediaInfo | None:
         duration = float(found["format"]["duration"])
         if video is None or duration <= 0:
             return None
-        return MediaInfo(duration, int(video["width"]), int(video["height"]))
+        return MediaInfo(duration, int(video["width"]), int(video["height"]), _frame_rate(video))
     except ValueError, KeyError, TypeError:
         return None
+
+
+def _frame_rate(video: dict) -> float:
+    """The average frames a second of a stream (`30000/1001`); 0 when ffprobe does not say."""
+    try:
+        numerator, _, denominator = str(video["avg_frame_rate"]).partition("/")
+        return float(numerator) / float(denominator or 1)
+    except ValueError, KeyError, ZeroDivisionError:
+        return 0
 
 
 def _master_playlist(renditions: list[RenditionFile]) -> str:

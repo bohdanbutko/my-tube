@@ -120,6 +120,7 @@ def test_each_event_counts_in_the_version_and_the_first_time_of_ready_stays():
         ("retries_exhausted", True),
         ("not_a_video", False),
         ("too_long", False),
+        ("too_large", False),
         ("source_missing", False),
         ("a_reason_nobody_knows_yet", True),
     ],
