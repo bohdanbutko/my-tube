@@ -21,12 +21,11 @@ class RegisterAccount:
         async with self._unit_of_work() as unit_of_work:
             if await unit_of_work.accounts.find_by_email(email_address):
                 raise EmailAlreadyRegistered
-            account = Account(
-                id=uuid7(),
-                email=email_address,
-                password_hash=await self._hasher.hash(plain_password.value),
-                created_at=self._now(),
-            )
+        # The connection is back in the pool before the slow hashing. Two sign-ups with the same email at the same
+        # moment both pass the check above: the constraint of the database stops the second one.
+        password_hash = await self._hasher.hash(plain_password.value)
+        async with self._unit_of_work() as unit_of_work:
+            account = Account(id=uuid7(), email=email_address, password_hash=password_hash, created_at=self._now())
             await unit_of_work.accounts.add(account)
             unit_of_work.events.add(UserRegistered(user_id=account.id))
             await unit_of_work.commit()

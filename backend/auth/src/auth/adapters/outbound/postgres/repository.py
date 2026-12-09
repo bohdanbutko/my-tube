@@ -119,6 +119,10 @@ class PostgresRefreshTokenRepository:
             .values(revoked_at=token.revoked_at, replaced_by=token.replaced_by)
         )
 
+    async def delete_expired(self, now: datetime) -> int:
+        result = await self._session.execute(delete(refresh_tokens).where(refresh_tokens.c.expires_at <= now))
+        return result.rowcount  # ty: ignore[unresolved-attribute]
+
     async def revoke_all_of(self, account_id: UUID, now: datetime) -> None:
         await self._session.execute(
             update(refresh_tokens)
@@ -142,6 +146,19 @@ class PostgresPasswordResetTokenRepository:
                 used_at=token.used_at,
             )
         )
+
+    async def is_usable(self, token_hash: str, now: datetime) -> bool:
+        query = select(password_reset_tokens.c.id).where(
+            password_reset_tokens.c.token_hash == token_hash,
+            password_reset_tokens.c.used_at.is_(None),
+            password_reset_tokens.c.expires_at > now,
+        )
+        return (await self._session.execute(query)).first() is not None
+
+    async def delete_expired(self, now: datetime) -> int:
+        expired = password_reset_tokens.c.expires_at <= now
+        result = await self._session.execute(delete(password_reset_tokens).where(expired))
+        return result.rowcount  # ty: ignore[unresolved-attribute]
 
     async def use(self, token_hash: str, now: datetime) -> PasswordResetToken | None:
         # One statement checks and spends: of two requests with the same link the second finds the token used.

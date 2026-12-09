@@ -27,12 +27,16 @@ from auth.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
 from auth.application.attempt_limits import (
     AttemptLimiter,
     CleanAttemptCounters,
+    LimitedChangeEmail,
+    LimitedChangePassword,
     LimitedLogin,
+    LimitedPasswordReset,
     LimitedRefresh,
     LimitedRegisterAccount,
 )
 from auth.application.change_email import ChangeEmail
 from auth.application.change_password import ChangePassword
+from auth.application.clean_expired_tokens import CleanExpiredTokens
 from auth.application.login import Login
 from auth.application.logout import Logout
 from auth.application.ports import Limit
@@ -84,25 +88,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limit(settings.refresh_max_failures_per_address),
     )
     logout = Logout(unit_of_work, _now)
-    change_password = ChangePassword(unit_of_work, hasher, _now)
-    change_email = ChangeEmail(unit_of_work, hasher)
-    request_password_reset = RequestPasswordReset(
-        unit_of_work, _now, settings.password_reset_lifetime, settings.password_reset_url
+    password_check_limit = limit(settings.password_check_max_failures)
+    change_password = LimitedChangePassword(ChangePassword(unit_of_work, hasher, _now), limiter, password_check_limit)
+    change_email = LimitedChangeEmail(ChangeEmail(unit_of_work, hasher), limiter, password_check_limit)
+    request_password_reset = LimitedPasswordReset(
+        RequestPasswordReset(unit_of_work, _now, settings.password_reset_lifetime, settings.password_reset_url),
+        limiter,
+        address_limit=limit(settings.password_reset_max_per_address),
+        email_limit=limit(settings.password_reset_max_per_email),
     )
     reset_password = ResetPassword(unit_of_work, hasher, _now)
     issue_service_token = IssueServiceToken(ConfiguredServiceClients(settings.service_clients), access_tokens)
     look_up_email = LookUpEmail(unit_of_work, access_tokens)
 
     clean_attempt_counters = CleanAttemptCounters(unit_of_work, _now, settings.attempt_window)
+    clean_expired_tokens = CleanExpiredTokens(unit_of_work, _now)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
-        interval = settings.attempt_cleanup_interval.total_seconds()
-        cleaning = asyncio.create_task(run_every(interval, clean_attempt_counters))
+        cleaning = [
+            asyncio.create_task(run_every(settings.attempt_cleanup_interval.total_seconds(), clean_attempt_counters)),
+            asyncio.create_task(run_every(settings.token_cleanup_interval.total_seconds(), clean_expired_tokens)),
+        ]
         yield
-        cleaning.cancel()
-        with suppress(asyncio.CancelledError):
-            await cleaning
+        for task in cleaning:
+            task.cancel()
+        for task in cleaning:
+            with suppress(asyncio.CancelledError):
+                await task
         await engine.dispose()
 
     app = FastAPI(lifespan=lifespan)

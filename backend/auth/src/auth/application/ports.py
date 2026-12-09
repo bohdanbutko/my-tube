@@ -69,6 +69,11 @@ class RefreshTokenRepository(Protocol):
         """Saves the revocation of a token that exists (the only thing about a token that changes)."""
         ...
 
+    async def delete_expired(self, now: datetime) -> int:
+        """Deletes the tokens whose time is over, revoked or not (a token that is used after it expired is refused
+        either way); how many. A revoked token that is still alive stays: its reuse is how a theft is told."""
+        ...
+
     async def revoke_all_of(self, account_id: UUID, now: datetime) -> None:
         """Revokes every token of the account that is not revoked yet: all its sessions end."""
         ...
@@ -76,6 +81,15 @@ class RefreshTokenRepository(Protocol):
 
 class PasswordResetTokenRepository(Protocol):
     async def add(self, token: PasswordResetToken) -> None: ...
+
+    async def is_usable(self, token_hash: str, now: datetime) -> bool:
+        """Whether a link would work now (not used, not old), without spending it: so a new password is not hashed,
+        which is slow, for a link that does not work."""
+        ...
+
+    async def delete_expired(self, now: datetime) -> int:
+        """Deletes the tokens whose time is over, used or not; how many."""
+        ...
 
     async def use(self, token_hash: str, now: datetime) -> PasswordResetToken | None:
         """Takes the token with this hash if it is not used and not expired, and marks it used, in one step: of two

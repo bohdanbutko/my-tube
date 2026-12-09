@@ -7,8 +7,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from mytube_common.http import invalid_field
 from pydantic import BaseModel, SecretStr
 
-from auth.application.change_email import ChangeEmail
-from auth.application.change_password import ChangePassword
+from auth.adapters.inbound.http.limits import TOO_MANY_ATTEMPTS
+from auth.application.attempt_limits import LimitedChangeEmail, LimitedChangePassword
 from auth.application.errors import EmailAlreadyRegistered, InvalidAccessToken, InvalidCredentials
 from auth.application.ports import AccessTokens
 from auth.domain.errors import InvalidEmail, InvalidPassword
@@ -48,13 +48,13 @@ def account_of_the_token(access_tokens: AccessTokens) -> Callable[..., UUID]:
 
 
 def create_account_router(
-    change_password: ChangePassword, change_email: ChangeEmail, access_tokens: AccessTokens
+    change_password: LimitedChangePassword, change_email: LimitedChangeEmail, access_tokens: AccessTokens
 ) -> APIRouter:
     """What a signed-in user does with their own account: the access token says which one."""
     router = APIRouter()
     current_account = account_of_the_token(access_tokens)
 
-    @router.post("/account/password", status_code=204, responses=REFUSED)
+    @router.post("/account/password", status_code=204, responses={**REFUSED, **TOO_MANY_ATTEMPTS})
     async def set_password(
         request: ChangePasswordRequest, account_id: Annotated[UUID, Depends(current_account)]
     ) -> Response:
@@ -68,7 +68,11 @@ def create_account_router(
             raise HTTPException(403, WRONG_PASSWORD) from error
         return Response(status_code=204)
 
-    @router.post("/account/email", status_code=204, responses={**REFUSED, 409: {"description": "The email is taken"}})
+    @router.post(
+        "/account/email",
+        status_code=204,
+        responses={**REFUSED, **TOO_MANY_ATTEMPTS, 409: {"description": "The email is taken"}},
+    )
     async def set_email(request: ChangeEmailRequest, account_id: Annotated[UUID, Depends(current_account)]) -> Response:
         try:
             await change_email(account_id, request.password.get_secret_value(), request.new_email)

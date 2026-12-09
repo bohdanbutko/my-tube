@@ -31,6 +31,10 @@ Environment variables with the `AUTH_` prefix, read once into `Settings` (`src/a
 | `AUTH_REFRESH_MAX_FAILURES_PER_ADDRESS` | Refreshes with a token that does not work, from one address                                      | `30`                                   |
 | `AUTH_ATTEMPT_WINDOW`          | The period in which the attempts are counted                                                             | `15 minutes`                           |
 | `AUTH_ATTEMPT_CLEANUP_INTERVAL` | How often the counters whose window and lock are over are deleted (a task of the service; I-51) | `1 hour` |
+| `AUTH_TOKEN_CLEANUP_INTERVAL` | How often the refresh tokens and the reset links whose time is over are deleted (a task of the service) | `1 hour` |
+| `AUTH_PASSWORD_CHECK_MAX_FAILURES` | Wrong current passwords for one account within the window, on `/account/password` and `/account/email` together, before it is locked (429) | `5` |
+| `AUTH_PASSWORD_RESET_MAX_PER_ADDRESS` | Requests for a link from one address within the window before it gets a 429 (Compose and the cluster set `1000` for e2e) | `10` |
+| `AUTH_PASSWORD_RESET_MAX_PER_EMAIL` | Links made for one email within the window; the later requests are dropped without a word (still 202) | `3` |
 | `AUTH_ATTEMPT_LOCKOUT`         | How long a locked email or address is refused (`429` with `Retry-After`)                                 | `15 minutes`                           |
 
 OpenTelemetry is configured by the standard variables, read by the SDK and not by `Settings`: `OTEL_SERVICE_NAME` (`auth`) and `OTEL_EXPORTER_OTLP_ENDPOINT` (the collector: `http://localhost:4318` when run on the host, `http://otel-collector:4318` in Compose, set in `compose.yml`). The tests set `OTEL_SDK_DISABLED=true`.

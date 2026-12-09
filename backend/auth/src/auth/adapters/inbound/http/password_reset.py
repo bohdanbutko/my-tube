@@ -1,9 +1,10 @@
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from mytube_common.http import invalid_field
 from pydantic import BaseModel, SecretStr
 
+from auth.adapters.inbound.http.limits import TOO_MANY_ATTEMPTS, address_of
+from auth.application.attempt_limits import LimitedPasswordReset
 from auth.application.errors import InvalidResetToken
-from auth.application.request_password_reset import RequestPasswordReset
 from auth.application.reset_password import ResetPassword
 from auth.domain.errors import InvalidPassword
 
@@ -18,15 +19,19 @@ class NewPasswordRequest(BaseModel):
 
 
 def create_password_reset_router(
-    request_password_reset: RequestPasswordReset, reset_password: ResetPassword
+    request_password_reset: LimitedPasswordReset, reset_password: ResetPassword
 ) -> APIRouter:
     router = APIRouter()
 
-    @router.post("/password-reset", status_code=202)
-    async def ask_for_a_link(request: PasswordResetRequest) -> Response:
+    @router.post("/password-reset", status_code=202, responses=TOO_MANY_ATTEMPTS)
+    async def ask_for_a_link(
+        request: PasswordResetRequest, http_request: Request, background: BackgroundTasks
+    ) -> Response:
         """The same answer for an email that is known and for one that is not: an email goes out only in the first case,
-        and nobody learns from the answer which emails are registered."""
-        await request_password_reset(request.email)
+        and nobody learns from the answer which emails are registered. The work is done after the answer, so it does
+        not take longer for an email that is known (the time would tell)."""
+        await request_password_reset.admit(address_of(http_request))
+        background.add_task(request_password_reset, request.email)
         return Response(status_code=202)
 
     @router.post(

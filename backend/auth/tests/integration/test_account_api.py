@@ -1,4 +1,5 @@
 import asyncio
+from datetime import timedelta
 
 import pytest
 from fastapi import FastAPI
@@ -15,9 +16,12 @@ from in_memory import (
 from mytube_common.http import register_validation_error_handler
 
 from auth.adapters.inbound.http.account import create_account_router
+from auth.adapters.inbound.http.limits import register_too_many_attempts_handler
+from auth.application.attempt_limits import AttemptLimiter, LimitedChangeEmail, LimitedChangePassword
 from auth.application.change_email import ChangeEmail
 from auth.application.change_password import ChangePassword
 from auth.application.login import Login
+from auth.application.ports import Limit
 from auth.application.register_account import RegisterAccount
 
 NEW_PASSWORD = "a brand new password"
@@ -33,8 +37,12 @@ class Service:
         self.register = RegisterAccount(self._work, self.hasher, lambda: NOW)
         app = FastAPI()
         register_validation_error_handler(app)
+        register_too_many_attempts_handler(app)
+        limiter, limit = AttemptLimiter(self._work, lambda: NOW), Limit(3, timedelta(minutes=15), timedelta(minutes=15))
         router = create_account_router(
-            ChangePassword(self._work, self.hasher, lambda: NOW), ChangeEmail(self._work, self.hasher), tokens
+            LimitedChangePassword(ChangePassword(self._work, self.hasher, lambda: NOW), limiter, limit),
+            LimitedChangeEmail(ChangeEmail(self._work, self.hasher), limiter, limit),
+            tokens,
         )
         app.include_router(router)
         self.client = TestClient(app)
@@ -121,3 +129,21 @@ def test_an_email_of_another_account_is_409(service: Service):
     )
 
     assert response.status_code == 409
+
+
+def test_too_many_wrong_passwords_lock_the_changes_and_the_right_one_is_then_refused_too(service: Service):
+    for _ in range(3):
+        wrong = service.client.post(
+            "/account/password",
+            headers=service.headers,
+            json={"current_password": "not the password", "new_password": NEW_PASSWORD},
+        )
+        assert wrong.status_code == 403
+
+    for path, body in (
+        ("/account/password", {"current_password": PASSWORD, "new_password": NEW_PASSWORD}),
+        ("/account/email", {"password": PASSWORD, "new_email": "new@example.com"}),
+    ):
+        refused = service.client.post(path, headers=service.headers, json=body)
+        assert refused.status_code == 429, path
+        assert int(refused.headers["retry-after"]) > 0
