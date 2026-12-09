@@ -3,12 +3,12 @@ import contextlib
 import logging
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from opentelemetry import metrics
 from opentelemetry.metrics import MeterProvider, Observation
-from sqlalchemy import RowMapping, func, select, update
+from sqlalchemy import RowMapping, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from mytube_common.events import EventEnvelope
@@ -19,7 +19,11 @@ logger = logging.getLogger(__name__)
 
 
 class OutboxPublisher:
-    """Publishes the events saved in the outbox to the broker, oldest first (0030)."""
+    """Publishes the events saved in the outbox to the broker, oldest first (0030).
+
+    An event that is published stays in the table for `retention` (to look at what was sent), and then it is deleted,
+    every `purge_interval` seconds; without it the table would grow for ever. An event that is not published is never
+    deleted. `retention=None` keeps everything."""
 
     def __init__(
         self,
@@ -30,6 +34,8 @@ class OutboxPublisher:
         meter_provider: MeterProvider | None = None,
         clock: Callable[[], float] = time.time,
         heartbeat_file: Path | None = None,
+        retention: timedelta | None = timedelta(days=7),
+        purge_interval: float = 3600.0,
     ):
         self._session_factory = session_factory
         self._broker = broker
@@ -37,6 +43,9 @@ class OutboxPublisher:
         self._interval = interval  # the pause, in seconds, when there is nothing to publish or a run failed
         self._clock = clock
         self._heartbeat_file = heartbeat_file  # touched by every run: a liveness probe looks at its age
+        self._retention = retention
+        self._purge_interval = purge_interval
+        self._last_purge: float | None = None
         self._waiting = 0
         self._oldest: datetime | None = None  # when the oldest event that is not published yet was made
         self._last_run = clock()
@@ -75,9 +84,31 @@ class OutboxPublisher:
             self._last_run = self._clock()
             if self._heartbeat_file:
                 self._heartbeat_file.touch()
+            await self._purge_when_due()
             if not full_batch:
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(stop.wait(), timeout=self._interval)
+
+    async def _purge_when_due(self) -> None:
+        now = self._clock()
+        if self._last_purge is not None and now - self._last_purge < self._purge_interval:
+            return
+        self._last_purge = now
+        try:
+            if deleted := await self.purge_published():
+                logger.info("deleted the published events that were older than the retention", extra={"count": deleted})
+        except Exception:
+            logger.exception("deleting the old events from the outbox failed")
+
+    async def purge_published(self) -> int:
+        """Deletes the events that were published longer ago than the retention; how many. Never an event that is not
+        published."""
+        if self._retention is None:
+            return 0
+        cutoff = datetime.fromtimestamp(self._clock(), UTC) - self._retention
+        async with self._session_factory() as session, session.begin():
+            result = await session.execute(delete(OUTBOX).where(OUTBOX.c.published_at < cutoff))
+        return result.rowcount  # ty: ignore[unresolved-attribute]
 
     async def publish_pending(self) -> int:
         """One run: publish up to `batch_size` unpublished events. Returns how many were published.

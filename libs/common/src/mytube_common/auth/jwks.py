@@ -40,7 +40,8 @@ class JwksClient:
         self._min_refetch_interval = min_refetch_interval
         self._clock = clock
         self._keys: dict[str, dict[str, Any]] = {}
-        self._fetched_at: float | None = None
+        self._fetched_at: float | None = None  # when the keys were last had (or kept, when auth could not be asked)
+        self._last_attempt: float | None = None  # when auth was last asked, whatever came of it
         self._lock = asyncio.Lock()
 
     async def key_for(self, kid: str) -> dict[str, Any]:
@@ -53,6 +54,8 @@ class JwksClient:
                 await self._fetch()
         if kid in self._keys:
             return self._keys[kid]
+        if not self._keys:
+            raise JwksUnavailable("the keys of auth are not known yet")  # not a made-up key id: nothing is known
         raise UnknownKey(kid)
 
     def _age(self) -> float:
@@ -62,9 +65,13 @@ class JwksClient:
         return self._age() >= self._ttl
 
     def _may_fetch(self) -> bool:
-        return self._age() >= self._min_refetch_interval
+        # Counted from the last attempt, not from the last success: while auth is down and no key is known, a request
+        # that comes must not be one more call to auth.
+        since = float("inf") if self._last_attempt is None else self._clock() - self._last_attempt
+        return since >= self._min_refetch_interval
 
     async def _fetch(self) -> None:
+        self._last_attempt = self._clock()
         try:
             response = await self._http.get(self._url)
             response.raise_for_status()

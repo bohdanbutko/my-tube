@@ -6,7 +6,7 @@ from uuid import uuid7
 
 import pytest
 from metrics_support import meters, points
-from sqlalchemy import Table, select
+from sqlalchemy import Table, func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from mytube_common.events import EventEnvelope
@@ -328,3 +328,62 @@ async def test_every_run_touches_the_file_a_liveness_probe_looks_at(engine: Asyn
     await until(lambda: alive.stat().st_mtime_ns != first)
     stop.set()
     await asyncio.wait_for(running, timeout=3)
+
+
+async def age_published(engine: AsyncEngine, outbox: Table, *numbers: int, days: int) -> None:
+    """Makes the events of these keys (`user-N`) published `days` ago."""
+    async with engine.begin() as connection:
+        keys = [f"user-{number}" for number in numbers]
+        await connection.execute(
+            update(outbox).where(outbox.c.key.in_(keys)).values(published_at=func.now() - timedelta(days=days))
+        )
+
+
+async def keys_left(engine: AsyncEngine, outbox: Table) -> list[str]:
+    async with engine.connect() as connection:
+        return [key for (key,) in await connection.execute(select(outbox.c.key).order_by(outbox.c.seq))]
+
+
+async def test_published_events_older_than_the_retention_are_deleted_and_nothing_else(
+    engine: AsyncEngine, outbox: Table
+):
+    await save(engine, event(1), event(2), event(3))
+    broker = FakeBroker()
+    broker.fail_at = 3
+    outbox_publisher = OutboxPublisher(async_sessionmaker(engine), broker, retention=timedelta(days=7))
+    await outbox_publisher.publish_pending()
+    await save(engine, event(4))  # not published yet
+    await age_published(engine, outbox, 1, 2, days=10)  # old; the third one was published a moment ago
+
+    deleted = await outbox_publisher.purge_published()
+
+    assert deleted == 2
+    assert await keys_left(engine, outbox) == ["user-3", "user-4"]  # the recent one, and the one nobody has published
+
+
+async def test_the_run_deletes_old_published_events_by_itself(engine: AsyncEngine, outbox: Table):
+    await save(engine, event(1), event(2))
+    broker = FakeBroker()
+    outbox_publisher = OutboxPublisher(
+        async_sessionmaker(engine), broker, interval=0.05, retention=timedelta(days=7), purge_interval=0.05
+    )
+    await outbox_publisher.publish_pending()
+    await age_published(engine, outbox, 1, days=10)
+    stop = asyncio.Event()
+    running = asyncio.create_task(outbox_publisher.run(stop))
+
+    async with asyncio.timeout(3):
+        while await keys_left(engine, outbox) != ["user-2"]:
+            await asyncio.sleep(0.02)
+    stop.set()
+    await asyncio.wait_for(running, timeout=3)
+
+
+async def test_without_a_retention_nothing_is_deleted(engine: AsyncEngine, outbox: Table):
+    await save(engine, event(1))
+    outbox_publisher = OutboxPublisher(async_sessionmaker(engine), FakeBroker(), retention=None)
+    await outbox_publisher.publish_pending()
+    await age_published(engine, outbox, 1, days=1000)
+
+    assert await outbox_publisher.purge_published() == 0
+    assert await keys_left(engine, outbox) == ["user-1"]
