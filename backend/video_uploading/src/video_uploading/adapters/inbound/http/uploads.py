@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends
 from mytube_common.auth import Principal
 from pydantic import BaseModel
 
+from video_uploading.application.cancel_upload import CancelUpload
 from video_uploading.application.complete_upload import CompleteUpload
 from video_uploading.application.get_upload import GetUpload
 from video_uploading.application.retry_processing import RetryProcessing
@@ -69,12 +70,14 @@ def create_uploads_router(
     get_upload: GetUpload,
     complete_upload: CompleteUpload,
     retry_processing: RetryProcessing,
+    cancel_upload: CancelUpload,
 ) -> APIRouter:
     router = APIRouter(prefix="/uploads")
     Account = Annotated[Principal, Depends(current_account)]  # noqa: N806
     not_found: Responses = {404: {"description": "No such upload, or it is somebody else's"}}
     storage_down: Responses = {503: {"description": "The object storage is not available"}}
     too_many: Responses = {429: {"description": "The account has used what it may ask of the service"}}
+    sent: Responses = {409: {"description": "The upload was sent already; it cannot be cancelled"}}
     incomplete: Responses = {409: {"description": "Some parts are not uploaded; send them and ask again"}}
 
     @router.post("", status_code=201, responses=storage_down | too_many)
@@ -111,5 +114,10 @@ def create_uploads_router(
         """Asks for the processing of a sent video again. Whether that is possible is decided where the video was
         processed: a video that did not fail, or cannot be helped, is left as it is."""
         await retry_processing(account.account_id, video_id)
+
+    @router.delete("/{video_id}", status_code=204, responses=not_found | storage_down | sent)
+    async def cancel(video_id: UUID, account: Account) -> None:
+        """Gives up an upload that was not sent: its parts are dropped and it no longer counts against the quota."""
+        await cancel_upload(account.account_id, video_id)
 
     return router

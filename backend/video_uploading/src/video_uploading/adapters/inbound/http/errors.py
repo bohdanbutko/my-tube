@@ -2,7 +2,13 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from mytube_common.http import register_validation_error_handler
 
-from video_uploading.application.errors import QuotaExceeded, StorageUnavailable, UploadIncomplete, UploadNotFound
+from video_uploading.application.errors import (
+    QuotaExceeded,
+    StorageUnavailable,
+    UploadAlreadySent,
+    UploadIncomplete,
+    UploadNotFound,
+)
 from video_uploading.domain.errors import InvalidParts, InvalidUpload
 
 
@@ -13,6 +19,7 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(InvalidParts, _invalid_parts)  # ty: ignore[invalid-argument-type]
     app.add_exception_handler(UploadNotFound, _not_found)  # ty: ignore[invalid-argument-type]
     app.add_exception_handler(UploadIncomplete, _incomplete)  # ty: ignore[invalid-argument-type]
+    app.add_exception_handler(UploadAlreadySent, _already_sent)  # ty: ignore[invalid-argument-type]
     app.add_exception_handler(QuotaExceeded, _quota_exceeded)  # ty: ignore[invalid-argument-type]
     app.add_exception_handler(StorageUnavailable, _storage_unavailable)  # ty: ignore[invalid-argument-type]
 
@@ -38,6 +45,10 @@ async def _not_found(_request: Request, _error: UploadNotFound) -> JSONResponse:
 async def _incomplete(_request: Request, error: UploadIncomplete) -> JSONResponse:
     detail = {"message": "Some parts are not uploaded", "missing_parts": error.missing}
     return JSONResponse(status_code=409, content={"detail": detail})
+
+
+async def _already_sent(_request: Request, _error: UploadAlreadySent) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": "The upload was sent already"})
 
 
 async def _storage_unavailable(_request: Request, _error: StorageUnavailable) -> JSONResponse:

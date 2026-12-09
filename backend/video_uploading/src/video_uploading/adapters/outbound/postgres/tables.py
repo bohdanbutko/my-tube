@@ -1,5 +1,5 @@
 from mytube_common.outbox import outbox_table
-from sqlalchemy import BigInteger, Column, DateTime, Integer, MetaData, Table, Text, Uuid
+from sqlalchemy import BigInteger, Column, DateTime, Index, Integer, MetaData, Table, Text, Uuid
 
 metadata = MetaData()
 
@@ -18,6 +18,9 @@ uploads = Table(
     Column("status", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("retry_requests", Integer, nullable=False, server_default="0"),
+    Column("last_retry_requested_at", DateTime(timezone=True)),
+    # the quota counts the uploads of an author at every start
+    Index("uploads_author_created", "author_id", "created_at"),
 )
 
 # The events of the service wait here until the outbox publisher sends them (0030).

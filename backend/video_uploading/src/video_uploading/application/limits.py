@@ -13,4 +13,5 @@ class UploadLimits:
     part_url_lifetime: timedelta
     max_open_uploads: int  # of an author: started and not yet sent
     max_uploads_per_day: int  # of an author
-    max_retry_requests: int  # for one video
+    max_retry_requests: int  # for one video, within `retry_window`
+    retry_window: timedelta

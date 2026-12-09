@@ -1,5 +1,5 @@
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from uuid import UUID
 
@@ -35,6 +35,7 @@ class Upload:
     status: UploadStatus
     created_at: datetime
     retry_requests: int = 0  # how many times the author asked for the processing again
+    last_retry_requested_at: datetime | None = None
 
     @property
     def object_key(self) -> str:
@@ -48,8 +49,15 @@ class Upload:
     def confirm(self) -> Upload:
         return replace(self, status=UploadStatus.CONFIRMED)
 
-    def retry_requested(self) -> Upload:
-        return replace(self, retry_requests=self.retry_requests + 1)
+    def retries_within(self, at: datetime, window: timedelta) -> int:
+        """The requests to process again that count now: those of the window that the last request began. A video that
+        failed again a day later is a new case, and an author must not be shut out of it for ever."""
+        if self.last_retry_requested_at is None or at - self.last_retry_requested_at >= window:
+            return 0
+        return self.retry_requests
+
+    def retry_requested(self, at: datetime, window: timedelta) -> Upload:
+        return replace(self, retry_requests=self.retries_within(at, window) + 1, last_retry_requested_at=at)
 
     def length_of_part(self, number: int) -> int:
         """The exact length of a part: the storage is told to accept no other, and the last part has what is left."""

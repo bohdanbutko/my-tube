@@ -348,6 +348,52 @@
       }
     },
     "/uploads/{video_id}": {
+      "delete": {
+        "description": "Gives up an upload that was not sent: its parts are dropped and it no longer counts against the quota.",
+        "operationId": "cancel_uploads__video_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such upload, or it is somebody else's"
+          },
+          "409": {
+            "description": "The upload was sent already; it cannot be cancelled"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "The object storage is not available"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel"
+      },
       "get": {
         "operationId": "progress_uploads__video_id__get",
         "parameters": [

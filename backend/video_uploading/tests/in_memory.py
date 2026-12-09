@@ -22,6 +22,7 @@ LIMITS = UploadLimits(
     max_open_uploads=3,
     max_uploads_per_day=5,
     max_retry_requests=2,
+    retry_window=timedelta(days=1),
 )
 
 
@@ -60,6 +61,9 @@ class InMemoryUploads:
                 and (status is None or upload.status == status)
             ]
         )
+
+    async def delete(self, video_id: UUID) -> None:
+        self.deleted.append(video_id)
 
     async def delete_started_before(self, moment: datetime) -> int:
         old = [
@@ -114,6 +118,8 @@ class FakeStorage:
         self.uploaded: list[UploadedPart] = []
         self.completed_with: list[list[UploadedPart]] = []
         self.objects: dict[str, int] = {}  # key -> size
+        self.aborted: list[tuple[str, str]] = []  # (key, id of the storage upload)
+        self.forgotten = False  # the storage no longer has the upload: it was aborted already, or expired
         self.down = False
 
     async def start_multipart_upload(self, key: str, content_type: str) -> str:
@@ -143,6 +149,13 @@ class FakeStorage:
             raise UploadNotFound
         self.completed_with.append(parts)
         self.objects[key] = sum(part.size for part in parts)
+
+    async def abort_multipart_upload(self, key: str, storage_upload_id: str) -> None:
+        if self.down:
+            raise StorageUnavailable
+        if self.forgotten:
+            raise UploadNotFound
+        self.aborted.append((key, storage_upload_id))
 
     async def object_size(self, key: str) -> int | None:
         if self.down:
