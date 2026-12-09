@@ -157,7 +157,7 @@ class FakeMedia:
 
     def __init__(self) -> None:
         self.info: MediaInfo | UnplayableMedia = INFO
-        self.transcode_fails: UnplayableMedia | None = None
+        self.transcode_fails: Exception | None = None
         self.probed = 0
         self.transcoded = 0
         self.entered = None  # an asyncio.Event a test may give, set when the transcoding begins

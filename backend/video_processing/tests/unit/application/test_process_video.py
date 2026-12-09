@@ -402,6 +402,34 @@ async def test_a_job_whose_workers_keep_dying_is_failed_without_running_it_again
     assert media.probed == 0  # the job that may be killing the workers is not run again
 
 
+async def test_the_files_of_the_runs_are_removed_when_the_job_fails_for_good_after_its_attempts(
+    process, database, storage, media
+):
+    video_id = a_queued_job(database, storage)
+    database.jobs[video_id] = replace(database.jobs[video_id], attempts=2)
+    storage.uploaded[(PROCESSED, f"{video_id}/died/preview.jpg")] = b"half of a run"
+    storage.uploaded[(PROCESSED, f"{uuid7()}/other-video/preview.jpg")] = b"somebody else's"
+    media.transcode_fails = RuntimeError("ffmpeg crashed")
+
+    outcome = await process()(video_id, redelivered=False)
+
+    assert outcome == Outcome.DEAD
+    assert [key.split("/")[1] for key in processed_keys(storage)] == ["other-video"]
+
+
+async def test_the_files_of_the_runs_are_removed_when_the_workers_that_had_the_job_kept_dying(
+    process, database, storage
+):
+    video_id = a_queued_job(database, storage)
+    database.jobs[video_id] = replace(database.jobs[video_id].start(NOW), attempts=2)
+    storage.uploaded[(PROCESSED, f"{video_id}/died/preview.jpg")] = b"half of a run"
+
+    outcome = await process()(video_id, redelivered=True)
+
+    assert outcome == Outcome.DEAD
+    assert processed_keys(storage) == []
+
+
 async def test_a_job_that_takes_longer_than_the_limit_is_a_failed_attempt_and_its_work_is_stopped(
     process, database, storage, media
 ):
