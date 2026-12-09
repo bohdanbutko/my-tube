@@ -1,10 +1,12 @@
 import json
 import time
+from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, Header, Response
+from fastapi.responses import JSONResponse, StreamingResponse
 from mytube_common.auth import Principal
 
 from notification.application.follow import follow
@@ -25,17 +27,30 @@ def _frame(entry: InboxEntry | None) -> str:
 
 
 def create_stream_router(
-    current_account: Callable[..., Awaitable[Principal]], inbox: InboxReader, wake: Wake, wait_seconds: float
+    current_account: Callable[..., Awaitable[Principal]],
+    inbox: InboxReader,
+    wake: Wake,
+    wait_seconds: float,
+    max_seconds: float,
+    max_per_account: int,
 ) -> APIRouter:
     router = APIRouter()
+    open_streams: Counter[UUID] = Counter()  # by account, in this process
 
-    @router.get("/notifications/stream")
+    @router.get("/notifications/stream", responses={429: {"description": "The account has too many streams open"}})
     async def stream(
         principal: Annotated[Principal, Depends(current_account)],
         last_event_id: Annotated[str | None, Header()] = None,
-    ) -> StreamingResponse:
+    ) -> Response:
         """Server-sent events: what the signed-in user is told, as it comes. A client that reconnects gives the id of
-        the last event it saw (`Last-Event-ID`) and gets what it missed; one that has seen none gets what comes next."""
+        the last event it saw (`Last-Event-ID`) and gets what it missed; one that has seen none gets what comes next.
+
+        The token is looked at when the stream is opened, so a stream ends by itself after `max_seconds` and the client
+        comes back with a token that is still good; an account may keep `max_per_account` open (a tab each)."""
+        if open_streams[principal.account_id] >= max_per_account:
+            return JSONResponse(
+                {"detail": "Too many streams are open for this account"}, status_code=429, headers={"Retry-After": "5"}
+            )
         # The starting point is fixed before the first byte is sent, so what happens after the client sees the response
         # is always delivered, however soon (a client that has seen nothing starts from "now").
         after = (
@@ -45,13 +60,19 @@ def create_stream_router(
         )
 
         async def frames() -> AsyncIterator[str]:
-            yield _frame(None)  # the first bytes: the browser sees the connection is open at once
-            last_sent = time.monotonic()
-            async for entry in follow(inbox, principal.account_id, after, wake, wait_seconds):
-                if entry is None and time.monotonic() - last_sent < BEAT_SECONDS:
-                    continue
-                last_sent = time.monotonic()
-                yield _frame(entry)
+            open_streams[principal.account_id] += 1
+            try:
+                yield _frame(None)  # the first bytes: the browser sees the connection is open at once
+                started = last_sent = time.monotonic()
+                async for entry in follow(inbox, principal.account_id, after, wake, wait_seconds):
+                    if time.monotonic() - started >= max_seconds:
+                        return
+                    if entry is None and time.monotonic() - last_sent < BEAT_SECONDS:
+                        continue
+                    last_sent = time.monotonic()
+                    yield _frame(entry)
+            finally:
+                open_streams[principal.account_id] -= 1
 
         return StreamingResponse(
             frames(),

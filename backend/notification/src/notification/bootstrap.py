@@ -48,7 +48,12 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
     app.include_router(create_ready_router(lambda: database_is_up(engine)))
     app.include_router(
         create_stream_router(
-            create_current_account(verifier), PostgresInboxReader(sessions), wake, settings.stream_wait_seconds
+            create_current_account(verifier),
+            PostgresInboxReader(sessions),
+            wake,
+            settings.stream_wait_seconds,
+            settings.stream_max_seconds,
+            settings.max_streams_per_account,
         )
     )
 
