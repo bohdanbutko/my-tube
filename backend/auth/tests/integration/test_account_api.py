@@ -41,7 +41,7 @@ class Service:
         limiter, limit = AttemptLimiter(self._work, lambda: NOW), Limit(3, timedelta(minutes=15), timedelta(minutes=15))
         router = create_account_router(
             LimitedChangePassword(ChangePassword(self._work, self.hasher, lambda: NOW), limiter, limit),
-            LimitedChangeEmail(ChangeEmail(self._work, self.hasher), limiter, limit),
+            LimitedChangeEmail(ChangeEmail(self._work, self.hasher, lambda: NOW), limiter, limit),
             tokens,
         )
         app.include_router(router)

@@ -91,6 +91,11 @@ class PasswordResetTokenRepository(Protocol):
         """Deletes the tokens whose time is over, used or not; how many."""
         ...
 
+    async def end_all_of(self, account_id: UUID, now: datetime) -> None:
+        """Marks every link of the account that is not used as used: after the password or the email changed, a link
+        that was asked for before must not work."""
+        ...
+
     async def use(self, token_hash: str, now: datetime) -> PasswordResetToken | None:
         """Takes the token with this hash if it is not used and not expired, and marks it used, in one step: of two
         requests with the same token only one gets it. None for an unknown, used, or expired one."""

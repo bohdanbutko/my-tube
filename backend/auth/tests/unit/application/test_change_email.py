@@ -1,7 +1,7 @@
 from uuid import uuid7
 
 import pytest
-from in_memory import PASSWORD, FakePasswordHasher, InMemoryDatabase, InMemoryUnitOfWork
+from in_memory import NOW, PASSWORD, FakePasswordHasher, InMemoryDatabase, InMemoryUnitOfWork
 
 from auth.application.change_email import ChangeEmail
 from auth.application.errors import EmailAlreadyRegistered, InvalidCredentials
@@ -13,7 +13,7 @@ from auth.domain.events import UserEmailChanged, UserRegistered
 
 @pytest.fixture
 def change_email(database: InMemoryDatabase, hasher: FakePasswordHasher) -> ChangeEmail:
-    return ChangeEmail(lambda: InMemoryUnitOfWork(database), hasher)
+    return ChangeEmail(lambda: InMemoryUnitOfWork(database), hasher, lambda: NOW)
 
 
 @pytest.fixture

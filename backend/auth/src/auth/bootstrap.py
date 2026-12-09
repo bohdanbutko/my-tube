@@ -90,7 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     logout = Logout(unit_of_work, _now)
     password_check_limit = limit(settings.password_check_max_failures)
     change_password = LimitedChangePassword(ChangePassword(unit_of_work, hasher, _now), limiter, password_check_limit)
-    change_email = LimitedChangeEmail(ChangeEmail(unit_of_work, hasher), limiter, password_check_limit)
+    change_email = LimitedChangeEmail(ChangeEmail(unit_of_work, hasher, _now), limiter, password_check_limit)
     request_password_reset = LimitedPasswordReset(
         RequestPasswordReset(unit_of_work, _now, settings.password_reset_lifetime, settings.password_reset_url),
         limiter,

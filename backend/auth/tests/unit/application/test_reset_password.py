@@ -3,6 +3,8 @@ from datetime import timedelta
 import pytest
 from in_memory import NOW, PASSWORD, FakePasswordHasher, InMemoryDatabase, InMemoryUnitOfWork
 
+from auth.application.change_email import ChangeEmail
+from auth.application.change_password import ChangePassword
 from auth.application.errors import InvalidCredentials, InvalidResetToken
 from auth.application.login import Login
 from auth.application.register_account import RegisterAccount
@@ -75,3 +77,27 @@ async def test_a_new_password_that_is_not_valid_is_refused_and_the_link_still_wo
 
     await reset_password(secret, NEW_PASSWORD)  # the link was not spent by the mistake
     assert await login("ada@example.com", NEW_PASSWORD)
+
+
+@pytest.mark.parametrize("how", ["another-link-used", "password-changed", "email-changed"])
+async def test_the_links_that_were_asked_for_before_stop_working_when_the_account_changes(
+    how: str, reset_password: ResetPassword, database: InMemoryDatabase, hasher: FakePasswordHasher, secret: str
+):
+    """A link in an old inbox must not outlive the change it could be used to undo."""
+    await RequestPasswordReset(lambda: InMemoryUnitOfWork(database), lambda: NOW, LIFETIME, "http://x/reset")(
+        "ada@example.com"
+    )
+    other = [e for e in database.events if isinstance(e, PasswordResetRequested)][-1].reset_link.split("token=")[1]
+    (ada,) = database.accounts.values()
+    unit_of_work = lambda: InMemoryUnitOfWork(database)  # noqa: E731
+
+    if how == "another-link-used":
+        await reset_password(secret, NEW_PASSWORD)
+    elif how == "password-changed":
+        await ChangePassword(unit_of_work, hasher, lambda: NOW)(ada.id, PASSWORD, NEW_PASSWORD)
+    else:
+        await ChangeEmail(unit_of_work, hasher, lambda: NOW)(ada.id, PASSWORD, "ada.new@example.com")
+
+    for link in (secret, other):  # the one that was used is spent, the other is ended
+        with pytest.raises(InvalidResetToken):
+            await reset_password(link, "yet another password")
