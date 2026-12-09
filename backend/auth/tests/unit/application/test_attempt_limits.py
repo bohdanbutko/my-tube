@@ -188,7 +188,7 @@ async def test_wrong_current_passwords_lock_the_account_for_both_changes_and_the
         return InMemoryUnitOfWork(database)
 
     password = LimitedChangePassword(ChangePassword(unit_of_work, hasher, clock), limiter, LIMIT)
-    email = LimitedChangeEmail(ChangeEmail(unit_of_work, hasher), limiter, LIMIT)
+    email = LimitedChangeEmail(ChangeEmail(unit_of_work, hasher, clock), limiter, LIMIT)
     for _ in range(LIMIT.max_attempts - 1):
         with pytest.raises(InvalidCredentials):
             await password(ada_id, "not the password", "a brand new password")

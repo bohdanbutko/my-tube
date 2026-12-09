@@ -103,6 +103,12 @@ class InMemoryPasswordResetTokens:
     async def add(self, token: PasswordResetToken) -> None:
         self.staged[token.id] = token
 
+    async def end_all_of(self, account_id: UUID, now: datetime) -> None:
+        known = {**self._database.password_reset_tokens, **self.staged}
+        for token in known.values():
+            if token.account_id == account_id and token.used_at is None:
+                self.staged[token.id] = replace(token, used_at=now)
+
     async def use(self, token_hash: str, now: datetime) -> PasswordResetToken | None:
         known = {**self._database.password_reset_tokens, **self.staged}
         found = next((token for token in known.values() if token.token_hash == token_hash), None)

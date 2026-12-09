@@ -160,6 +160,13 @@ class PostgresPasswordResetTokenRepository:
         result = await self._session.execute(delete(password_reset_tokens).where(expired))
         return result.rowcount  # ty: ignore[unresolved-attribute]
 
+    async def end_all_of(self, account_id: UUID, now: datetime) -> None:
+        await self._session.execute(
+            update(password_reset_tokens)
+            .where(password_reset_tokens.c.account_id == account_id, password_reset_tokens.c.used_at.is_(None))
+            .values(used_at=now)
+        )
+
     async def use(self, token_hash: str, now: datetime) -> PasswordResetToken | None:
         # One statement checks and spends: of two requests with the same link the second finds the token used.
         row = (

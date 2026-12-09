@@ -34,4 +34,5 @@ class ResetPassword:
                 raise InvalidResetToken
             await unit_of_work.accounts.update(account.with_password_hash(new_hash))
             await unit_of_work.refresh_tokens.revoke_all_of(account.id, now)
+            await unit_of_work.password_reset_tokens.end_all_of(account.id, now)  # the other links asked for before
             await unit_of_work.commit()

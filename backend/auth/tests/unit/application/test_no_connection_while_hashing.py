@@ -46,7 +46,7 @@ async def test_no_connection_is_held_while_a_password_is_hashed_or_checked(datab
 
     calls = {
         "register": lambda: RegisterAccount(unit_of_work, hasher, lambda: NOW)("grace@example.com", PASSWORD),
-        "change-email": lambda: ChangeEmail(unit_of_work, hasher)(ada, PASSWORD, "new@example.com"),
+        "change-email": lambda: ChangeEmail(unit_of_work, hasher, lambda: NOW)(ada, PASSWORD, "new@example.com"),
         "change-password": lambda: ChangePassword(unit_of_work, hasher, lambda: NOW)(ada, PASSWORD, NEW_PASSWORD),
         "reset-password": lambda: ResetPassword(unit_of_work, hasher, lambda: NOW)(secret, NEW_PASSWORD),
     }
@@ -85,7 +85,7 @@ async def test_a_password_that_changed_while_it_was_checked_refuses_the_change_a
         return InMemoryUnitOfWork(database)
 
     change = {
-        "change-email": lambda: ChangeEmail(unit_of_work, hasher)(ada, PASSWORD, "new@example.com"),
+        "change-email": lambda: ChangeEmail(unit_of_work, hasher, lambda: NOW)(ada, PASSWORD, "new@example.com"),
         "change-password": lambda: ChangePassword(unit_of_work, hasher, lambda: NOW)(ada, PASSWORD, NEW_PASSWORD),
     }[what]
 
