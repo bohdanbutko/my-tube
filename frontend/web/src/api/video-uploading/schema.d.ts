@@ -66,7 +66,11 @@ export interface paths {
         get: operations["progress_uploads__video_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Cancel
+         * @description Gives up an upload that was not sent: its parts are dropped and it no longer counts against the quota.
+         */
+        delete: operations["cancel_uploads__video_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -358,6 +362,56 @@ export interface operations {
             };
             /** @description No such upload, or it is somebody else's */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The object storage is not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancel_uploads__video_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such upload, or it is somebody else's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The upload was sent already; it cannot be cancelled */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
