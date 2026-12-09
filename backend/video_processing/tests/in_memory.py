@@ -123,6 +123,7 @@ class FakeStorage:
         self.objects: dict[tuple[str, str], bytes] = {}
         self.uploaded: dict[tuple[str, str], bytes] = {}  # by bucket and key
         self.down = False
+        self.delete_fails = False  # only the removal of files is refused
         self.work_dirs: list[Path] = []  # where the files were put, to look at afterwards
 
     async def download(self, bucket: str, key: str, to: Path) -> None:
@@ -132,6 +133,13 @@ class FakeStorage:
             raise ObjectNotFound
         to.write_bytes(self.objects[(bucket, key)])
         self.work_dirs.append(to.parent)
+
+    async def delete_prefix(self, bucket: str, prefix: str, keep: str | None = None) -> None:
+        if self.down or self.delete_fails:
+            raise StorageUnavailable
+        for stored in [s for s in self.uploaded if s[0] == bucket and s[1].startswith(prefix)]:
+            if keep is None or not stored[1].startswith(keep):
+                del self.uploaded[stored]
 
     async def upload_directory(self, bucket: str, prefix: str, directory: Path) -> None:
         if self.down:

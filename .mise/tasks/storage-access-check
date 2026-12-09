@@ -69,7 +69,7 @@ for user in rustfs.load_access():
         expected = {
             "read": everything or "read" in granted,
             "write": everything or "write" in granted,
-            "delete": everything,
+            "delete": everything or "delete" in granted,
         }
         actual = {"read": not refused(get), "write": not refused(put), "delete": not refused(delete)}
         left.append((bucket, f"{key}-by-user"))
