@@ -4,7 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { config } from "@/config";
 import { useSession } from "@/features/auth/session-store";
-import { KEEP_FOR_MS, usePending, type Pending } from "@/features/upload/pending-uploads";
+import {
+  KEEP_FOR_MS,
+  loadPending,
+  usePending,
+  type Pending,
+} from "@/features/upload/pending-uploads";
 import { CATALOG_POLL_MS } from "@/features/videos/use-my-videos";
 
 import { renderApp } from "../../helpers/render";
@@ -228,5 +233,53 @@ describe("the tiles that wait for the service", () => {
     usePending.getState().reconcile(new Set(["v1"]), now);
 
     expect(usePending.getState().items.map((item) => item.id)).toEqual(["waiting"]);
+  });
+});
+
+describe("the tiles kept in the browser", () => {
+  const tile = (extra: object = {}) => ({
+    id: "p1",
+    ownerId: "u1",
+    title: "Cats",
+    description: "",
+    fileName: "cats.mp4",
+    status: "interrupted",
+    uploaded: 1,
+    total: 10,
+    startedAt: 5,
+    ...extra,
+  });
+
+  it("come back as they were kept, and one that was on its way is interrupted", () => {
+    localStorage.setItem(
+      "pending-uploads",
+      JSON.stringify([tile(), tile({ id: "p2", status: "uploading" })]),
+    );
+
+    expect(loadPending().map(({ id, status }) => [id, status])).toEqual([
+      ["p1", "interrupted"],
+      ["p2", "interrupted"],
+    ]);
+  });
+
+  it.each([
+    ["not json", "{"],
+    ["not a list", '{"id": "p1"}'],
+    ["a status nobody knows", JSON.stringify([tile({ status: "flying" })])],
+    ["a size that is not a number", JSON.stringify([tile({ total: "big" })])],
+    ["a tile without an owner", JSON.stringify([{ ...tile(), ownerId: undefined }])],
+  ])("are not trusted when what is kept is %s", (_, kept) => {
+    localStorage.setItem("pending-uploads", kept);
+
+    expect(loadPending()).toEqual([]);
+  });
+
+  it("lose only the tile that is wrong, not the others", () => {
+    localStorage.setItem(
+      "pending-uploads",
+      JSON.stringify([tile(), tile({ id: "p2", total: "big" })]),
+    );
+
+    expect(loadPending().map(({ id }) => id)).toEqual(["p1"]);
   });
 });

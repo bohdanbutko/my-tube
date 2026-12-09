@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { create } from "zustand";
 
 import { useSession } from "@/features/auth/session-store";
@@ -27,13 +28,32 @@ export const KEEP_FOR_MS = 24 * 60 * 60 * 1000;
 /** What cannot be kept in the browser storage: the file and the way to stop its upload. */
 const runs = new Map<string, { file: File; controller: AbortController }>();
 
-function load(): Pending[] {
+const kept = z.object({
+  id: z.string(),
+  ownerId: z.string(),
+  title: z.string(),
+  description: z.string(),
+  fileName: z.string(),
+  status: z.enum(["uploading", "interrupted", "sent", "refused"]),
+  uploaded: z.number(),
+  total: z.number(),
+  startedAt: z.number(),
+  videoId: z.string().optional(),
+  message: z.string().optional(),
+});
+
+/** What the browser kept, tile by tile: a tile that is not what this code wrote is dropped, the others stay. */
+export function loadPending(): Pending[] {
   try {
-    const items = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]") as Pending[]; // oxlint-disable-line typescript/no-unsafe-type-assertion
+    const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+    if (!Array.isArray(stored)) return [];
     // A reload cut the upload that was on its way: the file is gone from memory, the user chooses it again.
-    return items.map((item) =>
-      item.status === "uploading" ? { ...item, status: "interrupted" } : item,
-    );
+    return stored.flatMap((candidate: unknown) => {
+      const parsed = kept.safeParse(candidate);
+      if (!parsed.success) return [];
+      const item = parsed.data;
+      return [item.status === "uploading" ? { ...item, status: "interrupted" as const } : item];
+    });
   } catch {
     return [];
   }
@@ -52,10 +72,12 @@ interface PendingState {
   /** Drops what the service lists now and what is a day old. */
   reconcile: (listedIds: ReadonlySet<string>, now?: number) => void;
   remove: (id: string) => void;
+  /** Stops what is on its way and forgets every tile (the log-out). */
+  clear: () => void;
 }
 
 export const usePending = create<PendingState>()(() => ({
-  items: load(),
+  items: loadPending(),
   reconcile: (listedIds, now = Date.now()) =>
     update((items) =>
       items.filter(
@@ -66,6 +88,11 @@ export const usePending = create<PendingState>()(() => ({
   remove: (id) => {
     runs.delete(id);
     update((items) => items.filter((item) => item.id !== id));
+  },
+  clear: () => {
+    for (const { controller } of runs.values()) controller.abort();
+    runs.clear();
+    update(() => []);
   },
 }));
 
