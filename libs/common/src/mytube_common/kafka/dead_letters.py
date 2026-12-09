@@ -18,6 +18,11 @@ MAX_ERROR_LENGTH = 1000
 OUTAGE_ERRORS: tuple[type[BaseException], ...] = (OSError, OperationalError, InterfaceError)
 
 
+# The consumer sleeps between the attempts without polling, and a broker throws a consumer that does not poll for
+# `max.poll.interval.ms` (five minutes) out of its group: the pauses of one event must stay well under that.
+MAX_TOTAL_PAUSE = 120.0  # seconds
+
+
 @dataclass(frozen=True)
 class RetryPolicy:
     """What a consumer does with an event whose handler fails (E2-S8).
@@ -35,6 +40,20 @@ class RetryPolicy:
     max_attempts: int = 3
     delay: float = 1.0
     transient: tuple[type[BaseException], ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.max_attempts < 1 or self.delay < 0:
+            raise ValueError("RetryPolicy needs at least one attempt and a delay that is not negative")
+        if self.total_pause > MAX_TOTAL_PAUSE:
+            raise ValueError(
+                f"RetryPolicy would sleep {self.total_pause:g} s between the attempts of one event; "
+                f"the most is {MAX_TOTAL_PAUSE:g} s (the consumer does not poll while it sleeps)"
+            )
+
+    @property
+    def total_pause(self) -> float:
+        """The seconds a consumer sleeps in all between the attempts of one event that keeps failing."""
+        return self.delay * (2 ** (self.max_attempts - 1) - 1)
 
     def is_transient(self, error: BaseException) -> bool:
         return isinstance(error, (*OUTAGE_ERRORS, *self.transient))
