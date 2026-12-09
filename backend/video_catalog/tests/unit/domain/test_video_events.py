@@ -196,6 +196,23 @@ def test_a_title_has_1_to_100_characters_and_a_description_at_most_5000(title, d
     assert refused.value.field == field
 
 
+CONTROL_CHARACTERS = ["two\nlines", "carriage\rreturn", "a\ttab", "nul\x00byte"]
+
+
+@pytest.mark.parametrize("title", CONTROL_CHARACTERS, ids=["lf", "cr", "tab", "nul"])
+def test_a_title_cannot_have_a_line_break_or_another_control_character(title):
+    with pytest.raises(InvalidDetails) as refused:
+        when([UPLOADED], lambda v: v.change_details(AUTHOR, title, "A text"))
+
+    assert refused.value.field == "title"
+
+
+def test_a_description_may_have_line_breaks():
+    video = when([UPLOADED], lambda v: v.change_details(AUTHOR, "A title", "one\ntwo"))
+
+    assert video.description == "one\ntwo"
+
+
 def test_the_longest_title_and_description_are_allowed():
     video = when([UPLOADED], lambda v: v.change_details(AUTHOR, "x" * 100, "y" * 5000))
 
