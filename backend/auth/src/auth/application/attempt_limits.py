@@ -2,11 +2,14 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from uuid import UUID
 
+from auth.application.change_email import ChangeEmail
+from auth.application.change_password import ChangePassword
 from auth.application.errors import InvalidCredentials, InvalidRefreshToken, TooManyAttempts
 from auth.application.login import Login, TokenPair
 from auth.application.ports import Limit, UnitOfWork
 from auth.application.refresh_access_token import RefreshAccessToken
 from auth.application.register_account import RegisterAccount
+from auth.application.request_password_reset import RequestPasswordReset
 from auth.domain.secret import hash_secret
 
 
@@ -112,3 +115,81 @@ class LimitedRefresh:
         except InvalidRefreshToken:
             await self._limiter.record(key, self._address_limit)
             raise
+
+
+async def _guarded_by_password_guesses(limiter: AttemptLimiter, limit: Limit, account_id: UUID, change) -> None:
+    # One budget of wrong passwords for the account, whichever change they were tried on.
+    key = f"password-check:{account_id}"
+    await limiter.check(key)
+    try:
+        await change()
+    except InvalidCredentials:
+        await limiter.record(key, limit)
+        raise
+    await limiter.clear(key)
+
+
+class LimitedChangePassword:
+    """A signed-in user can try the current password only so many times: with a stolen access token the password would
+    be guessed here otherwise. The check comes first and costs nothing, so a locked account gets the same refusal for
+    any password."""
+
+    def __init__(self, change_password: ChangePassword, limiter: AttemptLimiter, limit: Limit):
+        self._change_password = change_password
+        self._limiter = limiter
+        self._limit = limit
+
+    async def __call__(self, account_id: UUID, current_password: str, new_password: str) -> None:
+        await _guarded_by_password_guesses(
+            self._limiter,
+            self._limit,
+            account_id,
+            lambda: self._change_password(account_id, current_password, new_password),
+        )
+
+
+class LimitedChangeEmail:
+    """The same budget of wrong passwords as `LimitedChangePassword`: this change asks for the password too."""
+
+    def __init__(self, change_email: ChangeEmail, limiter: AttemptLimiter, limit: Limit):
+        self._change_email = change_email
+        self._limiter = limiter
+        self._limit = limit
+
+    async def __call__(self, account_id: UUID, password: str, new_email: str) -> None:
+        await _guarded_by_password_guesses(
+            self._limiter, self._limit, account_id, lambda: self._change_email(account_id, password, new_email)
+        )
+
+
+class LimitedPasswordReset:
+    """Asking for links is limited so that nobody can fill a mailbox with them (and the table with tokens). By address:
+    `admit` refuses (429) when an address asks too often. By email: an email that got enough links is dropped without a
+    word, as the answer to "is this email known" must be the same for every email."""
+
+    def __init__(
+        self,
+        request_password_reset: RequestPasswordReset,
+        limiter: AttemptLimiter,
+        address_limit: Limit,
+        email_limit: Limit,
+    ):
+        self._request_password_reset = request_password_reset
+        self._limiter = limiter
+        self._address_limit = address_limit
+        self._email_limit = email_limit
+
+    async def admit(self, address: str) -> None:
+        """Raises `TooManyAttempts` when the address asked too often; every call counts."""
+        key = f"reset-address:{address}"
+        await self._limiter.check(key)
+        await self._limiter.record(key, self._address_limit)
+
+    async def __call__(self, email: str) -> None:
+        key = f"reset-email:{hash_secret(email.strip().lower())}"  # the email itself is not kept
+        try:
+            await self._limiter.check(key)
+        except TooManyAttempts:
+            return
+        await self._limiter.record(key, self._email_limit)
+        await self._request_password_reset(email)

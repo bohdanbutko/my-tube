@@ -9,6 +9,7 @@ config:
   AUTH_JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private_key
   AUTH_COOKIE_SECURE: "false" # the client is served over plain HTTP locally
   AUTH_SIGNUP_MAX_PER_ADDRESS: "1000" # the e2e tests sign up many users from one address
+  AUTH_PASSWORD_RESET_MAX_PER_ADDRESS: "1000" # and ask for links, again and again, from the same one
 workloads:
   http: {port: 8000, nodePort: 30800}
   outbox-publisher:

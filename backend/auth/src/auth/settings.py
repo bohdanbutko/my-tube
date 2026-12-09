@@ -31,10 +31,18 @@ class Settings(BaseSettings):
     login_max_failures_per_address: int = 30
     signup_max_per_address: int = 20
     refresh_max_failures_per_address: int = 30
+    # The wrong current passwords of a signed-in user (the change of the password or of the email), per account.
+    password_check_max_failures: int = 5
+    # The links to set a new password a client may ask for: from one address (429 after that), and for one email (the
+    # rest are dropped without a word, so the answer does not tell which emails are known).
+    password_reset_max_per_address: int = 10
+    password_reset_max_per_email: int = 3
     attempt_window: timedelta = timedelta(minutes=15)
     attempt_lockout: timedelta = timedelta(minutes=15)
     # How often the counters that have nothing left to say are deleted (I-51).
     attempt_cleanup_interval: timedelta = timedelta(hours=1)
+    # How often the refresh tokens and the links whose time is over are deleted.
+    token_cleanup_interval: timedelta = timedelta(hours=1)
 
     model_config = SettingsConfigDict(env_prefix="AUTH_")
 

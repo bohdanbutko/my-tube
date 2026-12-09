@@ -32,6 +32,7 @@ services:
       AUTH_COOKIE_SECURE: "false"
       # The e2e tests sign up many users from one address; the limit is for production.
       AUTH_SIGNUP_MAX_PER_ADDRESS: "1000"
+      AUTH_PASSWORD_RESET_MAX_PER_ADDRESS: "1000" # the e2e tests ask for links from one address
       # The services that may ask for a service token (0045): the id and the SHA-256 of the secret.
       AUTH_SERVICE_CLIENTS: '{"notification": "${NOTIFICATION_AUTH_CLIENT_SECRET_HASH:?set NOTIFICATION_AUTH_CLIENT_SECRET_HASH in .env}"}'
     # The schema is made before the service starts (one-shot job below), not by the service itself.

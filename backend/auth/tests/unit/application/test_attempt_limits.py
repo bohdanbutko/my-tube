@@ -15,15 +15,21 @@ from in_memory import (
 from auth.application.attempt_limits import (
     AttemptLimiter,
     CleanAttemptCounters,
+    LimitedChangeEmail,
+    LimitedChangePassword,
     LimitedLogin,
+    LimitedPasswordReset,
     LimitedRefresh,
     LimitedRegisterAccount,
 )
+from auth.application.change_email import ChangeEmail
+from auth.application.change_password import ChangePassword
 from auth.application.errors import InvalidCredentials, InvalidRefreshToken, TooManyAttempts
 from auth.application.login import Login, TokenPair
 from auth.application.ports import Limit
 from auth.application.refresh_access_token import RefreshAccessToken
 from auth.application.register_account import RegisterAccount
+from auth.application.request_password_reset import RequestPasswordReset
 
 LIMIT = Limit(max_attempts=3, window=timedelta(minutes=10), lockout=timedelta(minutes=20))
 ADA, HERE, ELSEWHERE = "ada@example.com", "203.0.113.7", "198.51.100.9"
@@ -168,3 +174,75 @@ async def test_the_counters_whose_window_and_lock_are_over_are_deleted_and_the_o
     assert set(database.attempts) == {"locked", "recent"}
     clock.pass_time(LIMIT.lockout)
     assert await clean() == 2  # "locked" is over now, "recent" had its window over as well
+
+
+@pytest.fixture
+async def ada_id(database: InMemoryDatabase):
+    return next(iter(database.accounts))
+
+
+async def test_wrong_current_passwords_lock_the_account_for_both_changes_and_the_right_one_is_then_refused(
+    database: InMemoryDatabase, hasher: FakePasswordHasher, limiter: AttemptLimiter, clock: Clock, ada_id
+):
+    def unit_of_work() -> InMemoryUnitOfWork:
+        return InMemoryUnitOfWork(database)
+
+    password = LimitedChangePassword(ChangePassword(unit_of_work, hasher, clock), limiter, LIMIT)
+    email = LimitedChangeEmail(ChangeEmail(unit_of_work, hasher), limiter, LIMIT)
+    for _ in range(LIMIT.max_attempts - 1):
+        with pytest.raises(InvalidCredentials):
+            await password(ada_id, "not the password", "a brand new password")
+    with pytest.raises(InvalidCredentials):
+        await email(ada_id, "not the password", "new@example.com")  # the same budget of guesses
+
+    checked = hasher.verifications
+    with pytest.raises(TooManyAttempts):
+        await password(ada_id, PASSWORD, "a brand new password")
+    with pytest.raises(TooManyAttempts):
+        await email(ada_id, PASSWORD, "new@example.com")
+    assert hasher.verifications == checked  # the answer does not depend on the password
+    clock.pass_time(LIMIT.lockout)
+    await password(ada_id, PASSWORD, "a brand new password")
+
+
+async def test_a_right_password_clears_the_count_of_wrong_ones(
+    database: InMemoryDatabase, hasher: FakePasswordHasher, limiter: AttemptLimiter, clock: Clock, ada_id
+):
+    change = ChangePassword(lambda: InMemoryUnitOfWork(database), hasher, clock)
+    password = LimitedChangePassword(change, limiter, LIMIT)
+    for _ in range(LIMIT.max_attempts - 1):
+        with pytest.raises(InvalidCredentials):
+            await password(ada_id, "not the password", "a brand new password")
+    await password(ada_id, PASSWORD, "a brand new password")
+
+    for _ in range(LIMIT.max_attempts - 1):  # the count began again: not locked
+        with pytest.raises(InvalidCredentials):
+            await password(ada_id, "not the password", "another new password")
+
+
+@pytest.fixture
+def limited_reset(database: InMemoryDatabase, limiter: AttemptLimiter, clock: Clock) -> LimitedPasswordReset:
+    request = RequestPasswordReset(lambda: InMemoryUnitOfWork(database), clock, timedelta(minutes=30), "http://x/reset")
+    email_limit = Limit(2, LIMIT.window, LIMIT.lockout)
+    return LimitedPasswordReset(request, limiter, address_limit=LIMIT, email_limit=email_limit)
+
+
+async def test_asking_for_links_from_one_address_too_often_is_refused_and_another_address_is_not(
+    limited_reset: LimitedPasswordReset,
+):
+    for _ in range(LIMIT.max_attempts):
+        await limited_reset.admit(HERE)
+
+    with pytest.raises(TooManyAttempts):
+        await limited_reset.admit(HERE)
+    await limited_reset.admit(ELSEWHERE)
+
+
+async def test_one_email_gets_only_a_few_links_and_the_answer_does_not_tell_it_is_over(
+    limited_reset: LimitedPasswordReset, database: InMemoryDatabase
+):
+    for _ in range(5):
+        await limited_reset(ADA)  # nothing is raised, for the emails that exist and for those that do not
+
+    assert len(database.password_reset_tokens) == 2
+    await limited_reset("nobody@example.com")

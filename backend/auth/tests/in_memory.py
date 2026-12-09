@@ -61,6 +61,7 @@ class InMemoryRefreshTokens:
     def __init__(self, database: InMemoryDatabase) -> None:
         self._database = database
         self.staged: dict = {}  # the new and the changed tokens, by id
+        self.deleted: set = set()
 
     async def add(self, token: RefreshToken) -> None:
         self.staged[token.id] = token
@@ -71,6 +72,11 @@ class InMemoryRefreshTokens:
 
     async def update(self, token: RefreshToken) -> None:
         self.staged[token.id] = token
+
+    async def delete_expired(self, now: datetime) -> int:
+        known = {**self._database.refresh_tokens, **self.staged}
+        self.deleted |= {token.id for token in known.values() if token.expires_at <= now}
+        return len(self.deleted)
 
     async def revoke_all_of(self, account_id: UUID, now: datetime) -> None:
         known = {**self._database.refresh_tokens, **self.staged}
@@ -83,6 +89,16 @@ class InMemoryPasswordResetTokens:
     def __init__(self, database: InMemoryDatabase) -> None:
         self._database = database
         self.staged: dict = {}
+        self.deleted: set = set()
+
+    async def is_usable(self, token_hash: str, now: datetime) -> bool:
+        known = {**self._database.password_reset_tokens, **self.staged}
+        return any(token.token_hash == token_hash and token.is_usable(now) for token in known.values())
+
+    async def delete_expired(self, now: datetime) -> int:
+        known = {**self._database.password_reset_tokens, **self.staged}
+        self.deleted |= {token.id for token in known.values() if token.expires_at <= now}
+        return len(self.deleted)
 
     async def add(self, token: PasswordResetToken) -> None:
         self.staged[token.id] = token
@@ -162,6 +178,10 @@ class InMemoryUnitOfWork:
         self._database.accounts.update({account.id: account for account in self.accounts.staged})
         self._database.refresh_tokens.update(self.refresh_tokens.staged)
         self._database.password_reset_tokens.update(self.password_reset_tokens.staged)
+        for token_id in self.refresh_tokens.deleted:
+            self._database.refresh_tokens.pop(token_id, None)
+        for token_id in self.password_reset_tokens.deleted:
+            self._database.password_reset_tokens.pop(token_id, None)
         self._database.events.extend(self.events.staged)
         for key, counter in self.attempts.staged.items():
             if counter is None:

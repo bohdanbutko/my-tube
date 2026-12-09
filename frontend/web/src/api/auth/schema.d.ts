@@ -135,7 +135,8 @@ export interface paths {
         /**
          * Ask For A Link
          * @description The same answer for an email that is known and for one that is not: an email goes out only in the first case,
-         *     and nobody learns from the answer which emails are registered.
+         *     and nobody learns from the answer which emails are registered. The work is done after the answer, so it does
+         *     not take longer for an email that is known (the time would tell).
          */
         post: operations["ask_for_a_link_password_reset_post"];
         delete?: never;
@@ -374,6 +375,13 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Too many attempts from this address or for this account; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     set_password_account_password_post: {
@@ -411,6 +419,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Too many attempts from this address or for this account; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -589,6 +604,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Too many attempts from this address or for this account; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

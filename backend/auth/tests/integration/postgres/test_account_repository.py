@@ -172,3 +172,65 @@ async def test_a_token_that_a_refresh_replaced_remembers_by_which(unit_of_work: 
         found = await uow.refresh_tokens.find_by_hash(old.token_hash)
     assert found is not None
     assert (found.revoked_at, found.replaced_by) == (NOW, new.id)
+
+
+async def test_a_reset_link_is_usable_until_it_is_used_or_old_and_looking_does_not_spend_it(
+    unit_of_work: Callable[[], PostgresUnitOfWork],
+):
+    from datetime import timedelta
+
+    from auth.domain.password_reset_token import PasswordResetToken
+
+    ada = an_account()
+    fresh, _ = PasswordResetToken.issue(ada.id, NOW, timedelta(minutes=30))
+    old, _ = PasswordResetToken.issue(ada.id, NOW - timedelta(hours=1), timedelta(minutes=30))
+    async with unit_of_work() as uow:
+        await uow.accounts.add(ada)
+        await uow.password_reset_tokens.add(fresh)
+        await uow.password_reset_tokens.add(old)
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        assert await uow.password_reset_tokens.is_usable(fresh.token_hash, NOW)
+        assert await uow.password_reset_tokens.is_usable(fresh.token_hash, NOW)  # not spent by the look
+        assert not await uow.password_reset_tokens.is_usable(old.token_hash, NOW)
+        assert not await uow.password_reset_tokens.is_usable("no such hash", NOW)
+        await uow.password_reset_tokens.use(fresh.token_hash, NOW)
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        assert not await uow.password_reset_tokens.is_usable(fresh.token_hash, NOW)  # used
+
+
+async def test_the_tokens_past_their_time_are_deleted_and_a_revoked_one_with_time_left_stays(
+    unit_of_work: Callable[[], PostgresUnitOfWork],
+):
+    from datetime import timedelta
+
+    from auth.domain.password_reset_token import PasswordResetToken
+    from auth.domain.refresh_token import RefreshToken
+
+    ada = an_account()
+    old_refresh, _ = RefreshToken.issue(ada.id, NOW - timedelta(days=40), timedelta(days=30))
+    alive_refresh, _ = RefreshToken.issue(ada.id, NOW, timedelta(days=30))
+    old_reset, _ = PasswordResetToken.issue(ada.id, NOW - timedelta(hours=1), timedelta(minutes=30))
+    alive_reset, _ = PasswordResetToken.issue(ada.id, NOW, timedelta(minutes=30))
+    async with unit_of_work() as uow:
+        await uow.accounts.add(ada)
+        for token in (old_refresh, alive_refresh):
+            await uow.refresh_tokens.add(token)
+        for link in (old_reset, alive_reset):
+            await uow.password_reset_tokens.add(link)
+        await uow.refresh_tokens.update(alive_refresh.revoke(NOW))  # revoked, with time left: its reuse tells a theft
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        assert await uow.refresh_tokens.delete_expired(NOW) == 1
+        assert await uow.password_reset_tokens.delete_expired(NOW) == 1
+        await uow.commit()
+
+    async with unit_of_work() as uow:
+        assert await uow.refresh_tokens.find_by_hash(old_refresh.token_hash) is None
+        assert await uow.refresh_tokens.find_by_hash(alive_refresh.token_hash) is not None
+        assert not await uow.password_reset_tokens.is_usable(old_reset.token_hash, NOW)
+        assert await uow.password_reset_tokens.is_usable(alive_reset.token_hash, NOW)
