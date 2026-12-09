@@ -40,6 +40,17 @@ async def test_a_picture_is_deleted_and_deleting_one_that_is_not_there_is_not_an
     assert await storage.object_size("u1/to-delete") is None
 
 
+async def test_a_picture_is_copied_to_another_key_and_keeps_its_size(storage_endpoint: str):
+    storage = storage_at(storage_endpoint)
+    signed = storage.sign_upload("pending/u5", "image/png", len(PICTURE), HOUR)
+    httpx.put(signed.url, content=PICTURE, headers=signed.headers)
+
+    await storage.copy("pending/u5", "u5/final")
+
+    assert await storage.object_size("u5/final") == len(PICTURE)
+    assert await storage.object_size("pending/u5") == len(PICTURE)  # the source stays
+
+
 @pytest.mark.parametrize(
     ("headers", "body"),
     [({"Content-Type": "image/png"}, PICTURE + b"more"), ({"Content-Type": "text/html"}, PICTURE)],

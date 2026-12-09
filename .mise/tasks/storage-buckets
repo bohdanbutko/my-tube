@@ -50,22 +50,31 @@ def configure(bucket: dict) -> None:
             },
         )
         print(f"cors:    {bucket['name']} {origins}")
+    rules = []
     if days := bucket.get("abort_incomplete_uploads_after_days"):
-        s3.put_bucket_lifecycle_configuration(
-            Bucket=bucket["name"],
-            LifecycleConfiguration={
-                "Rules": [
-                    {
-                        "ID": "abort-incomplete-uploads",
-                        "Status": "Enabled",
-                        "Filter": {"Prefix": ""},
-                        "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": days},
-                    }
-                ]
-            },
+        rules.append(
+            {
+                "ID": "abort-incomplete-uploads",
+                "Status": "Enabled",
+                "Filter": {"Prefix": ""},
+                "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": days},
+            }
         )
-        print(f"abort incomplete uploads after {days} day(s): {bucket['name']}")
-
+    if expire := bucket.get("expire_after_days"):
+        rules.append(
+            {
+                "ID": "expire-" + expire["prefix"].strip("/"),
+                "Status": "Enabled",
+                "Filter": {"Prefix": expire["prefix"]},
+                "Expiration": {"Days": expire["days"]},
+            }
+        )
+    if rules:
+        # One call sets all the rules of the bucket: it replaces what was there.
+        s3.put_bucket_lifecycle_configuration(
+            Bucket=bucket["name"], LifecycleConfiguration={"Rules": rules}
+        )
+        print(f"lifecycle: {bucket['name']} {[rule['ID'] for rule in rules]}")
 
 try:
     for bucket in buckets:

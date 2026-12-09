@@ -46,12 +46,12 @@ def service() -> Service:
     return Service()
 
 
-def test_the_upload_url_is_given_for_a_key_under_the_user_and_the_avatar_is_set_when_it_is_confirmed(service: Service):
+def test_the_upload_url_is_given_for_the_place_of_the_user_and_the_avatar_is_set_when_it_is_confirmed(service: Service):
     started = service.post("/profile/avatar", {"content_type": "image/png", "size": 1000})
 
     assert started.status_code == 201
     upload = started.json()
-    assert upload["key"].startswith(f"{ADA}/")
+    assert upload["key"] == f"pending/{ADA}"
     assert upload["headers"] == {"Content-Type": "image/png"}
 
     service.storage.objects[upload["key"]] = 1000
@@ -77,13 +77,13 @@ def test_a_picture_that_is_not_allowed_is_refused_before_anything_is_sent(servic
 
 
 def test_confirming_a_picture_that_was_not_sent_is_409(service: Service):
-    response = service.post("/profile/avatar/confirm", {"key": f"{ADA}/nothing"})
+    response = service.post("/profile/avatar/confirm", {"key": f"pending/{ADA}"})
 
     assert response.status_code == 409
 
 
 def test_confirming_a_key_of_another_user_is_refused(service: Service):
-    response = service.post("/profile/avatar/confirm", {"key": f"{uuid4()}/a"})
+    response = service.post("/profile/avatar/confirm", {"key": f"pending/{uuid4()}"})
 
     assert response.status_code == 422
 
@@ -91,7 +91,7 @@ def test_confirming_a_key_of_another_user_is_refused(service: Service):
 def test_a_storage_that_is_down_is_503(service: Service):
     service.storage.down = True
 
-    assert service.post("/profile/avatar/confirm", {"key": f"{ADA}/a"}).status_code == 503
+    assert service.post("/profile/avatar/confirm", {"key": f"pending/{ADA}"}).status_code == 503
 
 
 @pytest.mark.parametrize("path", ["/profile/avatar", "/profile/avatar/confirm"])

@@ -66,6 +66,11 @@ class InMemoryAvatarStorage:
             raise StorageUnavailable
         return self.objects.get(key)
 
+    async def copy(self, source: str, target: str) -> None:
+        if self.down:
+            raise StorageUnavailable
+        self.objects[target] = self.objects[source]
+
     async def delete(self, key: str) -> None:
         if self.down or self.delete_fails:
             raise StorageUnavailable
