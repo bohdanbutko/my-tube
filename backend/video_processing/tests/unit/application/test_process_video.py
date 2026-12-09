@@ -74,10 +74,14 @@ def a_queued_job(database: InMemoryDatabase, storage: FakeStorage) -> UUID:
     return video_id
 
 
-async def test_a_video_that_is_processed_again_writes_under_new_keys_and_leaves_the_old_files_alone(
+def processed_keys(storage: FakeStorage) -> list[str]:
+    return sorted(key for bucket, key in storage.uploaded if bucket == PROCESSED)
+
+
+async def test_a_video_that_is_processed_again_writes_under_new_keys_and_the_files_of_the_run_before_go(
     process, database, storage
 ):
-    # A file under a key never changes, so a browser may keep it for good (`immutable`).
+    # A file under a key never changes, so a browser may keep it for good (`immutable`): a new run has new keys.
     video_id = a_queued_job(database, storage)
     await process()(video_id, redelivered=False)
     database.jobs[video_id] = TranscodingJob.new(video_id, RAW, NOW).enqueued(NOW)
@@ -87,7 +91,58 @@ async def test_a_video_that_is_processed_again_writes_under_new_keys_and_leaves_
     first, second = database.events
     assert first.preview_key == f"{video_id}/run-1/preview.jpg"
     assert second.preview_key == f"{video_id}/run-2/preview.jpg"
-    assert len([key for bucket, key in storage.uploaded if bucket == PROCESSED]) == 8  # nothing was written twice
+    assert {key.split("/")[1] for key in processed_keys(storage)} == {"run-2"}  # what nobody points to is not kept
+
+
+async def test_the_files_of_a_run_that_died_before_are_removed_when_the_video_is_ready(process, database, storage):
+    video_id = a_queued_job(database, storage)
+    storage.uploaded[(PROCESSED, f"{video_id}/died/preview.jpg")] = b"half of a run"
+    storage.uploaded[(PROCESSED, f"{uuid7()}/other-video/preview.jpg")] = b"somebody else's"
+
+    await process()(video_id, redelivered=False)
+
+    keys = processed_keys(storage)
+    assert not [key for key in keys if "/died/" in key]
+    assert [key for key in keys if "/other-video/" in key]  # only the files of this video
+    assert [key for key in keys if "/run-1/" in key]
+
+
+async def test_the_files_of_runs_before_are_removed_when_the_video_fails_for_good(process, database, storage, media):
+    video_id = a_queued_job(database, storage)
+    storage.uploaded[(PROCESSED, f"{video_id}/died/preview.jpg")] = b"half of a run"
+    media.info = UnplayableMedia(FailureReason.NOT_A_VIDEO, "no video stream")
+
+    await process()(video_id, redelivered=False)
+
+    assert processed_keys(storage) == []
+
+
+async def test_a_storage_that_cannot_remove_files_does_not_undo_a_result_that_is_told(process, database, storage):
+    video_id = a_queued_job(database, storage)
+    storage.delete_fails = True
+
+    outcome = await process()(video_id, redelivered=False)
+
+    assert outcome == Outcome.DONE
+    assert database.jobs[video_id].status == JobStatus.READY
+
+
+async def test_the_worker_that_did_not_tell_the_result_removes_its_own_files_and_not_the_other_s(
+    process, database, storage, media
+):
+    video_id = a_queued_job(database, storage)
+    media.entered, media.hold = asyncio.Event(), asyncio.Event()
+    release_the_slow_one = media.hold
+    slow = asyncio.create_task(process()(video_id, redelivered=False))
+    await media.entered.wait()
+    media.hold = media.entered = None
+    await process()(video_id, redelivered=True)  # the second worker tells the result
+    release_the_slow_one.set()
+    await slow
+
+    ready = database.events[0]
+    keys = processed_keys(storage)
+    assert keys and all(key.startswith(ready.master_playlist_key.rsplit("/", 2)[0]) for key in keys)
 
 
 async def test_a_video_is_transcoded_its_files_are_stored_and_the_result_is_told(

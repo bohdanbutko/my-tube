@@ -14,6 +14,7 @@ EVENTS = [
     UploadRegistered(uuid7(), "A title", "A text", AT),
     VideoBecameReady(PlayerData("b", "m.m3u8", "p.jpg", 1.5, (Rendition("360p", 640, 360, 1, "p"),)), AT),
     ProcessingFailed("not_a_video", "no video stream", retryable=False),
+    ProcessingFailed("not_a_video", "no video stream", retryable=False, at=AT),
     ProcessingRestarted(),
 ]
 
@@ -24,7 +25,7 @@ def test_an_event_is_read_back_as_it_was_written(event):
 
 
 def test_an_event_is_written_in_its_latest_version():
-    assert [version for _, version, _ in map(to_record, EVENTS)] == [1, 1, 2, 1]
+    assert [version for _, version, _ in map(to_record, EVENTS)] == [1, 1, 3, 3, 1]
 
 
 @pytest.mark.parametrize(
@@ -45,6 +46,12 @@ def test_a_failure_stored_before_it_had_retryable_is_read_with_the_value_it_woul
     assert event == ProcessingFailed(data["reason"], "m", retryable)
 
 
+def test_a_failure_stored_before_it_had_the_time_is_read_without_one():
+    event = from_record("ProcessingFailed", 2, {"reason": "retries_exhausted", "message": "m", "retryable": True})
+
+    assert event == ProcessingFailed("retries_exhausted", "m", retryable=True, at=None)
+
+
 def test_a_version_this_code_does_not_know_is_refused_and_not_guessed():
-    with pytest.raises(ValueError, match="version 3"):
-        from_record("ProcessingFailed", 3, {"reason": "x", "message": "y", "retryable": True})
+    with pytest.raises(ValueError, match="version 4"):
+        from_record("ProcessingFailed", 4, {"reason": "x", "message": "y", "retryable": True})
