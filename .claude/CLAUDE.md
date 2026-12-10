@@ -17,7 +17,7 @@ The developer writes the code. The agent is a consultant.
 
 ## Git
 
-The point of the project is to work as on a real one, so even alone every change goes through a branch and a pull request, and nothing is pushed to `main` (decision 0026: a pull request is merged only after all its checks pass; while GitHub Actions is off, as in decision 0046, they are run locally with mise). A branch whose pull request is merged is never reused.
+The point of the project is to work as on a real one, so even alone every change goes through a branch and a pull request, and nothing is pushed to `main` (decision 0026: a pull request is merged only after all its checks pass; GitHub Actions runs them; when it is off, as in decision 0046, they are run locally with mise). A branch whose pull request is merged is never reused.
 
 ## Where to find things
 

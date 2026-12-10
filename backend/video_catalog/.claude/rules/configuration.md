@@ -17,7 +17,7 @@ Environment variables with the `VIDEO_CATALOG_` prefix, read once into `Settings
 | `VIDEO_CATALOG_DATABASE_URL` | SQLAlchemy URL of the service's Postgres, driver psycopg             | required      |
 | `VIDEO_CATALOG_JWKS_URL`     | The keys of `auth` (`<auth>/.well-known/jwks.json`), for "my videos" | required      |
 | `VIDEO_CATALOG_JWT_ISSUER`   | The `iss` the tokens must have (the `AUTH_JWT_ISSUER` of `auth`)     | `mytube-auth` |
-| `VIDEO_CATALOG_JWT_AUDIENCE` | The `aud` the tokens must have (the `AUTH_JWT_AUDIENCE` of `auth`) | `mytube` |
+| `VIDEO_CATALOG_JWT_AUDIENCE` | The `aud` the tokens must have (the `AUTH_JWT_AUDIENCE` of `auth`)   | `mytube`      |
 
 The consumer has its own settings, `ConsumerSettings`: `VIDEO_CATALOG_DATABASE_URL`, `VIDEO_CATALOG_KAFKA_BOOTSTRAP_SERVERS`, `VIDEO_CATALOG_SCHEMA_REGISTRY_URL`, and `VIDEO_CATALOG_CONSUMER_GROUP` (default `video-catalog`).
 

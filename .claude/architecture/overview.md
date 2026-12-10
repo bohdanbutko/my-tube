@@ -56,7 +56,7 @@ Each service is a separate bounded context with its own model and its own data.
 | `video_processing` | Media Processing | Python     | Consumes `VideoUploaded`, RabbitMQ job queue, ffmpeg workers → HLS + preview                 |
 | `video_catalog`    | Catalog          | Python     | Event-sourced `Video` aggregate, feed, video page, processing status                         |
 | `video_streaming`  | Delivery         | Rust       | JWT signature check, serving HLS manifests and segments                                      |
-| `notification`     | Notifications    | Python     | Local email directory, emails and real-time notifications                                    |
+| `notification`     | Notifications    | Python     | Emails and real-time notifications                                                           |
 | `frontend`         | —                | TS + React | Client: auth screens, upload, feed, player (hls.js)                                          |
 
 **`auth` and `user` are split on purpose**, as in real systems: different load (authentication happens far more often than profile edits), credentials isolated from the rest of the code, and a different pace of change.
@@ -69,6 +69,7 @@ my-tube/
 ├── mise.toml                  # shared tools
 ├── .mise/tasks/               # scripts, run with `mise run` (0023)
 ├── docker-compose.yml         # all local infrastructure
+├── deploy/                    # the Kubernetes side: the Helm chart, values, cluster tasks (deploy/CLAUDE.md)
 ├── infra/                     # data for infrastructure tasks (Kafka topics)
 ├── backend/
 │   ├── auth/

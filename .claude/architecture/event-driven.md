@@ -26,12 +26,12 @@
 
 Rule: **a topic holds events that must stay ordered relative to each other, and every topic has exactly one owner — the publishing service.**
 
-| Topic              | Owner            | Events                               | Key        | Consumers                                     | Retention |
-| ------------------ | ---------------- | ------------------------------------ | ---------- | --------------------------------------------- | --------- |
-| `identity-events`  | auth             | `UserRegistered`, `UserEmailChanged` | `user_id`  | user (`UserRegistered`)  | unlimited |
-| `password-resets`  | auth             | `PasswordResetRequested`             | `user_id`  | notification                                  | 1 hour    |
+| Topic              | Owner            | Events                                      | Key        | Consumers                                     | Retention |
+| ------------------ | ---------------- | ------------------------------------------- | ---------- | --------------------------------------------- | --------- |
+| `identity-events`  | auth             | `UserRegistered`, `UserEmailChanged`        | `user_id`  | user (`UserRegistered`)                       | unlimited |
+| `password-resets`  | auth             | `PasswordResetRequested`                    | `user_id`  | notification                                  | 1 hour    |
 | `video-uploads`    | video_uploading  | `VideoUploaded`, `ProcessingRetryRequested` | `video_id` | video_processing, video_catalog, notification | unlimited |
-| `video-processing` | video_processing | `VideoReady`, `VideoFailed`          | `video_id` | video_catalog, notification                   | unlimited |
+| `video-processing` | video_processing | `VideoReady`, `VideoFailed`                 | `video_id` | video_catalog, notification                   | unlimited |
 
 - `VideoReady` and `VideoFailed` share a topic, so the "failed → reprocessed → ready" order for one video is guaranteed.
 - Ordering between `VideoUploaded` and processing events is not needed: processing can only start after `VideoUploaded` has been consumed.
@@ -51,4 +51,4 @@ Rule: **a topic holds events that must stay ordered relative to each other, and 
 
 ## Event-carried state transfer
 
-When a service needs another service's data, it does not query it synchronously; it keeps a local copy updated from events. Example: the email directory in `notification` (see `flows/video-ready-notification.md`). The cost is that the copy is updated with a delay.
+When a service needs another service's data, it does not query it synchronously; it keeps a local copy updated from events. Example: `notification` keeps what it knows of each video (the author, the title, the result) from `video-uploads` and `video-processing` (see `flows/video-ready-notification.md`). The cost is that the copy is updated with a delay. Where a copy would keep personal data, the service asks the owner when it needs it instead: `notification` asks `auth` for an address when it sends an email (0045).

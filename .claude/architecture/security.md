@@ -19,7 +19,7 @@
 
 ## Video access
 
-- Every video is public: there are no per-video permission checks.
+- Every video is public: there are no per-video permission checks. Every endpoint of the catalog (the feed, the page of a video, "my videos", the edit) and of `video_streaming` still needs a valid access token.
 - Only signed-in users can watch: `video_streaming` verifies the JWT signature on every manifest and segment request.
 - Only the author can edit a video's metadata.
 - Anonymous viewing is a possible later experiment (see `backlog.md`, E13).

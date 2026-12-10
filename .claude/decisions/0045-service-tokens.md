@@ -1,6 +1,6 @@
 # 0045. Service tokens: how a service asks `auth` for an email
 
-**Status:** accepted · **Date:** 2026-11-27
+**Status:** accepted · **Date:** 2026-11-27 · **Changes:** 0013 (the directory of emails in `notification` is gone)
 
 ## Context
 

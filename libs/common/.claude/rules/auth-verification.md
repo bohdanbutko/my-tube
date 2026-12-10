@@ -12,9 +12,8 @@ paths:
 
 Rules the code keeps, each with a test that fails without it: the algorithm is fixed to ES256 and never read from the token; `exp`, `iss`, and `sub` are required; the keys are cached (TTL 300 s, like the `Cache-Control` of the endpoint) and fetched again for an unknown `kid` at most every 30 s, so made-up key ids cannot make a service hammer `auth`; requests that arrive together share one fetch; when `auth` is down the known keys stay in use. The audience claim comes with E14-S1.
 
-
 ## Asking `auth` for something (0.12.0)
 
 `AuthClient(base_url, http_client, client_id, client_secret)` (0045) is what a service uses to ask `auth` for the email of a user: `await client.email_of(user_id)` returns the address, or `None` for an account that does not exist. It gets a service token with the client id and secret, keeps it until 30 seconds before it expires, and takes a new one once when `auth` answers 401. Every other failure (`auth` down, 5xx, a secret `auth` does not know) is `AuthUnavailable`: a consumer lets it go, and the retries and the dead letters of E2-S8 handle it.
 
-`JwksClient` counts the minimum interval from the last *attempt*, not from the last success: while `auth` is down and no key was ever had, a request does not call it again before the interval ends, and every such request is `JwksUnavailable` (a 503), never `UnknownKey` (a 401).
+`JwksClient` counts the minimum interval from the last _attempt_, not from the last success: while `auth` is down and no key was ever had, a request does not call it again before the interval ends, and every such request is `JwksUnavailable` (a 503), never `UnknownKey` (a 401).

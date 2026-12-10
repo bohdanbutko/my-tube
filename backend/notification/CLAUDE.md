@@ -28,11 +28,11 @@ Docker: the build fetches the common library from the private repository, so it 
 
 They live in `.claude/rules/` and load by themselves when you open the files they describe:
 
-| Rule                     | About                                                                |
-| ------------------------ | -------------------------------------------------------------------- |
+| Rule                     | About                                                                   |
+| ------------------------ | ----------------------------------------------------------------------- |
 | `rules/emails.md`        | the address from `auth`, the order of the events, when an email is sent |
-| `rules/realtime.md`      | the inbox, the stream of server-sent events, the token, reconnecting |
-| `rules/configuration.md` | the variables of the service                                         |
+| `rules/realtime.md`      | the inbox, the stream of server-sent events, the token, reconnecting    |
+| `rules/configuration.md` | the variables of the service                                            |
 
 ## Local specifics
 

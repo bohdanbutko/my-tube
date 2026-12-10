@@ -35,7 +35,7 @@ The rules for keeping decisions (one per file, never rewritten, superseded by a 
 | [0010](0010-separate-auth-and-user.md)                 | Separate auth and user services                                                                       | accepted                               |
 | [0011](0011-rust-for-streaming.md)                     | Rust for the streaming service                                                                        | accepted                               |
 | [0012](0012-auth-and-access.md)                        | Asymmetric JWT and the video access model                                                             | accepted                               |
-| [0013](0013-notification-email-directory.md)           | An event-fed email directory in notification                                                          | accepted                               |
+| [0013](0013-notification-email-directory.md)           | An event-fed email directory in notification                                                          | superseded by 0045                     |
 | [0014](0014-observability-opentelemetry.md)            | Observability with OpenTelemetry                                                                      | accepted                               |
 | [0015](0015-cloud-ready-kubernetes-gcp.md)             | Cloud-ready now, Kubernetes later, GCP as the target cloud                                            | accepted                               |
 | [0016](0016-mise-and-uv.md)                            | mise for tools, uv for Python                                                                         | accepted                               |
@@ -68,7 +68,7 @@ The rules for keeping decisions (one per file, never rewritten, superseded by a 
 | [0043](0043-kubernetes-kind-and-helm.md)               | Kubernetes (P6): kind, Helm with one chart for our services, ready-made charts for the infrastructure | accepted                               |
 | [0044](0044-attempt-limits-in-postgres.md)             | Limits on login, sign-up, and refresh: counters in the Postgres of `auth`, `429` with `Retry-After`   | accepted                               |
 | [0045](0045-service-tokens.md)                         | Service tokens: a service asks `auth` for an email with a JWT that has a scope                        | accepted                               |
-| [0046](0046-checks-run-locally.md)                     | Checks run locally while GitHub Actions is off (the free minutes are used up)                         | superseded                               |
+| [0046](0046-checks-run-locally.md)                     | Checks run locally while GitHub Actions is off (the free minutes are used up)                         | superseded                             |
 | [0047](0047-notification-wake-by-listen-notify.md)     | The stream of notifications is woken by Postgres `LISTEN/NOTIFY`, and old entries are deleted         | accepted                               |
 | [0048](0048-storage-key-per-service.md)                | A storage key for each service, limited to its buckets (RustFS users and policies)                    | accepted                               |
-| [0049](0049-each-project-lists-its-own-tools.md)       | Each project lists its own tools in its `mise.toml`; the root has only what its tasks use              | accepted                               |
+| [0049](0049-each-project-lists-its-own-tools.md)       | Each project lists its own tools in its `mise.toml`; the root has only what its tasks use             | accepted                               |
