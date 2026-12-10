@@ -1,6 +1,6 @@
 [project]
 name = "user"
-version = "0.1.0"
+version = "1.0.0"
 description = "Profile service of my-tube: profiles and avatars."
 readme = "README.md"
 authors = [{ name = "Bohdan Butko", email = "bohdanbutko@gmail.com" }]

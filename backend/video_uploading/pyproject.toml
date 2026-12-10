@@ -1,6 +1,6 @@
 [project]
 name = "video-uploading"
-version = "0.1.0"
+version = "1.0.0"
 description = "Upload service of my-tube: presigned URLs and upload confirmation."
 readme = "README.md"
 authors = [{ name = "Bohdan Butko", email = "bohdanbutko@gmail.com" }]

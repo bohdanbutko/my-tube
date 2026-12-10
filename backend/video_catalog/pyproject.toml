@@ -1,6 +1,6 @@
 [project]
 name = "video-catalog"
-version = "0.1.0"
+version = "1.0.0"
 description = "Catalog service of my-tube: the Video aggregate, the feed, and processing status."
 readme = "README.md"
 authors = [{ name = "Bohdan Butko", email = "bohdanbutko@gmail.com" }]
