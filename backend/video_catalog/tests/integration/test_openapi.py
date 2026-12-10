@@ -25,15 +25,8 @@ def test_the_openapi_file_of_the_repository_describes_the_api_as_it_is():
     assert SPEC.read_text() == document, "openapi.json is out of date: run `mise run openapi`"
 
 
-def test_the_document_names_the_endpoints_the_client_uses_and_says_they_need_no_token():
-    document = create_app().openapi()
-
-    assert {"/videos", "/videos/{video_id}"} <= set(document["paths"])
-    assert "security" not in document["paths"]["/videos"]["get"]  # the feed and the page are public
-
-
-def test_my_videos_needs_a_token_and_the_others_do_not():
+def test_every_endpoint_of_the_videos_needs_a_token():
     paths = create_app().openapi()["paths"]
 
-    assert paths["/me/videos"]["get"]["security"] == [{"HTTPBearer": []}]
-    assert "security" not in paths["/videos/{video_id}"]["get"]
+    for path in ("/videos", "/videos/{video_id}", "/me/videos"):
+        assert paths[path]["get"]["security"] == [{"HTTPBearer": []}]

@@ -11,7 +11,7 @@ paths:
 
 # The feed and the page of a video (E6-S2, E6-S3)
 
-`GET /videos?cursor=&limit=` is public (every video is public, `architecture/security.md`), no token. It answers `{items, next_cursor}`: the ready videos that are described, newest first. An item has `preview` (`bucket`, `key`) and `master_playlist_key` (in the same bucket): the card of the client plays the start of the lowest rendition when the pointer rests on it (I-33).
+`GET /videos?cursor=&limit=` needs an access token, like every endpoint of the catalog (only a signed-in user may watch, `architecture/security.md`; a missing or bad token is a 401, keys of `auth` that cannot be had a 503). It answers `{items, next_cursor}`: the ready videos that are described, newest first. An item has `preview` (`bucket`, `key`) and `master_playlist_key` (in the same bucket): the card of the client plays the start of the lowest rendition when the pointer rests on it (I-33).
 
 - **A query, not a command** (decision 0038): `GetFeedHandler` (`application/queries/get_feed.py`) reads through the interface `FeedReadModel`; `PostgresFeedReadModel` (`infrastructure/postgres/feed.py`) is one SELECT of the columns of the screen from `videos`, with no aggregate. In P3 the same interface is read from the projection and nothing above it changes.
 - **What it shows:** `status = 'ready'` and an author (the upload event was read), see `rules/event-handling.md`. The partial index `videos_feed (ready_at DESC, video_id DESC)` has the same condition.
@@ -26,13 +26,13 @@ paths:
 
 ## The page of a video
 
-`GET /videos/{video_id}` is public too. It is a query like the feed (`GetVideoPageHandler`, `VideoPageReadModel`, `PostgresVideoPageReadModel`) and shows the same videos: ready and described. For any other video (unknown, still processing, failed, no upload event read yet) the answer is a **404**, so the page does not tell that a hidden video exists; the author sees the statuses of their own videos in "my videos" (below). A value that is not an id is a 422.
+`GET /videos/{video_id}` needs the token too. It is a query like the feed (`GetVideoPageHandler`, `VideoPageReadModel`, `PostgresVideoPageReadModel`) and shows the same videos: ready and described. For any other video (unknown, still processing, failed, no upload event read yet) the answer is a **404**, so the page does not tell that a hidden video exists; the author sees the statuses of their own videos in "my videos" (below). A value that is not an id is a 422.
 
 The answer has the id, title, description, author id, `ready_at`, the duration, the `preview` (`bucket`, `key`), and `playback`: the `bucket`, the key of the master playlist, and the renditions (name, size, bitrate, the key of the playlist). Keys, not URLs, as in the feed: how the player reaches the files is the job of `video_streaming` (E7).
 
 ## My videos (E6-S4)
 
-`GET /me/videos?cursor=&limit=` is the one endpoint that needs an access token (the JWKS check of `mytube_common.http.create_current_account`; a missing or bad token is a 401, keys of `auth` that cannot be had a 503). It answers `{items, next_cursor}`: the videos of the author in the token, in **any** status, newest upload first.
+`GET /me/videos?cursor=&limit=` needs the access token too (the JWKS check of `mytube_common.http.create_current_account`). It answers `{items, next_cursor}`: the videos of the author in the token, in **any** status, newest upload first.
 
 - **A query like the feed** (`GetMyVideosHandler`, `MyVideosReadModel`, `PostgresMyVideosReadModel`); the page is cut by the same `cut_page` and the cursor is the same opaque string (`presentation/http/cursor.py`).
 - **The order is the time of the upload** (`uploaded_at`, the time of the `VideoUploaded` event), then the id: the feed's `ready_at` does not exist while a video is processing. The index is `videos_by_author (author_id, uploaded_at DESC, video_id DESC)`. A video whose upload event has not been read has no author and is not listed. Migration `a3c1f0b8d2e4` fills `uploaded_at` of the old videos with `ready_at` (the real time was not kept), or with the time of the migration.

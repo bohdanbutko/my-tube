@@ -1,4 +1,4 @@
-import { accountVideoCatalogClient } from "@/api/video-catalog/client";
+import { videoCatalogClient } from "@/api/video-catalog/client";
 
 export type SaveResult = "saved" | "not-the-author" | "not-found" | "invalid" | "unavailable";
 
@@ -9,7 +9,7 @@ export async function saveDetails(
   description: string,
 ): Promise<SaveResult> {
   try {
-    const { response } = await accountVideoCatalogClient.PUT("/videos/{video_id}/details", {
+    const { response } = await videoCatalogClient.PUT("/videos/{video_id}/details", {
       params: { path: { video_id: videoId } },
       body: { title, description },
     });

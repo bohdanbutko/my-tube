@@ -49,12 +49,14 @@ def create_app(settings: Settings | None = None, jwks_http: httpx.AsyncClient | 
     setup_observability(app)
     app.include_router(health_router)
     app.include_router(create_ready_router(lambda: database_is_up(engine)))
-    app.include_router(create_feed_router(GetFeedHandler(PostgresFeedReadModel(sessions))))
     current_account = create_current_account(verifier)
+    app.include_router(create_feed_router(current_account, GetFeedHandler(PostgresFeedReadModel(sessions))))
     app.include_router(
         create_my_videos_router(current_account, GetMyVideosHandler(PostgresMyVideosReadModel(sessions)))
     )
-    app.include_router(create_video_page_router(GetVideoPageHandler(PostgresVideoPageReadModel(sessions))))
+    app.include_router(
+        create_video_page_router(current_account, GetVideoPageHandler(PostgresVideoPageReadModel(sessions)))
+    )
     app.include_router(
         create_video_details_router(current_account, ChangeVideoDetailsHandler(lambda: PostgresUnitOfWork(sessions)))
     )

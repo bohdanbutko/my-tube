@@ -56,6 +56,11 @@ export function videoPage(n: number): VideoPage {
   };
 }
 
+/** The catalog asks for the access token on every endpoint. */
+function unauthorized() {
+  return HttpResponse.json({ detail: "Not authenticated" }, { status: 401 });
+}
+
 /** A catalog that holds `items` (newest first). The cursor it hands out is the position of the next item. */
 export function fakeCatalog(items: FeedItem[], editing: { status?: number } = {}) {
   const state = {
@@ -65,6 +70,7 @@ export function fakeCatalog(items: FeedItem[], editing: { status?: number } = {}
   };
   const handlers: RequestHandler[] = [
     http.get(`${config.videoCatalogUrl}/videos`, ({ request }) => {
+      if (!request.headers.get("Authorization")) return unauthorized();
       const url = new URL(request.url);
       const cursor = url.searchParams.get("cursor");
       const limit = Number(url.searchParams.get("limit") ?? 20);
@@ -74,7 +80,8 @@ export function fakeCatalog(items: FeedItem[], editing: { status?: number } = {}
       const next = start + limit < items.length ? String(start + limit) : null;
       return HttpResponse.json({ items: page, next_cursor: next });
     }),
-    http.get(`${config.videoCatalogUrl}/videos/:id`, ({ params }) => {
+    http.get(`${config.videoCatalogUrl}/videos/:id`, ({ params, request }) => {
+      if (!request.headers.get("Authorization")) return unauthorized();
       const found = items.findIndex((item) => item.video_id === params.id);
       if (found < 0) return HttpResponse.json({ detail: "no such video" }, { status: 404 });
       const page = videoPage(Number(items[found]?.title.replace("Video ", "")));
