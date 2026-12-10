@@ -1,6 +1,6 @@
 [project]
 name = "video-processing"
-version = "0.1.0"
+version = "1.0.0"
 description = "Processing service of my-tube: transcoding of uploaded videos to HLS."
 readme = "README.md"
 authors = [{ name = "Bohdan Butko", email = "bohdanbutko@gmail.com" }]
