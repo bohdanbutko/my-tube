@@ -5,6 +5,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from in_memory import InMemoryVideoPages
+from mytube_common.http import create_current_account
+from mytube_common.testing.auth import SigningKey, verifier_with
 
 from video_catalog.application.queries.get_video_page import GetVideoPageHandler, VideoPage
 from video_catalog.domain.player_data import Rendition
@@ -14,6 +16,7 @@ pytestmark = pytest.mark.integration
 
 VIDEO_ID = UUID("0191a0de-0000-7000-8000-000000000001")
 AUTHOR = UUID("0191a0de-0000-7000-8000-0000000000aa")
+KEY = SigningKey()
 PAGE = VideoPage(
     video_id=VIDEO_ID,
     title="Cats",
@@ -28,14 +31,19 @@ PAGE = VideoPage(
 )
 
 
+def make_client(headers: dict[str, str]) -> TestClient:
+    app = FastAPI()
+    pages = GetVideoPageHandler(InMemoryVideoPages([PAGE]))
+    app.include_router(create_video_page_router(create_current_account(verifier_with(KEY)), pages))
+    return TestClient(app, headers=headers)
+
+
 @pytest.fixture
 def client() -> TestClient:
-    app = FastAPI()
-    app.include_router(create_video_page_router(GetVideoPageHandler(InMemoryVideoPages([PAGE]))))
-    return TestClient(app)
+    return make_client({"Authorization": f"Bearer {KEY.token(AUTHOR)}"})
 
 
-def test_the_page_is_public_and_has_everything_to_show_and_to_play_the_video(client: TestClient):
+def test_the_page_has_everything_to_show_and_to_play_the_video(client: TestClient):
     response = client.get(f"/videos/{VIDEO_ID}")
 
     assert response.status_code == 200
@@ -72,3 +80,12 @@ def test_a_video_that_is_not_there_is_a_404_and_something_that_is_not_an_id_is_a
     client: TestClient, path: str, status: int
 ):
     assert client.get(path).status_code == status
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [{}, {"Authorization": "Basic abc"}, {"Authorization": "Bearer garbage"}],
+    ids=["no-token", "not-a-bearer-token", "not-a-token"],
+)
+def test_without_a_valid_token_the_page_is_a_401(headers: dict[str, str]):
+    assert make_client(headers).get(f"/videos/{VIDEO_ID}").status_code == 401

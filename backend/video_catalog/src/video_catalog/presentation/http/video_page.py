@@ -1,7 +1,9 @@
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from mytube_common.auth import Principal
 from pydantic import BaseModel
 
 from video_catalog.application.queries.get_video_page import GetVideoPage, GetVideoPageHandler, VideoNotFound
@@ -33,10 +35,12 @@ class VideoPageResponse(BaseModel):
     playback: Playback
 
 
-def create_video_page_router(get_video_page: GetVideoPageHandler) -> APIRouter:
+def create_video_page_router(
+    current_account: Callable[..., Awaitable[Principal]], get_video_page: GetVideoPageHandler
+) -> APIRouter:
     router = APIRouter()
 
-    @router.get("/videos/{video_id}")
+    @router.get("/videos/{video_id}", dependencies=[Depends(current_account)])
     async def video_page(video_id: UUID) -> VideoPageResponse:
         try:
             page = await get_video_page(GetVideoPage(video_id))

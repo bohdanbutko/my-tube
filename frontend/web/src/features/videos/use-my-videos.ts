@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 
-import { accountVideoCatalogClient } from "@/api/video-catalog/client";
+import { videoCatalogClient } from "@/api/video-catalog/client";
 import type { components } from "@/api/video-catalog/schema";
 import { usePending } from "@/features/upload/pending-uploads";
 
@@ -30,7 +30,7 @@ export function useMyVideos() {
     queryKey: ["my-videos"],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
-      const { data } = await accountVideoCatalogClient.GET("/me/videos", {
+      const { data } = await videoCatalogClient.GET("/me/videos", {
         params: { query: { cursor: pageParam } },
       });
       if (!data) throw new Error("my videos cannot be loaded");

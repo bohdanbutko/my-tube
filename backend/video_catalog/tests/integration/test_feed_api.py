@@ -5,6 +5,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from in_memory import InMemoryFeed
+from mytube_common.http import create_current_account
+from mytube_common.testing.auth import SigningKey, verifier_with
 
 from video_catalog.application.queries.get_feed import FeedItem, GetFeedHandler
 from video_catalog.presentation.http.feed import create_feed_router
@@ -13,6 +15,8 @@ pytestmark = pytest.mark.integration
 
 NOW = datetime(2026, 10, 29, 12, 0, tzinfo=UTC)
 AUTHOR = UUID("0191a0de-0000-7000-8000-0000000000aa")
+KEY = SigningKey()
+SIGNED_IN = {"Authorization": f"Bearer {KEY.token(AUTHOR)}"}
 
 
 def item(number: int) -> FeedItem:
@@ -28,13 +32,14 @@ def item(number: int) -> FeedItem:
     )
 
 
-def client_with(*numbers: int) -> TestClient:
+def client_with(*numbers: int, headers: dict[str, str] = SIGNED_IN) -> TestClient:
     app = FastAPI()
-    app.include_router(create_feed_router(GetFeedHandler(InMemoryFeed([item(n) for n in numbers]))))
-    return TestClient(app)
+    feed = GetFeedHandler(InMemoryFeed([item(n) for n in numbers]))
+    app.include_router(create_feed_router(create_current_account(verifier_with(KEY)), feed))
+    return TestClient(app, headers=headers)
 
 
-def test_the_feed_is_public_and_shows_what_a_screen_needs_of_each_video():
+def test_the_feed_shows_what_a_screen_needs_of_each_video():
     response = client_with(1).get("/videos")
 
     assert response.status_code == 200
@@ -75,3 +80,14 @@ def test_the_cursor_of_a_page_gives_the_next_one_until_the_end():
 )
 def test_a_request_that_makes_no_sense_is_refused_with_422(params: dict):
     assert client_with(1).get("/videos", params=params).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [{}, {"Authorization": "Basic abc"}, {"Authorization": "Bearer garbage"}],
+    ids=["no-token", "not-a-bearer-token", "not-a-token"],
+)
+def test_without_a_valid_token_the_feed_is_a_401(headers: dict[str, str]):
+    response = client_with(1, headers=headers).get("/videos")
+
+    assert response.status_code == 401

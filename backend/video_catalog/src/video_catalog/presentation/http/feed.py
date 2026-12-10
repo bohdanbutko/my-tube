@@ -1,8 +1,10 @@
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
+from mytube_common.auth import Principal
 from pydantic import BaseModel
 
 from video_catalog.application.queries.get_feed import FeedCursor, GetFeed, GetFeedHandler
@@ -32,10 +34,10 @@ class FeedResponse(BaseModel):
     next_cursor: str | None  # opaque: give it back as `cursor` to get the next page
 
 
-def create_feed_router(get_feed: GetFeedHandler) -> APIRouter:
+def create_feed_router(current_account: Callable[..., Awaitable[Principal]], get_feed: GetFeedHandler) -> APIRouter:
     router = APIRouter()
 
-    @router.get("/videos")
+    @router.get("/videos", dependencies=[Depends(current_account)])
     async def feed(
         cursor: str | None = None,
         limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
