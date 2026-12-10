@@ -1,6 +1,6 @@
 # user
 
-Profile service: profiles, avatars, and later subscriptions (epics E6 and E8 of the backlog). Principles are in `.claude/`; this file holds only what is specific to `user`.
+Profile service: profiles and avatars (epic E9). Principles are in `.claude/`; this file holds only what is specific to `user`.
 
 ## Status
 

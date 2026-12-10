@@ -1,6 +1,6 @@
 # 0013. An event-fed email directory in notification
 
-**Status:** accepted · **Date:** 2026-10-02
+**Status:** superseded by 0045 · **Date:** 2026-10-02
 
 ## Context
 

@@ -16,21 +16,82 @@
 
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-A simplified YouTube clone built as microservices.
-A learning project: the product is deliberately simple, the practices mirror real-world projects
-(event-driven architecture, hexagonal architecture, observability, TDD, Kubernetes).
+**my-tube** is a video sharing platform: sign up, upload a video, watch it as adaptive HLS in the browser, and get told when it is ready. It is built as a set of independent microservices that talk over HTTP and Kafka events.
 
-Goals, stack, and services: [`.claude/architecture/overview.md`](.claude/architecture/overview.md). Plan: [`.claude/backlog.md`](.claude/backlog.md).
+<!-- UI screencasts go here. -->
+
+## Features
+
+- **Accounts:** sign-up, login, silent token renewal, change of email and password, password reset by email.
+- **Upload:** large files go straight to object storage in parts, with progress, retries of a failed part, and a continuation after a reload or a dropped connection.
+- **Processing:** ffmpeg turns an upload into HLS at several resolutions plus a preview; a failed job is retried with a delay, and a video that cannot be processed fails with a clear reason and can be processed again.
+- **Watching:** a feed with previews, a page for each video, a player with adaptive and manual quality, and the volume the viewer left.
+- **My videos:** every video of the author in any status, edited in place, kept up to date by real-time notifications.
+- **Notifications:** an email and a toast in the open tab when a video is ready or failed.
+- **Profiles:** a name, a bio, and an avatar.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    web[Web client] -->|HTTP| auth & user & uploading[video-uploading] & catalog[video-catalog] & notification
+    web -->|HLS, with the token| streaming[video-streaming]
+    web -->|parts, presigned URLs| storage[(Object storage)]
+    uploading -->|VideoUploaded| kafka{{Kafka}}
+    kafka --> processing[video-processing]
+    processing -->|jobs| rabbit{{RabbitMQ}}
+    rabbit --> processing
+    processing -->|VideoReady, VideoFailed| kafka
+    kafka --> catalog
+    kafka --> notification
+    auth -->|UserRegistered| kafka
+    kafka --> user
+    streaming --> storage
+```
+
+| Service            | Language   | Responsibility                                                                     |
+| ------------------ | ---------- | ---------------------------------------------------------------------------------- |
+| `auth`             | Python     | Accounts, sessions, JWT issuing (ES256) and JWKS, password reset                   |
+| `user`             | Python     | Profiles and avatars                                                               |
+| `video_uploading`  | Python     | Multipart uploads to object storage with presigned URLs, upload confirmation       |
+| `video_processing` | Python     | Transcoding jobs (RabbitMQ) and ffmpeg workers: HLS renditions and a preview       |
+| `video_catalog`    | Python     | Event-sourced `Video` aggregate, projections for the feed, video page, my videos   |
+| `video_streaming`  | Rust       | Serves the HLS files and images from storage, verifying the token on every request |
+| `notification`     | Python     | Emails and real-time notifications (server-sent events)                            |
+| `frontend/web`     | TypeScript | The web client (React)                                                             |
+
+Key properties:
+
+- **Event-driven:** integration events go through Kafka with Avro schemas in Schema Registry (`FULL_TRANSITIVE` compatibility), published with the transactional outbox and consumed idempotently, with retries and dead-letter topics. RabbitMQ is used only for transcoding jobs, inside `video_processing`.
+- **Hexagonal services:** every Python service separates the domain, the use cases, and the adapters, and an import linter enforces the dependency rule. `video_catalog` uses DDD layers and event sourcing.
+- **Observability:** OpenTelemetry end to end (one trace follows a video from the upload to the notification), structured logs with trace ids, metrics, and a Grafana stack (Loki, Tempo, Prometheus).
+- **Security:** asymmetric JWT verified locally by every service, refresh-token rotation with reuse detection, rate limits on login and sign-up, service tokens between services, and Kafka ACLs in the cluster.
+- **Cloud-ready:** configuration from the environment, health and readiness endpoints, graceful shutdown, and a Helm chart for Kubernetes (kind locally).
+
+The full description is in [`.claude/architecture/overview.md`](.claude/architecture/overview.md); the reasons behind the decisions are in [`.claude/decisions/`](.claude/decisions/README.md).
+
+## Tech stack
+
+| Area          | Choice                                                                        |
+| ------------- | ----------------------------------------------------------------------------- |
+| Backend       | Python, FastAPI, SQLAlchemy 2 (async), Alembic, uv, ruff, ty                  |
+| Streaming     | Rust                                                                          |
+| Client        | TypeScript, React, Vite, TanStack Query, Zustand, Tailwind, shadcn/ui, hls.js |
+| Messaging     | Kafka (KRaft), Schema Registry (Avro), RabbitMQ                               |
+| Storage       | Postgres per service, S3-compatible object storage (RustFS)                   |
+| Observability | OpenTelemetry, Grafana, Loki, Tempo, Prometheus                               |
+| Tooling       | mise, Docker Compose, Helm, kind, GitHub Actions, Playwright, Bruno           |
 
 ## Repository layout
 
-- `backend/` — services (Python, plus one in Rust)
-- `frontend/web/` — the web client (not started yet)
-- `libs/common/` — shared Python library
-- `infra/` — configuration of the shared infrastructure (Kafka topics, storage buckets, observability)
-- `tests/e2e/` — end-to-end tests across services (Playwright, against the running stack)
-- `bruno/` — API request collection
-- `.mise/tasks/` — the `mise run` tasks
+- `backend/`: the services (Python, and `video_streaming` in Rust)
+- `frontend/web/`: the web client
+- `libs/common/`: the shared Python library (infrastructure code only)
+- `infra/`: configuration of the shared infrastructure (Kafka topics, storage buckets, observability)
+- `deploy/`: the Helm chart and tasks for Kubernetes
+- `tests/e2e/`: end-to-end tests across the services (Playwright, against the running stack)
+- `bruno/`: API request collection
+- `.mise/tasks/`: the `mise run` tasks
 
 ## Requirements
 
@@ -45,6 +106,7 @@ Install these yourself:
 ## Setup
 
 All tools (Python, uv, Node, Rust) are installed and pinned by mise. Each project lists its own tools in its `mise.toml` (0049), and the root only those of its own tasks.
+
 1. Install mise (see Requirements).
 2. From the repository root:
 
@@ -79,7 +141,7 @@ Tool versions are defined in [`mise.toml`](mise.toml).
 
    The first run builds the images and takes a few minutes. The build needs the GitHub CLI to be logged in (`gh auth login`): it gives the token that fetches the common library.
 
-3. Optional: run the web client (it is not part of the stack yet):
+3. Run the web client (it is not part of the stack):
 
    ```sh
    cd frontend/web
@@ -105,7 +167,8 @@ Everything listens on `127.0.0.1` only.
 | Kafka, Schema Registry, Kafka REST proxy                                                                     | `localhost:9092`, `8081`, `8082`                   |
 | RabbitMQ (AMQP, management console; login `RABBITMQ_USER` and `RABBITMQ_PASSWORD`)                           | `localhost:5672`, `15672`                          |
 | Object storage (S3 API, web console)                                                                         | `localhost:9000`, `9001`                           |
-| Postgres of `auth`, of `video-uploading`, of `video-processing`, of `video-catalog`                          | `localhost:5432`, `5433`, `5434`, `5435`           |
+| Postgres of `auth`, `video-uploading`, `video-processing`, `video-catalog`, `notification`, `user`           | `localhost:5432` … `5437`, in this order           |
+| Mailpit (SMTP, the mailbox in the browser)                                                                   | `localhost:1025`, `8025`                           |
 | Web client (dev server)                                                                                      | `localhost:5173`                                   |
 
 To run a service on the host instead of in a container, see the `CLAUDE.md` of the service (for example [`backend/auth/CLAUDE.md`](backend/auth/CLAUDE.md)).
@@ -148,12 +211,12 @@ The other services work with the token that `login` keeps (their folders send it
 
 Requests to the storage are signed with AWS Signature V4; the settings are in the `storage` folder. The `schema-registry` folder lists the registered subjects and shows the compatibility mode.
 
-## Working on the repository
+## Contributing
 
-- **Branches and pull requests.** Every change is a branch off `main` and a pull request, merged with a merge commit (no squash) once CI is green. While the repository is private this is an agreement, not a mechanism (decision 0026).
+- **Branches and pull requests.** Every change is a branch off `main` and a pull request, merged with a merge commit (no squash) once CI is green.
 - **Commit messages** are `type(scope): short imperative message` with the types `feat`, `fix`, `chore`, `refactor`, `docs`, `test`, `build`, `ci`, `perf`, `style`, `revert` (decision 0021).
 - **The common library** is released by a git tag: raise `version` in `libs/common/pyproject.toml`, merge, tag the merge commit `common-vX.Y.Z`, push the tag. A service moves to a new version only on purpose: change the tag in its `pyproject.toml`, then `uv lock --upgrade-package mytube-common` (see [`libs/common/CLAUDE.md`](libs/common/CLAUDE.md)).
 - **Documentation** is Markdown formatted by oxfmt: `mise run docs-format` (add `-- --check` to only check). The code of each project has its own `format` task.
-- **Decisions and architecture** are in [`.claude/decisions/`](.claude/decisions/README.md) and [`.claude/architecture/`](.claude/architecture/overview.md). A deliberate change of either gets a new decision record first.
+- **Decisions and architecture** are in [`.claude/decisions/`](.claude/decisions/README.md) and [`.claude/architecture/`](.claude/architecture/overview.md). A deliberate change of either gets a new decision record first. The backlog and the scenarios are in [`.claude/backlog.md`](.claude/backlog.md) and [`.claude/flows/`](.claude/flows/).
 - **A change of an HTTP API.** `mise run openapi` in the service rewrites its `openapi.json`, `mise run generate` in `frontend/web` regenerates the types of the client, and the TypeScript compiler lists what must follow; both steps are checked in CI.
 - **Migrations and schemas.** Each service owns its Alembic migrations, and its Avro schemas live in `schemas/<topic>/` (`mise run schemas-register`). A schema change follows the expand/contract rule (decision 0031).
